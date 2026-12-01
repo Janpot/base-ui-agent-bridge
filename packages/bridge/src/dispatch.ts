@@ -1,5 +1,6 @@
 import { frames, guarded, reach, shown } from "./dom"
 import { portalOf } from "./marks"
+import { Refused } from "./permissions"
 import * as msg from "./messages"
 import { same } from "./text"
 import type { Entry, Scanner } from "./scan"
@@ -74,14 +75,19 @@ export class Dispatch {
       const changed = !approved || approved.step.confirm !== confirm || !same(approved.step.args, args) ||
         !idsMatch(approved.chosen, chosen) || !idsMatch(approved.displaced, displaced)
       if (op.satisfied) return "satisfied"
-      if (mode === "inverse" && confirm) return "skipped"
+      if (confirm && (mode === "inverse" || (mode === "cleanup" && confirm !== entry.confirm))) return "skipped"
       if (mode !== "inverse" && mode !== "cleanup" && changed) {
         if (approved && skip) return "skipped"
         if (changes++ === 3) msg.fail(msg.changing(ref))
         approved = key
         if (this.ask) {
           if (mode === "speculative" && confirm) return "skipped"
-          await this.ask(step, what)
+          try {
+            await this.ask(step, what)
+          } catch (error) {
+            if (skip && error instanceof Refused) return "skipped"
+            throw error
+          }
           continue
         }
       }
