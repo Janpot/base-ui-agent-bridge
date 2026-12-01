@@ -1,9 +1,9 @@
 // Adapted from UI SDK page/agent/agent.ts at b5468c6.
-import { aria, click, companion, panelOf, panelReady, quiet, setNativeValue, until } from "./dom"
+import { click, companion, panelOf, panelReady, quiet, setNativeValue, until } from "./dom"
 import { live, verify } from "./dispatch"
 import type { Dispatch } from "./dispatch"
 import { accordion } from "./drivers/accordion"
-import { select } from "./drivers/select"
+import { isMultiple, select } from "./drivers/select"
 import { tabs } from "./drivers/tabs"
 import { actionAlias, holder } from "./find"
 import { changePopup, press } from "./press"
@@ -27,7 +27,7 @@ async function selectValue(ctx: Dispatch, entry: Entry, args: unknown[]) {
   try {
     if (!entry.state.open) opened = await changePopup(ctx, entry, action, args, true) === "done"
     const current = live(ctx, entry) ?? msg.fail(msg.unavailable(entry.ref))
-    if (aria(current.found.popup ?? current.found.anchor, "aria-multiselectable")) {
+    if (isMultiple(current.found.popup ?? current.found.anchor)) {
       msg.fail(msg.unsupported(entry, action, ["setOpen"]))
     }
     let option = itemOf(current, args[0])

@@ -1,4 +1,4 @@
-import { aria, backdrops, elements, guarded, Reader, shown } from "./dom"
+import { backdrops, elements, guarded, Reader, shown } from "./dom"
 import { Marks, portalOf } from "./marks"
 import { identity, rowOf, sectionsOf } from "./describe"
 import { accordion } from "./drivers/accordion"
@@ -12,7 +12,7 @@ import { nativeRadio } from "./drivers/native-radio"
 import { nativeSelect } from "./drivers/native-select"
 import { nativeToggle } from "./drivers/native-toggle"
 import { radio } from "./drivers/radio"
-import { select } from "./drivers/select"
+import { isMultiple, select } from "./drivers/select"
 import { tabs } from "./drivers/tabs"
 import { text } from "./drivers/text"
 import { toggle } from "./drivers/toggle"
@@ -111,7 +111,7 @@ export class Scanner {
       // An unnamed secret Select trigger can contain the selected item's label.
       const label = group.named && reader.nameOf(group.named, !(secret && driver === select)) || undefined
       const redactText = secret && group.parts.some(el => el.hasAttribute("aria-describedby") || el.hasAttribute("aria-errormessage"))
-      const restrictedSelect = driver === select && !!group.popup && aria(group.popup, "aria-multiselectable")
+      const restrictedSelect = driver === select && isMultiple(group.popup)
       const text = hidden ? [] : redactText ? ["[redacted]"] : driver.text?.(group, reader) ?? []
       const actions = disabled ? [] : restrictedSelect ? ["setOpen"] : driver.actions
       const entry: Entry = {

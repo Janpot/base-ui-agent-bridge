@@ -1,6 +1,8 @@
-import { elements, linked, shown } from "../dom"
+import { aria, elements, linked, shown } from "../dom"
 import { expanded, item, required, single } from "./driver"
 import type { Driver } from "./driver"
+
+export const isMultiple = (el?: Element) => !!el && aria(el, "aria-multiselectable")
 
 export const select: Driver = {
   selector: 'button[role=combobox][aria-haspopup=listbox]',
@@ -17,7 +19,7 @@ export const select: Driver = {
     }
   },
   items({ popup }, reader) {
-    return popup && elements(popup, "[role=option]").map(el => item(el, reader, el.getAttribute("aria-selected") === "true"))
+    return popup && elements(popup, "[role=option]").map(el => item(el, reader, aria(el, "aria-selected")))
   },
   actions: ["setValue", "setOpen"],
 }
