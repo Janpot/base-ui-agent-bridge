@@ -11,6 +11,7 @@
         "@base-ui/react": "1.9.0",
         "@ui-sdk/core": "0.1.0-beta.23",
         "@ui-sdk/react": "0.1.0-beta.23",
+        "base-ui-agent-bridge": "workspace:*",
         "react": "19.3.1",
         "react-dom": "19.3.1",
       },

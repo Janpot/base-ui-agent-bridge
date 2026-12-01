@@ -76,6 +76,7 @@ async function operate(arm, round, app) {
     token,
     screen: arm.screen,
     tools: arm.tools,
+    bridge: arm.bridge,
     dir: path.join(out, `${round}`, `${arm.screen}-${arm.tools}`),
     label: `${arm.library} + ${arm.tools} tools`,
     headed: !flags.headless,

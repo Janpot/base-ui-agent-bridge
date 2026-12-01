@@ -32,6 +32,7 @@ try {
       app: app.url,
       screen: arm.screen,
       tools: arm.tools,
+      bridge: arm.bridge,
       token,
       dir: path.join(dir, `${arm.screen}-${arm.tools}`),
       label,
@@ -43,6 +44,12 @@ try {
         assert.ok(screen.tools?.some((tool) => tool.name === "snapshot"), label)
       }
       assert.match(snapshot, /Project name/, label)
+      if (arm.bridge === "base-ui") {
+        assert.ok(
+          JSON.parse(snapshot).some(({ component, label }) => component === "input" && label === "Project name"),
+          "The Base UI agent bridge must identify the native Project name field.",
+        )
+      }
       assert.equal(done, "Done.", label)
       console.log(`OK ${label}`)
     } finally {

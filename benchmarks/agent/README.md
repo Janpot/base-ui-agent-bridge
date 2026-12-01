@@ -1,8 +1,8 @@
 # Agent benchmark
 
 This React port of UI SDK’s agent benchmark gives the same project settings task
-to three arms in order. Base UI uses browser tools, then UI SDK uses browser
-tools, then UI SDK uses its agent tools. The benchmark records correctness, tool
+to four arms in order. Base UI and UI SDK each use browser tools first, then
+UI SDK uses its agent tools and Base UI uses `base-ui-agent-bridge`. The benchmark records correctness, tool
 calls, text read, time, tokens, and cost.
 
 From the repository root, install the dependencies and run the headless smoke
