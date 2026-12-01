@@ -10,6 +10,8 @@ UI SDK is copyright 2026 Vercel, Inc. and is licensed under Apache License 2.0.
 - `harness/bench.mjs` uses the React arms from `harness/app.mjs` and passes
   each arm's optional bridge discriminator to `openScreen`. The only accepted
   `--framework` value is `react`. The prompt uses the tool server's port.
+  `results.json` records the checkout's `commit` and `dirty` status at startup
+  and each run's `modelIds` from Claude Code's `modelUsage` when available.
 - `harness/browser.mjs` lets the OS assign a free loopback tool port and exposes
   it to callers. It waits for the rendered Project name textbox before serving
   tools so the first snapshot can see the screen. It closes Chromium on
