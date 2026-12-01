@@ -1,24 +1,31 @@
 import { act } from "./act"
-import type { AgentStep } from "./types"
+import { places, search } from "./behind"
 import { closedOf, listings, moreOf } from "./describe"
+import { query } from "./query"
 import { Scanner } from "./scan"
+import type { AgentStep, Query } from "./types"
 
 export function createAgent() {
   const scanner = new Scanner()
   let queue: Promise<unknown> = Promise.resolve()
+  function enqueue<T>(run: () => Promise<T>) {
+    const next = queue.then(run)
+    queue = next.catch(() => {})
+    return next
+  }
+
   return {
-    act(input: { steps: AgentStep[] }, options?: { signal?: AbortSignal }) {
-      const next = queue.then(() => act(scanner, input, options?.signal))
-      queue = next.catch(() => {})
-      return next
-    },
+    act: (input: { steps: AgentStep[] }, options?: { signal?: AbortSignal }) =>
+      enqueue(() => act(scanner, input, options?.signal, undefined, undefined, search)),
+    query: (input: Query) => enqueue(() => query(scanner, input)),
     snapshot() {
       const entries = scanner.scan().filter(entry => entry.listed)
       const listed = listings(entries)
-      const closed = entries.flatMap(entry => ["tabs", "accordion"].includes(entry.found.kind)
-        ? entry.items?.filter(item => !item.selected).map(item => item.label) ?? [] : [])
+      const closed = places(entries).map(place => place.label)
+      const open = listed.filter(entry => entry.open)
+      const kept = new Set([...open, ...listed.filter(entry => !entry.open)].slice(0, 100))
       return [
-        ...listed.slice(0, 100),
+        ...listed.filter(entry => kept.has(entry)),
         ...(listed.length > 100 ? [moreOf(listed.length - 100)] : []),
         ...(closed.length ? [closedOf(closed)] : []),
       ]

@@ -4,7 +4,14 @@ import type { Driver, Found } from "./driver"
 import type { Reader } from "../dom"
 
 const selector = 'button[aria-expanded][data-index]'
-const rootOf = (el: HTMLElement) => el.parentElement?.closest('[data-index]')?.parentElement
+function rootOf(trigger: HTMLElement) {
+  const index = trigger.getAttribute("data-index")
+  let item = trigger.parentElement?.closest<HTMLElement>("[data-index]")
+  if (!item || item.getAttribute("data-index") !== index) return
+  // Base UI puts the item's index on both its header and its item wrapper.
+  while (item.parentElement?.getAttribute("data-index") === index) item = item.parentElement
+  return item.parentElement
+}
 function items({ members }: Found, reader: Reader) {
   return (members ?? []).map(el => item(el, reader, expanded(el)))
 }

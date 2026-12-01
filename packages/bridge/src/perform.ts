@@ -43,7 +43,7 @@ export const panelOf = (trigger: HTMLElement) => linked(trigger) ?? (trigger.id 
 
 export function panelReady(trigger: HTMLElement, open: boolean, role?: string, prior?: HTMLElement) {
   const panel = panelOf(trigger) ?? prior
-  if (!open) return !panel?.isConnected || panel.hidden
+  if (!open) return !panel?.isConnected || !!panel.hidden
   return !!panel && (!role || panel.matches(`[role=${role}]`)) && shown(panel, true)
 }
 
