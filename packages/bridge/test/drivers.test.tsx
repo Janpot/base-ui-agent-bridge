@@ -99,6 +99,20 @@ test("reads and changes Base UI checkbox, switch, radio, tabs, accordion and col
   for (const index of [5, 7, 8]) expect(result.steps[index].changes).toBeUndefined()
 })
 
+test.each(["switch", "checkbox"])("reads native checkbox state with role %s", async role => {
+  const root = html(`<label>Flag <input type="checkbox" role="${role}" checked></label>`)
+  const box = get(root, "input") as HTMLInputElement
+  const clicks = vi.fn()
+  box.addEventListener("click", clicks)
+  const agent = createAgent()
+  expect(agent.snapshot()).toMatchObject([{ component: role, checked: true }])
+  expect((await agent.act({ steps: [{ ref: "Flag", action: "setChecked", args: [false] }] })).ok).toBe(true)
+  expect(box.checked).toBe(false)
+  expect(clicks).toHaveBeenCalledTimes(1)
+  box.indeterminate = true
+  expect(agent.snapshot()).toMatchObject([{ component: role, checked: "mixed" }])
+})
+
 test.each([false, true])("only drives the reachable state of a mixed checkbox (%s)", async checked => {
   const root = html('<label>Mixed <input type="checkbox"></label>')
   const box = get(root, "input") as HTMLInputElement
