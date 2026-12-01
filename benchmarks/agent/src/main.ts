@@ -7,7 +7,7 @@ const screen = params.get("screen") ?? "react-ui-sdk"
 const load =
   screens[`./screens/${screen}.tsx`] ?? screens[`./screens/${screen}.ts`]
 
-// Create the bridge before mounting the screen.
+// UI SDK needs the bridge to observe components as they register during mount.
 if (params.has("agent")) {
   const { agentTools, createAgent } = params.get("agent") === "base-ui"
     ? await import("base-ui-agent-bridge")
