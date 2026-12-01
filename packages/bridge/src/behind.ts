@@ -60,7 +60,7 @@ async function enter(ctx: Dispatch, place: Place) {
   if (status === "satisfied") return { ready, restore: async () => {} }
   if (!after.length) return
   const displaced = before.filter(el => !after.includes(el))
-  async function restore() {
+  const restore = async () => {
     const current = at(ctx, entry)
     if (!current) return
     const now = selected(current)
