@@ -1,6 +1,6 @@
 # base-ui-agent-bridge: spec and MVP plan
 
-Status: Revision 4 (2026-12-01) is implemented as an experimental MVP. See §15 for limits and Changes during implementation for deviations from the plan.
+Status: Revision 4 (2026-12-01) is implemented as an experimental MVP. The plan went through three review rounds. Revision 4 applies the changes requested in the third round and has yet to receive another review. See §15 for limits and Changes during implementation for deviations from the plan.
 
 **Evidence.** All paths below are in this repo unless marked otherwise.
 
@@ -625,6 +625,7 @@ docs/spec.md, docs/benchmark.md, docs/research/, probes/
 - **Timing.** `quiet()` does not see work scheduled by timers. Late arrivals are covered only within 500 ms of the previous step. `quiet()` gives up after about 2 s on a page that never stops mutating.
 - **Scan cost.** Verification polls rebuild the document-wide scan on each frame pair. The scan rebuilds ownership, refs and marks and reads names and rows, including computed display styles for text spacing. The cost on large pages has yet to be measured.
 - **Events and look-behind.** Scripted clicks, field edits and Escape run the app's event handlers. Looking behind tabs and accordions, including in a closed query, can move focus, run state-change callbacks and unmount and remount panels. Remounting can reset uncontrolled state (§7, Q4).
+- **State after success.** When a successful `act` finds a target behind a closed tab or accordion section, it leaves that route open, even for a read-only `expect` step.
 - **State after failure.** Earlier writes stay applied. A resolved route stays open even if its action fails. A walked panel may stay open if its restore is skipped or vetoed. A popup may stay open if it was already open, its opening never reached readiness, or cleanup is blocked or vetoed.
 - **Scope of recognition.**
   - Pages that check `event.isTrusted` refuse scripted events.

@@ -4,7 +4,7 @@ An agent bridge for [Base UI](https://base-ui.com): `snapshot`, `query` and `act
 
 It is modelled on the agent bridge in [UI SDK](https://github.com/vercel-labs/ui) and aims to work the same way, on unmodified Base UI components.
 
-**Status: experimental and unpublished.** See the [MVP limits](docs/spec.md#15-maturity-known-limitations-and-open-questions).
+**Status: experimental and unpublished.** The MVP implements revision 4 of the plan, which applies the changes requested in the third and most recent review round. See the [MVP limits](docs/spec.md#15-maturity-known-limitations-and-open-questions).
 
 ## Use the bridge
 
