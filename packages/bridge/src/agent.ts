@@ -1,0 +1,74 @@
+// Adapted from UI SDK page/agent/agent.ts at b5468c6.
+import { act } from "./act"
+import { places, search } from "./behind"
+import { closedOf, listings, moreOf } from "./describe"
+import { cancelled, malformed } from "./messages"
+import { asAgent, asking } from "./permissions"
+import { query } from "./query"
+import { Scanner } from "./scan"
+import { agentTools } from "./tools"
+import type { ActResult, AgentComponent, AgentStep, Allow, Query } from "./types"
+
+type ActInput = { steps: AgentStep[] }
+interface Agent {
+  act(input: ActInput, options?: { signal?: AbortSignal }): Promise<ActResult>
+  query(input: Query): Promise<AgentComponent[] | { error: string }>
+  snapshot(): AgentComponent[]
+  tools: typeof agentTools
+}
+
+export const allowing = new WeakMap<Agent, {
+  act(input: ActInput, allow?: Allow, signal?: AbortSignal): Promise<ActResult>
+  query(input: Query, allow?: Allow, signal?: AbortSignal): Promise<AgentComponent[] | { error: string }>
+}>()
+
+export function createAgent(options: { allow?: Allow; timeout?: number } = {}): Agent {
+  const scanner = new Scanner()
+  const timeout = options.timeout ?? 300_000
+  let queue: Promise<unknown> = Promise.resolve()
+  function enqueue<T>(run: () => Promise<T>, signal?: AbortSignal, stopped?: () => T) {
+    return new Promise<T>((resolve, reject) => {
+      const cancel = () => { if (stopped) resolve(stopped()) }
+      if (signal?.aborted && stopped) return cancel()
+      if (stopped) signal?.addEventListener("abort", cancel, { once: true })
+      const next = queue.then(async () => {
+        signal?.removeEventListener("abort", cancel)
+        if (signal?.aborted && stopped) return
+        try {
+          resolve(await run())
+        } catch (error) {
+          reject(error)
+        }
+      })
+      queue = next.catch(() => {})
+    })
+  }
+  const runAct = (input: ActInput, allow?: Allow, signal?: AbortSignal) =>
+    enqueue(() => act(scanner, input, signal, asking([options.allow, allow], timeout, signal), asAgent, search),
+      signal, () => {
+        const error = malformed(input) ?? { step: 0, message: cancelled(input.steps[0].ref, input.steps[0].action) }
+        return { ok: false, error, steps: [], appeared: [], values: {} }
+      })
+  const runQuery = (input: Query, allow?: Allow, signal?: AbortSignal) =>
+    enqueue(() => query(scanner, input, signal, asking([options.allow, allow], timeout, signal), asAgent))
+
+  const agent: Agent = {
+    act: (input, options) => runAct(input, undefined, options?.signal),
+    query: input => runQuery(input),
+    tools: agentTools,
+    snapshot() {
+      const entries = scanner.scan(true).filter(entry => entry.listed)
+      const listed = listings(entries)
+      const closed = places(entries).map(place => place.label)
+      const open = listed.filter(entry => entry.open)
+      const kept = new Set([...open, ...listed.filter(entry => !entry.open)].slice(0, 100))
+      return [
+        ...listed.filter(entry => kept.has(entry)),
+        ...(listed.length > 100 ? [moreOf(listed.length - 100)] : []),
+        ...(closed.length ? [closedOf(closed)] : []),
+      ]
+    },
+  }
+  allowing.set(agent, { act: runAct, query: runQuery })
+  return agent
+}
