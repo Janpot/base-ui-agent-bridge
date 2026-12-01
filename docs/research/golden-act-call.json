@@ -1,0 +1,61 @@
+{
+  "note": "The act call Claude Sonnet 5.5 sent to UI SDK's bridge (ui-sdk + agent tools arm) in the baseline benchmark run of 2026-12-01. The Base UI bridge must accept `input` unchanged on the unmodified react-base-ui screen.",
+  "tool": "act",
+  "input": {
+    "steps": [
+      {
+        "ref": "Project name",
+        "action": "setValue",
+        "args": [
+          "Atlas"
+        ]
+      },
+      {
+        "ref": "Visibility",
+        "action": "setValue",
+        "args": [
+          "Internal"
+        ]
+      },
+      {
+        "ref": "Priya Shah",
+        "action": "press",
+        "args": [
+          "Admin"
+        ]
+      },
+      {
+        "ref": "Tom Becker",
+        "action": "press",
+        "args": [
+          "Remove"
+        ]
+      },
+      {
+        "ref": "dialog",
+        "action": "press",
+        "args": [
+          "Remove"
+        ]
+      },
+      {
+        "ref": "Email notifications > Deploy failures",
+        "action": "setChecked",
+        "args": [
+          true
+        ]
+      },
+      {
+        "ref": "Email notifications > Weekly digest",
+        "action": "setChecked",
+        "args": [
+          false
+        ]
+      },
+      {
+        "ref": "Save",
+        "action": "press"
+      }
+    ]
+  }
+}
