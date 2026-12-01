@@ -70,13 +70,17 @@ async function selectValue(ctx: Dispatch, entry: Entry, args: unknown[]) {
 }
 
 function sameValue(a: unknown, b: unknown): boolean {
-  const plain = (value: unknown) =>
-    value == null || (Array.isArray(value) && !value.length) ? "" :
-      Array.isArray(value) && value.length === 1 ? value[0] : value
+  const plain = (value: unknown) => {
+    if (value == null) return ""
+    if (!Array.isArray(value)) return value
+    if (!value.length) return ""
+    return value.length === 1 ? value[0] : value
+  }
   const x = plain(a)
   const y = plain(b)
-  return typeof x === "string" && typeof y === "string" ? fold(x.trim()) === fold(y.trim()) :
-    Array.isArray(x) && Array.isArray(y) ? x.length === y.length && x.every((each, i) => sameValue(each, y[i])) : same(x, y)
+  if (typeof x === "string" && typeof y === "string") return fold(x.trim()) === fold(y.trim())
+  if (Array.isArray(x) && Array.isArray(y)) return x.length === y.length && x.every((each, i) => sameValue(each, y[i]))
+  return same(x, y)
 }
 
 function normalizeAction(entry: Entry, step: AgentStep) {
