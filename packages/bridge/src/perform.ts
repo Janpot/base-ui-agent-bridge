@@ -79,7 +79,7 @@ function sameValue(a: unknown, b: unknown): boolean {
     Array.isArray(x) && Array.isArray(y) ? x.length === y.length && x.every((each, i) => sameValue(each, y[i])) : same(x, y)
 }
 
-export async function perform(ctx: Dispatch, entry: Entry, step: AgentStep) {
+function normalizeAction(entry: Entry, step: AgentStep) {
   let { action, args = [] } = step
   if (action === "click" || (action === "setValue" && typeof args[0] === "string" &&
     !entry.driver.actions.includes(action) && entry.driver.actions.includes("press"))) action = "press"
@@ -90,55 +90,48 @@ export async function perform(ctx: Dispatch, entry: Entry, step: AgentStep) {
       args = [label]
     }
   }
+  return { action, args }
+}
+
+async function setFlag(ctx: Dispatch, entry: Entry, action: "setOpen" | "setChecked", args: unknown[]) {
   const arg = args[0]
-  if (action === "expect") {
-    if (entry.secret) return msg.fail(msg.forbiddenCheck(entry))
-    const held = entry.state.checked ?? entry.state.value
-    const label = entry.items?.find(each => each.selected)?.label
-    if ((held !== undefined && sameValue(held, arg)) || (label !== undefined && sameValue(label, arg)) ||
-      (typeof arg === "string" && wordsMatch(`${entry.label ?? ""} ${entry.rowText ?? ""}`, arg))) return
-    return msg.fail(msg.expectMismatch(entry, entry.rowText ?? held, arg))
-  }
-  if (!entry.actions.includes(action)) return msg.fail(msg.unsupported(entry, action))
-  if (action === "press") return press(ctx, entry, args)
-  if (action === "setValue" && entry.driver === select) return selectValue(ctx, entry, args)
-
-  if (action === "setOpen" || action === "setChecked") {
-    if (typeof arg !== "boolean") return msg.fail(msg.boolType(entry, action, arg))
-    if (action === "setOpen" && entry.found.kind !== "collapsible") {
-      await changePopup(ctx, entry, action, args, arg)
-      return
-    }
-    const key = action === "setOpen" ? "open" : "checked"
-    const oldPanel = key === "open" ? panelOf(entry.found.anchor) : undefined
-    const check = () => {
-      const fresh = live(ctx, entry)
-      if (!fresh) return arg === false && key === "open" ? false : undefined
-      if (key === "open" && !panelReady(fresh.found.anchor, arg, undefined, oldPanel)) return !arg
-      return fresh.state[key]
-    }
-    const status = await ctx.run(entry, action, args, fresh => {
-      const el = fresh.found.anchor
-      if (el instanceof HTMLInputElement && el.indeterminate && arg === el.checked) {
-        msg.fail(msg.noTake(fresh, action, "mixed"))
-      }
-      return { target: el, satisfied: fresh.state[key] === arg, run: click }
-    })
-    if (status === "done") await verify(ctx, entry, action, entry.state[key], arg, check)
+  if (typeof arg !== "boolean") return msg.fail(msg.boolType(entry, action, arg))
+  if (action === "setOpen" && entry.found.kind !== "collapsible") {
+    await changePopup(ctx, entry, action, args, arg)
     return
   }
-  if (entry.found.anchor instanceof HTMLInputElement && entry.found.kind === "input" || entry.found.kind === "textarea") {
-    if (action !== "clear" && typeof arg !== "string" && typeof arg !== "number") return msg.fail(msg.textType(entry, arg))
-    const value = action === "clear" ? "" : String(arg)
-    const status = await ctx.run(entry, action, args, fresh => {
-      const field = fresh.found.anchor as HTMLInputElement | HTMLTextAreaElement
-      if (field.maxLength >= 0 && value.length > field.maxLength) msg.fail(msg.maxLength(fresh, field.maxLength, value.length))
-      return { target: field, satisfied: !fresh.secret && field.value === value, run: el => setNativeValue(el, value) }
-    })
-    if (status === "done" && !entry.secret) await verify(ctx, entry, action, entry.state.value, value, () => live(ctx, entry)?.state.value)
-    return
+  const key = action === "setOpen" ? "open" : "checked"
+  const oldPanel = key === "open" ? panelOf(entry.found.anchor) : undefined
+  const check = () => {
+    const fresh = live(ctx, entry)
+    if (!fresh) return arg === false && key === "open" ? false : undefined
+    if (key === "open" && !panelReady(fresh.found.anchor, arg, undefined, oldPanel)) return !arg
+    return fresh.state[key]
   }
+  const status = await ctx.run(entry, action, args, fresh => {
+    const el = fresh.found.anchor
+    if (el instanceof HTMLInputElement && el.indeterminate && arg === el.checked) {
+      msg.fail(msg.noTake(fresh, action, "mixed"))
+    }
+    return { target: el, satisfied: fresh.state[key] === arg, run: click }
+  })
+  if (status === "done") await verify(ctx, entry, action, entry.state[key], arg, check)
+}
 
+async function setText(ctx: Dispatch, entry: Entry, action: string, args: unknown[]) {
+  const arg = args[0]
+  if (action !== "clear" && typeof arg !== "string" && typeof arg !== "number") return msg.fail(msg.textType(entry, arg))
+  const value = action === "clear" ? "" : String(arg)
+  const status = await ctx.run(entry, action, args, fresh => {
+    const field = fresh.found.anchor as HTMLInputElement | HTMLTextAreaElement
+    if (field.maxLength >= 0 && value.length > field.maxLength) msg.fail(msg.maxLength(fresh, field.maxLength, value.length))
+    return { target: field, satisfied: !fresh.secret && field.value === value, run: el => setNativeValue(el, value) }
+  })
+  if (status === "done" && !entry.secret) await verify(ctx, entry, action, entry.state.value, value, () => live(ctx, entry)?.state.value)
+}
+
+async function setItem(ctx: Dispatch, entry: Entry, action: string, args: unknown[]) {
+  const arg = args[0]
   if (Array.isArray(arg)) return msg.fail(msg.onlyItem(entry, action))
   if (entry.driver === accordion && arg === undefined) return msg.fail(msg.itemRequired(entry, action))
   let item = itemOf(entry, arg)
@@ -186,3 +179,23 @@ export async function perform(ctx: Dispatch, entry: Entry, step: AgentStep) {
   if (ctx.signal?.aborted) msg.fail(msg.cancelled(entry.ref, action))
 }
 
+
+export async function perform(ctx: Dispatch, entry: Entry, step: AgentStep) {
+  const { action, args } = normalizeAction(entry, step)
+  const arg = args[0]
+  if (action === "expect") {
+    if (entry.secret) return msg.fail(msg.forbiddenCheck(entry))
+    const held = entry.state.checked ?? entry.state.value
+    const label = entry.items?.find(each => each.selected)?.label
+    if ((held !== undefined && sameValue(held, arg)) || (label !== undefined && sameValue(label, arg)) ||
+      (typeof arg === "string" && wordsMatch(`${entry.label ?? ""} ${entry.rowText ?? ""}`, arg))) return
+    return msg.fail(msg.expectMismatch(entry, entry.rowText ?? held, arg))
+  }
+  if (!entry.actions.includes(action)) return msg.fail(msg.unsupported(entry, action))
+  if (action === "press") return press(ctx, entry, args)
+  if (action === "setValue" && entry.driver === select) return selectValue(ctx, entry, args)
+
+  if (action === "setOpen" || action === "setChecked") return setFlag(ctx, entry, action, args)
+  if (entry.found.kind === "input" || entry.found.kind === "textarea") return setText(ctx, entry, action, args)
+  return setItem(ctx, entry, action, args)
+}
