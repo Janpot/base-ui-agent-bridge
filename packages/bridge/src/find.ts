@@ -94,7 +94,7 @@ export function innermost(entries: Entry[]) {
 
 export function openOwner(entries: Entry[], label: string) {
   const candidates = innermost(entries).filter(entry => entry.buttons.some(button =>
-    exact(button.label, label) && shown(button.el, true) && reach(button.el).ok))
+    exact(button.label, label) && shown(button.el, true) && reach(button.el, false).ok))
   return candidates.length === 1 ? candidates[0] : undefined
 }
 

@@ -354,7 +354,7 @@ Each step resolves its target in this order. The order ports `agent.ts:1227–13
    - a failed hit test on the resolved target (§4.6).
 
    `quiet()` only sees DOM activity inside its own window. A dialog that the app opens from a 150 ms timer appeared after `quiet()` had returned (`docs/research/probe-round-2.md` C4, `probes/overlays/quiet.test.tsx:112`), so this deadline is what covers it. A component first seen during the retry has its name and state recorded at that moment, and it joins the step's `gone` baseline (§6.6).
-5. **Open-owner fallback.** For `press` with no args: the exact-text button inside the unique innermost open popup that passes the hit test.
+5. **Open-owner fallback.** For `press` with no args: the exact-text button inside the unique innermost open popup that passes the hit test without scrolling. Naming the owner and passing the button text lets dispatch scroll after approval.
 6. **Look behind** (§7). Its match test is steps 1–3, applied to what each place reveals, so `>` refs stay literal-or-scoped there as well.
 7. **Miss.** The error lists labels, places and cover as in `agent.ts:1324–1369`. A guessed name also gets the outline (§7).
 
@@ -654,12 +654,13 @@ docs/spec.md, docs/benchmark.md, docs/research/, probes/
 **Known limits:**
 
 - **Mark timing.** Marks are read when text is captured. A `data-agent-secret` or `data-agent-hidden` mark added to a node in the middle of a call does not retract a row, label, result or closed-query string captured from that node earlier in the same call. Refs are re-checked (§4.7); derived text is not.
-- **Modals and scrolling.** Under a modal, a background target is never scrolled into view, and a popup control is reached only if it is already visible or its own popup can scroll to it. A page that needs scrolling under a modal is refused. On an idle page, reaching a target scrolls the person's viewport.
+- **Scrolling and focus.** An approved dispatch can scroll the viewport or a scrollable container, even if its final hit test fails. A modal prevents scrolling to background targets. Opening and closing popups can move focus and lock or unlock scrolling.
 - **Hit test.** A control covered at all five points, a zero-size control outside a label, and a control with `pointer-events: none` are refused, as they would be for a pointer.
 - **Bridge created during a modal.** It omits the background until the modal closes (§4.6).
 - **Select cost.** A Select whose `Select.Value` renders something other than the option label can take one extra open and close per change. If a custom display exactly matched the old option label and remains unchanged, the bridge cannot distinguish it from a veto and stops the batch.
 - **Timing.** `quiet()` does not see work scheduled by timers. Late arrivals are covered only within 500 ms of the previous step. `quiet()` gives up after about 2 s on a page that never stops mutating.
-- **Look-behind side effects.** It runs the app's tab and accordion callbacks, and leaving a panel resets uncontrolled state inside it (§7, Q4).
+- **Events and look-behind.** Scripted clicks, field edits and Escape run the app's event handlers. Looking behind tabs and accordions, including in a closed query, can move focus, run state-change callbacks and unmount and remount panels. Remounting can reset uncontrolled state (§7, Q4).
+- **State after failure.** Earlier writes stay applied. A resolved route stays open even if its action fails. A walked panel may stay open if its restore is skipped or vetoed. A popup may stay open if it was already open, its opening never reached readiness, or cleanup is blocked or vetoed.
 - **Scope of recognition.**
   - Pages that check `event.isTrusted` refuse scripted events.
   - Recognition depends on Base UI 1.9.0 markup: `data-index`, `aria-controls` only while open, and `data-base-ui-portal`.
@@ -791,3 +792,4 @@ There is no `open` key, because nothing a step acted on is still open. No entry 
 - **§5, native switches.** A native checkbox with either toggle role reads native state and keeps its announced component kind.
 - **§4.7 and §6.7, secret items.** The bridge uses redacted errors for secret item matching and verification, including intercepted native Select and radio writes.
 - **§7, walk restoration and replay.** Restore can run after selection moves even if the new panel never becomes ready. Replay treats an already-selected, ready place as entered.
+- **§6.2, open-owner fallback.** Resolution uses an in-place hit test. Only dispatch can scroll.

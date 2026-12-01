@@ -74,6 +74,28 @@ test("falls back to the open owner before visiting a closed tab", async () => {
   expect(document.querySelector("[role=menu]")).toBeNull()
 })
 
+test("checks fallback menu items without scrolling before approval", async () => {
+  const root = html(`
+    <button aria-haspopup="menu" aria-expanded="true" aria-controls="long-menu">Options</button>
+    <div role="menu" id="long-menu" style="height: 40px; overflow: auto">
+      <div style="height: 240px"></div><div role="menuitem">Lower action</div>
+    </div>`)
+  const popup = get(root, "[role=menu]")
+  const pressed = vi.fn()
+  get(popup, "[role=menuitem]").onclick = pressed
+  const approve = vi.fn(() => false)
+  const result = await createAgent({ allow: approve }).act({ steps: [{ ref: "Lower action", action: "press" }] })
+  expect(result.ok).toBe(false)
+  expect(popup.scrollTop).toBe(0)
+  expect(approve).not.toHaveBeenCalled()
+  expect(pressed).not.toHaveBeenCalled()
+
+  const explicit = await createAgent().act({ steps: [{ ref: "Options", action: "press", args: ["Lower action"] }] })
+  expect(explicit.ok).toBe(true)
+  expect(popup.scrollTop).toBeGreaterThan(0)
+  expect(pressed).toHaveBeenCalledTimes(1)
+})
+
 test("finds a closed section by whitespace split", async () => {
   await benchmark()
   const result = await createAgent().act({ steps: [{ ref: "Email Weekly digest", action: "setChecked", args: [false] }] })

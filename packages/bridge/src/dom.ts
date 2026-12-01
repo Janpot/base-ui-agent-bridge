@@ -75,7 +75,7 @@ export class Reader {
   }
 }
 
-export function reach(target: HTMLElement) {
+export function reach(target: HTMLElement, scroll = true) {
   const doc = target.ownerDocument
   const alt = target.matches('[role=switch],[role=checkbox],[role=radio]') ? companion(target, target.matches('[role=radio]') ? "radio" : "checkbox") : undefined
   const labels = [...labelsOf(target), ...alt ? labelsOf(alt) : []]
@@ -102,7 +102,7 @@ export function reach(target: HTMLElement) {
     })
   })
   if (hit()) return { ok: true }
-  if (active.some(backdrop => !portalOf(backdrop)?.contains(target))) return { ok: false, cover }
+  if (!scroll || active.some(backdrop => !portalOf(backdrop)?.contains(target))) return { ok: false, cover }
   surfaces[0]?.scrollIntoView({ block: "center", inline: "center", behavior: "instant" })
   return { ok: hit(), cover }
 }
