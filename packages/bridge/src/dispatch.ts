@@ -53,8 +53,7 @@ export class Dispatch {
     let changes = 0
     for (;;) {
       if (this.signal?.aborted && mode !== "cleanup" && mode !== "inverse") msg.fail(msg.cancelled(ref, action))
-      const entries = this.scanner.scan()
-      const current = entries.find(each => each.ref === ref && each.found.anchor === found.anchor)
+      const current = this.scanner.lookup(entry)
       if (!current || current.hidden || !current.listed) {
         if (skip) return "skipped"
         return msg.fail(current?.hidden ? msg.hidden(ref) : msg.unavailable(ref))
@@ -115,7 +114,7 @@ export class Dispatch {
           await frames()
           continue
         }
-        const cover = hit.cover && entries.find(each => each.listed && each.state.open &&
+        const cover = hit.cover && this.scanner.scan().find(each => each.listed && each.state.open &&
           each.found.popup && portalOf(each.found.popup) === hit.cover)
         return msg.fail(hit.cover ? msg.covered(current, cover || undefined) : msg.unavailable(ref))
       }
@@ -127,8 +126,10 @@ export class Dispatch {
   }
 }
 
-export const live = (ctx: Dispatch, entry: Entry) => ctx.scanner.scan().find(each =>
-  each.ref === entry.ref && each.found.anchor === entry.found.anchor && !each.hidden)
+export function live(ctx: Dispatch, entry: Entry) {
+  const current = ctx.scanner.lookup(entry)
+  if (!current?.hidden) return current
+}
 
 export async function verify(ctx: Dispatch, entry: Entry, action: string, before: unknown, asked: unknown, read: () => unknown, changedNothing = false) {
   if (await until(() => ctx.signal?.aborted || live(ctx, entry)?.secret || same(read(), asked))) {

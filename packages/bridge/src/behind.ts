@@ -11,7 +11,10 @@ interface Capture { entry: Entry; path: string[] }
 
 const selected = (entry: Entry) => entry.items?.filter(each => each.selected).map(each => each.el) ?? []
 const listed = (ctx: Dispatch) => ctx.scanner.scan().filter(entry => entry.listed)
-const at = (ctx: Dispatch, ref: string) => listed(ctx).find(entry => entry.ref === ref)
+function at(ctx: Dispatch, target: Entry | string) {
+  const entry = ctx.scanner.lookup(target)
+  if (entry?.listed) return entry
+}
 export function places(entries: Entry[], known = new Set<string>()): Place[] {
   return entries.filter(entry => holder(entry) && entry.actions.length && !known.has(entry.ref) && !entry.secret)
     .flatMap(entry => (entry.items ?? []).filter(item => !item.selected && !item.disabled && !entry.reader.marks.confirm([
@@ -45,9 +48,8 @@ async function enter(ctx: Dispatch, place: Place) {
   const item = destination
   let after: HTMLElement[] = []
   const ready = await until(() => {
-    const current = at(ctx, place.ref)
-    if (!current || current.found.anchor !== entry.found.anchor ||
-      !current.items?.some(each => each.el === item && each.selected)) return false
+    const current = at(ctx, entry)
+    if (!current?.items?.some(each => each.el === item && each.selected)) return false
     after = selected(current)
     return panelReady(item, true, tabs ? "tabpanel" : "region")
   })
@@ -56,8 +58,8 @@ async function enter(ctx: Dispatch, place: Place) {
   if (!after.length) return
   const displaced = before.filter(el => !after.includes(el))
   const restore = async () => {
-    const current = at(ctx, place.ref)
-    if (!current || current.found.anchor !== entry.found.anchor) return
+    const current = at(ctx, entry)
+    if (!current) return
     const now = selected(current)
     if (!now.includes(item) || now.some(el => !after.includes(el))) return
     const target = tabs ? displaced[0] : item

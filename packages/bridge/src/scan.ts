@@ -153,4 +153,9 @@ export class Scanner {
   seenBefore(el: HTMLElement) {
     return this.seen.has(el)
   }
+
+  lookup(target: Entry | string) {
+    if (typeof target === "string") return this.scan().find(entry => entry.ref === target)
+    return this.scan().find(entry => entry.ref === target.ref && entry.found.anchor === target.found.anchor)
+  }
 }

@@ -90,7 +90,7 @@ export async function act(scanner: Scanner, input: { steps: AgentStep[] }, signa
       touched.add(resolved.ref)
       for (const entry of after) visited.set(entry.ref, entry)
     } catch (thrown) {
-      const current = target && scanner.scan().find(entry => entry.ref === target?.ref)
+      const current = target && scanner.lookup(target.ref)
       const message = current?.hidden ? msg.unavailable(current.ref) : msg.messageOf(thrown)
       error = { step: index, message: msg.finishError(message, index, signal?.aborted || message.startsWith("No answer to ") ? 0 : input.steps.length - index - 1) }
       break
