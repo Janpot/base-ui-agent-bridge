@@ -1,0 +1,26 @@
+# Agent benchmark
+
+This React port of UI SDK’s agent benchmark gives the same project settings task
+to three arms in order. Base UI uses browser tools, then UI SDK uses browser
+tools, then UI SDK uses its agent tools. The benchmark records correctness, tool
+calls, text read, time, tokens, and cost.
+
+From the repository root, install the dependencies and run the headless smoke
+check with Playwright Chromium already installed. Smoke opens every arm and
+checks its tool server without starting an LLM.
+
+```sh
+bun install
+cd benchmarks/agent
+bun run smoke
+```
+
+The full benchmark requires a signed-in Claude Code CLI. **It starts Claude
+Code agents and costs money.** Results and tool-call logs go to the directory
+printed at the end.
+
+```sh
+bun run bench --framework react --headless
+```
+
+See [UPSTREAM.md](UPSTREAM.md) for the source and port changes.
