@@ -40,9 +40,8 @@ Ark UI, Vue, and Svelte screens and Svelte configuration are omitted. The root
   5410 and starts this checkout with `bun run dev` on a free port, so it
   verifies the local files even when another checkout has a dev server running.
   It stops the Bun and Vite process group on cleanup.
-- `harness/smoke.mjs` checks each headless screen with one snapshot and one done
-  call through the existing HTTP tool server. It passes the same bridge
-  discriminator as the benchmark and asserts that the Base UI bridge lists
-  Project name as an input on the Base UI screen. It keeps temporary output
-  in the checkout and removes it when finished.
+- `harness/smoke.mjs` checks each headless screen through the HTTP tool server.
+  The Base UI agent arm lists Project name as an input, replays the golden
+  `act` call and checks the single save after `done`. It uses the benchmark
+  viewport and banner and removes temporary output when finished.
 - `README.md` documents the Bun commands for this React port.

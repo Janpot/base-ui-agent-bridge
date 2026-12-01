@@ -7,7 +7,9 @@ calls, text read, time, tokens, and cost.
 
 From the repository root, install the dependencies and run the headless smoke
 check with Playwright Chromium already installed. Smoke opens every arm and
-checks its tool server without starting an LLM.
+checks its tool server without starting an LLM. The Base UI agent arm also
+replays the golden settings call and checks that it saves exactly once with the
+requested settings.
 
 ```sh
 bun install
