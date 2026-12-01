@@ -2,14 +2,9 @@
 import { live, verify } from "./dispatch"
 import type { Dispatch } from "./dispatch"
 import { aria, click, escape, frames, quiet, until, visible } from "./dom"
-import type { Found } from "./drivers/driver"
 import { matchPress } from "./find"
 import * as msg from "./messages"
 import type { Entry } from "./scan"
-
-function closesOver(found: Found) {
-  return found.popup ? [found.popup] : []
-}
 
 export async function changePopup(ctx: Dispatch, entry: Entry, action: string, args: unknown[], open: boolean,
   mode: "explicit" | "cleanup" = "explicit", what?: string) {
@@ -18,7 +13,8 @@ export async function changePopup(ctx: Dispatch, entry: Entry, action: string, a
     const target = open ? current.found.trigger : current.found.popup
     const satisfied = current.state.open === open
     if (!target && !satisfied) return
-    return { target: target ?? current.found.anchor, satisfied, affected: closesOver(current.found), run(el) {
+    const affected = current.found.popup ? [current.found.popup] : []
+    return { target: target ?? current.found.anchor, satisfied, affected, run(el) {
       if (open) click(el)
       else {
         closing = el

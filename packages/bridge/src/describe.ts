@@ -25,7 +25,7 @@ export function sectionsOf(found: Found, reader: Reader) {
     .map(el => reader.nameOf(el)).filter(Boolean)
 }
 
-export function describe(entry: Entry, items = 20): AgentComponent {
+export function describe(entry: Entry): AgentComponent {
   const { found, ref, label, rowText, state, actions, covered, disabled, secret, confirm, buttons, text } = entry
   const listing: AgentComponent = {
     ref, component: found.kind, ...(label && { label }), ...(rowText && { row: rowText }), ...state,
@@ -37,7 +37,7 @@ export function describe(entry: Entry, items = 20): AgentComponent {
     if (listing.checked !== undefined) listing.checked = "[redacted]"
     delete listing.placeholder
   } else if (entry.items) {
-    if (entry.items.length > items) listing.more = entry.items.length
+    if (entry.items.length > 20) listing.more = entry.items.length
     else listing.items = entry.items.map(({ value, label }) => ({ value, label }))
   }
   if (text.length) listing.text = secret ? ["[redacted]"] : text

@@ -8,8 +8,8 @@ import type { AgentAction } from "./types"
 
 export interface Operation {
   target: HTMLElement
-  chosen?: (Element | string)[]
-  displaced?: (Element | string)[]
+  chosen?: Element[]
+  displaced?: Element[]
   affected?: Element[]
   gates?: HTMLElement[]
   satisfied?: boolean
@@ -63,8 +63,8 @@ export class Dispatch {
       if (!op) return failOrSkip(msg.unavailable(ref))
       const marks = current.reader.marks
       const affected = [current.found.anchor, op.target,
-        ...(op.chosen ?? []).filter(each => each instanceof Element),
-        ...(op.displaced ?? []).filter(each => each instanceof Element),
+        ...op.chosen ?? [],
+        ...op.displaced ?? [],
         ...op.affected ?? []]
       if (affected.some(el => !el.isConnected || marks.hidden(el) || (el !== current.found.anchor &&
         !current.secret && marks.secret(el)))) {

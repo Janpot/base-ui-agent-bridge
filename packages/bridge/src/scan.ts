@@ -1,4 +1,4 @@
-import { backdrops, elements, guarded, Reader, shown } from "./dom"
+import { aria, backdrops, elements, guarded, Reader, shown } from "./dom"
 import { Marks, portalOf } from "./marks"
 import { identity, rowOf, sectionsOf } from "./describe"
 import { accordion } from "./drivers/accordion"
@@ -110,7 +110,7 @@ export class Scanner {
       const row = rowOf(group, reader)
       const label = group.named && reader.nameOf(group.named) || undefined
       const redactText = secret && group.parts.some(el => el.hasAttribute("aria-describedby") || el.hasAttribute("aria-errormessage"))
-      const restrictedSelect = driver === select && group.popup?.getAttribute("aria-multiselectable") === "true"
+      const restrictedSelect = driver === select && !!group.popup && aria(group.popup, "aria-multiselectable")
       const text = hidden ? [] : redactText ? ["[redacted]"] : driver.text?.(group, reader) ?? []
       const actions = disabled ? [] : restrictedSelect ? ["setOpen"] : driver.actions
       const entry: Entry = {

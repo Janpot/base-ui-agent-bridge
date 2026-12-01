@@ -12,7 +12,7 @@ import { fold, same, wordsMatch } from "./text"
 import type { Entry } from "./scan"
 import type { AgentStep } from "./types"
 
-export function itemOf(entry: Entry, arg: unknown) {
+function itemOf(entry: Entry, arg: unknown) {
   const values = entry.items?.filter(each => each.value === arg) ?? []
   const labels = entry.items?.filter(each => typeof arg === "string" && fold(each.label) === fold(arg)) ?? []
   const candidates = values.length ? values : labels
