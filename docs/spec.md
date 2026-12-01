@@ -87,7 +87,7 @@ Only sentences that would be false for this bridge change:
 | Resolution, press ladder, `Place > Name`, open-owner fallback | same order | §6.2–6.3 |
 | Looking behind closed tabs and accordion items | same algorithm, fewer holders | Collapsibles are never entered (§7). |
 | Validation, stop at first failure without rollback, "didn't take" after about 1 s | same | §6.1, §6.5 |
-| Error wording | same | Every message is a UI SDK template (§6.7). |
+| Error wording | mostly the same | Secret errors omit private text (§6.7). |
 | Which controls are visible | **different** (decision) | Native `button`, `input`, `textarea`, `select`, checkbox and radio are components too. Base UI's Button and Input render native elements (`[FORMS: Input]`, `[FORMS: Button]`), so the bridge cannot tell them apart from the app's own. The bridge covers the whole document; `data-agent-hidden` excludes a region. |
 | Item values | **different** | Base UI option, tab, accordion and menu values are not in the DOM (`[FORMS: Select]`). An item's `value` is its label unless a native input carries a value. |
 | `source: "agent"` | **different** | Replaced by `currentAgentStep()` (§8). |
@@ -377,7 +377,7 @@ This follows `agent.ts:1398–1616` and `3421–3499` **(verified)**.
 
 ### 6.7 Error templates
 
-Every message is a UI SDK template from `[SDK §3–§7]` or from `agent.ts:1324–1369`, `1663`, `1707`, `1721`, `2382`, `2504`, `3078`, `3088` or `3223`. All of them live in `messages.ts`, each citing its source line. `{name}` stands for `{label ?? component} ({ref})`. A failed hit test inside an active backdrop's portal uses `{name} is behind {cover}, which is open. Finish that or close it first.` Here `{cover}` names the listed popup in that portal, or reads `what is open` when there is none (`agent.ts:2382`).
+Errors in `messages.ts` follow UI SDK templates. Secret errors omit or replace private text. `{name}` stands for `{label ?? component} ({ref})`. A failed hit test inside an active backdrop's portal uses `{name} is behind {cover}, which is open. Finish that or close it first.` Here `{cover}` names the listed popup in that portal, or reads `what is open` when there is none (`agent.ts:2382`).
 
 ## 7. Looking behind what is closed
 
@@ -755,6 +755,6 @@ There is no `open` key, because nothing a step acted on is still open. No entry 
 - **§4.6 and §12, zero-width switch.** The surface rule originally mentioned wrapping labels only, while §12 also requires an external `htmlFor` label. The bridge follows the companion input’s native labels and still rejects hits on unrelated interactive descendants. The three label fixtures in `guards.test.tsx` exercise both usable surfaces and the link refusal.
 - **§5, popup readiness.** Base UI first mounts anchored popups at the viewport origin with opacity zero. The bridge waits for visible positioning before trying to reach the popup. The sticky banner test in `golden.test.tsx` covers the intermediate position.
 - **§5, native switches.** A native checkbox with either toggle role reads native state and keeps its announced component kind.
-- **§4.7 and §6.7, secret items.** The bridge uses redacted errors for secret item matching and verification, including intercepted native Select and radio writes.
+- **§4.7 and §6.7, secret items.** The bridge uses redacted errors for secret item matching and verification, including vetoed native select and radio writes. A secret Select's component name excludes the trigger's displayed item.
 - **§7, walk restoration and replay.** Restore can run after selection moves even if the new panel never becomes ready. Replay treats an already-selected, ready place as entered.
 - **§6.2, open-owner fallback.** Resolution uses an in-place hit test. Only dispatch can scroll.
