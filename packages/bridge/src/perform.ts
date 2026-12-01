@@ -127,7 +127,7 @@ async function selectValue(ctx: Dispatch, entry: Entry, args: unknown[]) {
 
 async function press(ctx: Dispatch, entry: Entry, args: unknown[]) {
   let opened = false
-  const what = args.length ? `press "${String(args[0])}"` : "make this change"
+  const what = args.length && !entry.secret ? `press "${String(args[0])}"` : "make this change"
   try {
     let current = entry
     let matching = matchPress(current, args[0])
@@ -158,7 +158,7 @@ async function press(ctx: Dispatch, entry: Entry, args: unknown[]) {
           click(el)
         },
         satisfied: chosen.matches('[role=menuitemradio][aria-checked=true]'),
-        disabledMessage: msg.disabled(fresh, item.label),
+        disabledMessage: msg.disabled(fresh, fresh.secret ? undefined : item.label),
       }
     }, "explicit", what)
     if (status === "satisfied") {
@@ -187,7 +187,8 @@ async function press(ctx: Dispatch, entry: Entry, args: unknown[]) {
     }
     await quiet()
     const after = live(ctx, entry)
-    return msg.pressed(entry.ref, button.label, opened, current.state.open !== undefined && !after?.state.open)
+    const label = entry.secret || current.secret || after?.secret ? "[redacted]" : button.label
+    return msg.pressed(entry.ref, label, opened, current.state.open !== undefined && !after?.state.open)
   } catch (error) {
     if (opened && live(ctx, entry)?.state.open) await changePopup(ctx, entry, "press", args, false, "cleanup")
     throw error
@@ -303,8 +304,10 @@ export async function perform(ctx: Dispatch, entry: Entry, step: AgentStep) {
     return member.selected
   }
   if (!await until(() => ctx.signal?.aborted || read() === want)) {
-    const now = live(ctx, entry)?.state.value
-    msg.fail(same(entry.state.value, now) ? msg.noTake(entry, action, now) : msg.wrongTake(entry, action, now, arg))
+    const current = live(ctx, entry)
+    const now = current?.state.value
+    const subject = current?.secret ? current : entry
+    msg.fail(same(entry.state.value, now) ? msg.noTake(subject, action, now) : msg.wrongTake(subject, action, now, arg))
   }
   if (ctx.signal?.aborted) msg.fail(msg.cancelled(entry.ref, action))
 }

@@ -116,6 +116,6 @@ export function matchPress(entry: Entry, text: unknown) {
     return rest.length && first === asked[0] && rest.every(word => (position = asked.indexOf(word, position + 1)) > 0)
   })
   const matches = exact.length ? exact : near.length ? near : loose
-  if (matches.length > 1) msg.fail(msg.ambiguousButton(entry.ref, query, matches.length))
+  if (matches.length > 1) msg.fail(msg.ambiguousButton(entry, query, matches.length))
   return { buttons, match: matches[0] }
 }

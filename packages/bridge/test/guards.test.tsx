@@ -1,5 +1,7 @@
 import { Field } from "@base-ui/react/field"
 import { Menu } from "@base-ui/react/menu"
+import { Radio } from "@base-ui/react/radio"
+import { RadioGroup } from "@base-ui/react/radio-group"
 import { Select } from "@base-ui/react/select"
 import { Switch } from "@base-ui/react/switch"
 import { Tabs } from "@base-ui/react/tabs"
@@ -242,6 +244,7 @@ test("does not scroll a background row to reach it under a row menu", async () =
 
 test("removes canaries from names, rows, descriptions, dialog text and all tool results", async () => {
   const canary = "CANARY-VALUE-FOR-PRIVATE-CONTROLS"
+  const privateLabel = "CANARY-PRIVATE-ITEM-LABEL"
   const root = html(`
     <ul><li><label>Public <span data-agent-secret>${canary}</span><input></label>
       <span data-agent-secret>${canary}</span>
@@ -254,6 +257,19 @@ test("removes canaries from names, rows, descriptions, dialog text and all tool 
     <input aria-label="Became secret"><input aria-label="Became hidden" value="hide this">
     <button>Mark</button>`)
   const password = get(root, '[aria-label=Password]')
+  const selectChanged = vi.fn()
+  const radioChanged = vi.fn((_: string, details: RadioGroup.ChangeEventDetails) => details.cancel())
+  mount(<>
+    <select aria-label="Expiration month" autoComplete="cc-exp-month" value="04" onChange={selectChanged}>
+      <option value="04">{privateLabel}</option><option value="05">May</option>
+      <option value="06" disabled>Disabled {privateLabel}</option>
+      <option value="07">Duplicate {privateLabel}</option><option value="07">Other duplicate {privateLabel}</option>
+    </select>
+    <RadioGroup aria-label="Private choice" data-agent-secret value={canary} onValueChange={radioChanged}>
+      <Radio.Root aria-label={privateLabel} value={canary} style={sized} />
+      <Radio.Root aria-label="Other choice" value="other" style={sized} />
+    </RadioGroup>
+  </>)
   const agent = createAgent()
   expect(JSON.stringify(agent.snapshot())).not.toContain(canary)
   expect(JSON.stringify(await agent.query({ closed: true }))).not.toContain(canary)
@@ -266,6 +282,21 @@ test("removes canaries from names, rows, descriptions, dialog text and all tool 
   expect(result.ok).toBe(true)
   expect(JSON.stringify(result)).not.toMatch(/CANARY-VALUE|Became hidden|hide this/)
   expect(password.getAttribute("value")).toBe(canary)
+  for (const [component, next] of [["Expiration month", "05"], ["Private choice", "other"]]) {
+    const missing = await run(agent, component, "setValue", "missing")
+    const vetoed = await run(agent, component, "setValue", next)
+    expect(missing.error?.message).toContain("No matching item")
+    expect(vetoed.error?.message).toContain("didn't take")
+    const outputs = [agent.snapshot(), await agent.query({ within: component }), missing, vetoed]
+    expect(JSON.stringify(outputs)).not.toMatch(/CANARY-PRIVATE-ITEM-LABEL|CANARY-VALUE-FOR-PRIVATE-CONTROLS|04/)
+  }
+  expect(selectChanged).toHaveBeenCalledTimes(1)
+  expect(radioChanged).toHaveBeenCalledTimes(1)
+  for (const [value, error] of [["06", "disabled"], ["07", "names 2 items"]]) {
+    const rejected = await run(agent, "Expiration month", "setValue", value)
+    expect(rejected.error?.message).toContain(error)
+    expect(JSON.stringify(rejected)).not.toMatch(new RegExp(`${privateLabel}|${value}`))
+  }
   mount(<Modal trigger={false}>
     <input type="password" aria-label="Passphrase" aria-errormessage="dialog-error" defaultValue={canary} />
     <p id="dialog-error">{canary}</p><p>Public instructions</p>

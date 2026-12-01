@@ -86,26 +86,30 @@ export const forbiddenCheck = (entry: Entry) => `${nameOf(entry)} is private, so
 export const expectMismatch = (entry: Entry, now: unknown, asked: unknown) =>
   `${nameOf(entry)} is ${JSON.stringify(now ?? null)}, not ${JSON.stringify(asked)}.` // 2370
 export const noTake = (entry: Entry, action: string, now: unknown, changedNothing = false) =>
-  `${action} on ${nameOf(entry)} ${changedNothing ? "changed nothing" : "didn't take"}: it is still ${JSON.stringify(now ?? null)}.` // 3223, 3305
+  `${action} on ${nameOf(entry)} ${changedNothing ? "changed nothing" : "didn't take"}: it is still ${JSON.stringify(entry.secret ? "[redacted]" : now ?? null)}.` // 3223, 3305
 export const wrongTake = (entry: Entry, action: string, now: unknown, asked: unknown) =>
-  `${action} on ${nameOf(entry)} took ${JSON.stringify(now)}, not ${JSON.stringify(asked)}. It is ${JSON.stringify(now)} now.` // 3243
-export const textType = (entry: Entry, arg: unknown) => `setValue on ${nameOf(entry)} takes text, not ${quoted(arg)}.` // 2574
+  entry.secret ? noTake(entry, action, now) :
+    `${action} on ${nameOf(entry)} took ${JSON.stringify(now)}, not ${JSON.stringify(asked)}. It is ${JSON.stringify(now)} now.` // 3243
+const privateArg = (entry: Entry, arg: unknown) => entry.secret ? "[redacted]" : arg
+export const textType = (entry: Entry, arg: unknown) => `setValue on ${nameOf(entry)} takes text, not ${quoted(privateArg(entry, arg))}.` // 2574
 export const maxLength = (entry: Entry, max: number, length: number) =>
   `setValue on ${nameOf(entry)} takes at most ${max} characters, not ${length}.` // 2585
 export const boolType = (entry: Entry, action: string, arg: unknown) =>
-  `${action} on ${nameOf(entry)} takes true or false, not ${quoted(arg)}.` // 2633
+  `${action} on ${nameOf(entry)} takes true or false, not ${quoted(privateArg(entry, arg))}.` // 2633
 export const onlyItem = (entry: Entry, action: string) => `${action} on ${nameOf(entry)} takes one item, not a list.` // 2520, 2667
 export const itemRequired = (entry: Entry, action: string) =>
-  `${action} on ${nameOf(entry)} takes one of its items: ${entry.items?.map(item => item.label).join(", ") || "none"}.` // 2514
+  `${action} on ${nameOf(entry)} takes one of its items${entry.secret ? "" : `: ${entry.items?.map(item => item.label).join(", ") || "none"}`}.` // 2514
 export const noItem = (entry: Entry, arg: unknown) =>
-  `No item "${String(arg)}" in ${nameOf(entry)}. Its items: ${entry.items?.slice(0, 20).map(item => item.label).join(", ") || "none"}${(entry.items?.length ?? 0) > 20 ? ", …" : ""}.` // 2784
+  entry.secret ? `No matching item in ${nameOf(entry)}.` :
+    `No item "${String(arg)}" in ${nameOf(entry)}. Its items: ${entry.items?.slice(0, 20).map(item => item.label).join(", ") || "none"}${(entry.items?.length ?? 0) > 20 ? ", …" : ""}.` // 2784
 export const ambiguousItem = (entry: Entry, arg: unknown, matches: string[]) =>
-  `"${String(arg)}" names ${matches.length} items in ${nameOf(entry)}: ${matches.join(", ")}. Use a value.` // 2764
-export const itemDisabled = (entry: Entry, label: string) => `"${label}" in ${nameOf(entry)} is disabled now.` // 2996
-export const ambiguousButton = (ref: string, label: string, count: number) =>
-  `"${label}" names ${count} buttons in ${ref}. Use the whole text of one.` // 1663
+  `"${String(privateArg(entry, arg))}" names ${matches.length} items in ${nameOf(entry)}${entry.secret ? "" : `: ${matches.join(", ")}`}. Use a value.` // 2764
+export const itemDisabled = (entry: Entry, label: string) => `"${privateArg(entry, label)}" in ${nameOf(entry)} is disabled now.` // 2996
+export const ambiguousButton = (entry: Entry, label: string, count: number) =>
+  `"${privateArg(entry, label)}" names ${count} buttons in ${entry.ref}. Use the whole text of one.` // 1663
 export const noButton = (entry: Entry, arg: unknown, buttons: string[]) =>
-  `No button "${String(arg)}" in ${entry.ref}. Buttons: ${buttons.join(", ") || "none"}.` // 1707
+  entry.secret ? `No matching button in ${entry.ref}.` :
+    `No button "${String(arg)}" in ${entry.ref}. Buttons: ${buttons.join(", ") || "none"}.` // 1707
 export const pressed = (ref: string, label: string, opened: boolean, closed: boolean) =>
   `Pressed "${label}"${opened ? `, after opening ${ref}` : ""}.${closed ? ` ${ref} is closed now.` : ""}` // 3311–3349
 export const cancelled = (ref: string, action: string) => `${action} on ${ref} was cancelled.` // 3442
@@ -126,11 +130,12 @@ export function ambiguous(ref: string, entries: Entry[], labels: string[]) {
 export function missing(ref: string, entries: Entry[], cover?: Entry, looked = false) {
   const labels = [...new Set(entries.flatMap(entry => entry.label ?? []))].slice(0, 30)
   const closed = entries.flatMap(entry => {
+    if (entry.secret) return []
     const labels = entry.items?.filter(each => !each.selected).map(each => each.label)
     return ["tabs", "accordion"].includes(entry.found.kind) && labels?.length
       ? [`${nameOf(entry)}: ${labels.join(", ")}`] : []
   })
-  const buttons = cover?.buttons.map(each => each.label) ?? []
+  const buttons = cover && !cover.secret ? cover.buttons.map(each => each.label) : []
   return `No component "${ref}" on the page. Its labels: ${labels.join(", ") || "none"}.${!looked && closed.length ? ` It may be behind one of these, which a step can open first: ${closed.join("; ")}.` : ""}${cover ? ` ${nameOf(cover)} is open over the rest of the page${buttons.length ? `, with the buttons ${buttons.join(", ")}` : ""}: finish it or close it before a step on what it covers.` : ""}` // 1362–1369
 }
 
