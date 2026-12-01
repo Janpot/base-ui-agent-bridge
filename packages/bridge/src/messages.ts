@@ -73,7 +73,9 @@ export function malformed(input: unknown) {
 
 export const nameOf = (entry: Entry) => `${entry.label ?? entry.found.kind} (${entry.ref})`
 export const messageOf = (error: unknown) => error instanceof Error ? error.message : String(error)
-export const fail = (message: string): never => { throw new Error(message) }
+export function fail(message: string): never {
+  throw new Error(message)
+}
 export const unavailable = (ref: string) => `${ref} isn't available to agents now.` // 3078
 export const hidden = (ref: string) => `"${ref}" isn't available to agents here. Ask the person.` // 1334
 export const covered = (entry: Entry, cover?: Entry) =>

@@ -68,8 +68,7 @@ export async function act(scanner: Scanner, input: { steps: AgentStep[] }, signa
           msg.fail(message + (looked?.outline ?? ""))
         }
       }
-      if (!target) msg.fail(msg.unavailable(step.ref))
-      const resolved = target!
+      const resolved = target
       const result = await perform(ctx, resolved, fallback ? { ...step, args: [step.ref] } : step)
       await quiet()
       if (ctx.dispatched) lastDispatch = performance.now()
