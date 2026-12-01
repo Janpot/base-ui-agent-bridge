@@ -67,7 +67,9 @@ async function changePopup(ctx: Dispatch, entry: Entry, action: string, args: un
   if (status === "done") {
     const ready = await until(() => {
       const current = live(ctx, entry)
-      return open ? !!current?.found.popup : !current?.found.popup && (!closing || !visible(closing))
+      // Base UI mounts anchored popups at the viewport origin with opacity 0 before positioning them.
+      if (open) return !!current?.found.popup?.checkVisibility({ opacityProperty: true })
+      return !current?.found.popup && (!closing || !visible(closing))
     }, 60)
     if (!ready && mode === "explicit") msg.fail(msg.noTake(entry, action, !open))
   }

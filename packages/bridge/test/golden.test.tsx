@@ -113,6 +113,28 @@ test("runs the unchanged golden call on the benchmark screen", { timeout: 15_000
   })
 })
 
+test("waits for the menu to position after looking behind a closed tab", async () => {
+  const banner = document.createElement("div")
+  banner.className = "banner"
+  banner.setAttribute("aria-hidden", "true")
+  banner.textContent = "Benchmark arm"
+  document.body.prepend(banner)
+  try {
+    await benchmark()
+    const agent = createAgent()
+    expect(await agent.act({ steps: [
+      { ref: "Priya Shah", action: "press", args: ["Admin"] },
+    ] })).toMatchObject({
+      ok: true,
+      steps: [{ changes: expect.arrayContaining([
+        { component: "menu", label: "Actions for Priya Shah", key: "row", value: "Priya Shah Admin" },
+      ]) }],
+    })
+  } finally {
+    banner.remove()
+  }
+})
+
 test("survives a late alert, a later confirmation button and a styled exit", { timeout: 15_000 }, async () => {
   page.__saved = []
   variant.delayed = true

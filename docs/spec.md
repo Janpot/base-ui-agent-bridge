@@ -292,7 +292,7 @@ These rules follow UI SDK (`marks.ts:22–43`, `registry.ts:183–190,231–282`
 
 **Cleanup.** After a failure, the driver closes only a popup that this step opened and that a fresh read shows is still open. A popup that was already closed, or one the person opened, is left alone.
 
-**Open wait** is up to 60 frame pairs. **Take wait** is up to 30.
+**Open wait** is up to 60 frame pairs. It waits for the popup to be shown with nonzero opacity. **Take wait** is up to 30.
 
 | Kind | Recognised by | State, items | Actions and how they are driven | Readiness / postcondition | Evidence and caveats |
 |---|---|---|---|---|---|
@@ -787,3 +787,4 @@ There is no `open` key, because nothing a step acted on is still open. No entry 
 - **§5 and §12, Select verification.** The original fallback always reopened if the new display did not match the option. A canceled write can detach the list or retain it hidden, with the old display unchanged. When the old display matched the old option and still does, the bridge stops without reopening, as required by the veto test. `drivers.test.tsx` also covers a custom display that reproduces that same DOM state after accepting the write. The bridge conservatively stops before Save in that case, and still reopens to verify a distinguishable custom display.
 - **§7, walk budget.** The original wording counted all enters. The implementation counts exploratory enters and replays the chosen route afterward, following the UI SDK walk. The golden test asserts the exploratory and replay clicks independently of selection readback.
 - **§4.6 and §12, zero-width switch.** The surface rule originally mentioned wrapping labels only, while §12 also requires an external `htmlFor` label. The bridge follows the companion input’s native labels and still rejects hits on unrelated interactive descendants. The three label fixtures in `guards.test.tsx` exercise both usable surfaces and the link refusal.
+- **§5, popup readiness.** Base UI first mounts anchored popups at the viewport origin with opacity zero. The bridge waits for visible positioning before trying to reach the popup. The sticky banner test in `golden.test.tsx` covers the intermediate position.
