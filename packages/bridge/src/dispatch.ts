@@ -19,8 +19,20 @@ export type Plan = (entry: Entry) => Operation | undefined
 export type Ask = (step: AgentAction, what: string) => Promise<void>
 export type Attribute = (step: AgentAction, run: () => void) => void
 
+type Approval = Pick<AgentAction, "ref" | "action" | "args" | "confirm"> & {
+  anchor: HTMLElement
+  chosen: NonNullable<Operation["chosen"]>
+  displaced: NonNullable<Operation["displaced"]>
+}
+const idsMatch = (a: unknown[], b: unknown[]) =>
+  a.length === b.length && a.every((value, i) => value === b[i])
+const sameApproval = (a: Approval, b: Approval) =>
+  a.ref === b.ref && a.anchor === b.anchor && a.action === b.action && a.confirm === b.confirm &&
+  idsMatch(a.args, b.args) && idsMatch(a.chosen, b.chosen) && idsMatch(a.displaced, b.displaced)
+
 export class Dispatch {
   dispatched = false
+  private readonly approvals: Approval[] = []
   constructor(
     readonly scanner: Scanner,
     readonly signal: AbortSignal | undefined,
@@ -36,7 +48,7 @@ export class Dispatch {
   ): Promise<"done" | "satisfied" | "skipped"> {
     const { ref, found } = entry
     const skip = mode === "speculative" || mode === "inverse" || mode === "cleanup"
-    let approved: { confirm?: string; args: unknown[]; chosen: (Element | string)[]; displaced: (Element | string)[] } | undefined
+    let approved: Approval | undefined
     let changes = 0
     for (;;) {
       if (this.signal?.aborted && mode !== "cleanup" && mode !== "inverse") msg.fail(msg.cancelled(ref, action))
@@ -69,14 +81,12 @@ export class Dispatch {
       }
       const chosen = op.chosen ?? []
       const displaced = op.displaced ?? []
-      const key = { confirm, args: actualArgs, chosen, displaced }
-      const idsMatch = (a: unknown[], b: unknown[]) =>
-        a.length === b.length && a.every((value, i) => value === b[i])
-      const changed = !approved || approved.confirm !== confirm || !idsMatch(approved.args, actualArgs) ||
-        !idsMatch(approved.chosen, chosen) || !idsMatch(approved.displaced, displaced)
+      const key: Approval = { ref, anchor: found.anchor, action, confirm, args: actualArgs, chosen, displaced }
+      const known = (approved && sameApproval(approved, key)) ||
+        (mode === "explicit" && this.approvals.some(each => sameApproval(each, key)))
       if (op.satisfied) return "satisfied"
       if (confirm && (mode === "inverse" || (mode === "cleanup" && confirm !== entry.confirm))) return "skipped"
-      if (mode !== "inverse" && mode !== "cleanup" && changed) {
+      if (mode !== "inverse" && mode !== "cleanup" && !known) {
         if (approved && skip) return "skipped"
         if (changes++ === 3) msg.fail(msg.changing(ref))
         approved = key
@@ -88,6 +98,7 @@ export class Dispatch {
             if (skip && error instanceof Refused) return "skipped"
             throw error
           }
+          if (mode === "explicit") this.approvals.push(key)
           continue
         }
       }

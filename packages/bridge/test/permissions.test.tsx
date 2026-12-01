@@ -1,6 +1,7 @@
 import { Accordion } from "@base-ui/react/accordion"
 import { Menu } from "@base-ui/react/menu"
 import { Tabs } from "@base-ui/react/tabs"
+import { useState } from "react"
 import { escape, until } from "../src/dom"
 import { get, html, mount } from "./fixtures/dom"
 import { Country } from "./fixtures/popups"
@@ -114,6 +115,43 @@ test("asks again when a marked option is revealed, with the mark", async () => {
   expect(result.error).toBeUndefined()
   expect(allow.mock.calls.map(([step]) => step.confirm)).toEqual([undefined, "Change country"])
   expect(changes).toHaveBeenCalledExactlyOnceWith("de", expect.any(Object))
+})
+
+test("reuses approval when reopening a custom-display Select to verify", async () => {
+  const changed = vi.fn()
+  const opened = vi.fn()
+  mount(Country({ defaultValue: "us", onValueChange: changed, onOpenChange: opened }, { display: true }))
+  const allow = vi.fn<Allow>(() => false).mockReturnValueOnce(true).mockReturnValueOnce(true)
+  const result = await createAgent({ allow }).act({ steps: [{ ref: "Country", action: "setValue", args: ["Germany"] }] })
+  expect(result.error).toBeUndefined()
+  expect(result.ok).toBe(true)
+  expect(allow).toHaveBeenCalledTimes(2)
+  expect(changed).toHaveBeenCalledExactlyOnceWith("de", expect.any(Object))
+  expect(opened.mock.calls.map(([open]) => open)).toEqual([true, false, true, false])
+})
+
+test("reuses approval when reopening a menu to verify a checkbox", async () => {
+  const changed = vi.fn()
+  const opened = vi.fn()
+  function Example() {
+    const [checked, setChecked] = useState(false)
+    return <Menu.Root onOpenChange={opened}><Menu.Trigger>Options</Menu.Trigger>
+      <Menu.Portal><Menu.Positioner><Menu.Popup>
+        <Menu.CheckboxItem checked={checked} closeOnClick style={{ padding: 8 }} onCheckedChange={next => {
+          setChecked(next)
+          changed(next)
+        }}>Flag</Menu.CheckboxItem>
+      </Menu.Popup></Menu.Positioner></Menu.Portal>
+    </Menu.Root>
+  }
+  mount(<Example />)
+  const allow = vi.fn<Allow>(() => false).mockReturnValueOnce(true).mockReturnValueOnce(true)
+  const result = await createAgent({ allow }).act({ steps: [{ ref: "Options", action: "press", args: ["Flag"] }] })
+  expect(result.error).toBeUndefined()
+  expect(result.ok).toBe(true)
+  expect(allow).toHaveBeenCalledTimes(2)
+  expect(changed).toHaveBeenCalledExactlyOnceWith(true)
+  expect(opened.mock.calls.map(([open]) => open)).toEqual([true, false, true, false])
 })
 
 test("includes the mark of an open accordion sibling that can be displaced", async () => {

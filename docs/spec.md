@@ -486,7 +486,7 @@ Otherwise it is skipped (compare `agent.ts:3100`). Restore asks nothing.
   - `displaced`: what it can deselect, close or unmount;
   - `confirm`: the marks of the root, `chosen` and `displaced` (§4.7).
 
-  `displaced` is the selected item for a select, radio or tab; every open item for an accordion, because its mode is not in the DOM (`BUI accordion/root/AccordionRoot.tsx:73–87`) **(verified)**; and the checked `menuitemradio` when another member is pressed. An approval covers one key within one `perform`. For an enter, it also covers the recorded inverse (§7).
+  `displaced` is the selected item for a select, radio or tab; every open item for an accordion, because its mode is not in the DOM (`BUI accordion/root/AccordionRoot.tsx:73–87`) **(verified)**; and the checked `menuitemradio` when another member is pressed. An explicit approval covers its exact key for one step, including a verification reopen. Approval for a walk enter also covers its recorded inverse (§7).
 - **`ctx.dispatch(op)` asks first, then dispatches without awaiting.**
   1. **Ask** when the key needs approval.
   2. **After any await,** take a fresh scan and re-resolve `op.target()` and the affected items by node. If `op.satisfied()` now holds, return `"satisfied"` with zero dispatches. If the key changed, an explicit step asks again (a third change fails with `{ref} kept changing while it was being approved.`), and a speculative op returns `"skipped"`.
