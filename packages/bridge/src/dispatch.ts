@@ -48,21 +48,19 @@ export class Dispatch {
     what = "make this change",
   ): Promise<"done" | "satisfied" | "skipped"> {
     const { ref, found } = entry
-    const skip = mode === "speculative" || mode === "inverse" || mode === "cleanup"
+    const skip = mode !== "explicit"
+    const preapproved = mode === "inverse" || mode === "cleanup"
+    const failOrSkip = (message: string) => skip ? "skipped" as const : msg.fail(message)
     let approved: Approval | undefined
     let changes = 0
     for (;;) {
-      if (this.signal?.aborted && mode !== "cleanup" && mode !== "inverse") msg.fail(msg.cancelled(ref, action))
+      if (this.signal?.aborted && !preapproved) msg.fail(msg.cancelled(ref, action))
       const current = this.scanner.lookup(entry)
       if (!current || current.hidden || !current.listed) {
-        if (skip) return "skipped"
-        return msg.fail(current?.hidden ? msg.hidden(ref) : msg.unavailable(ref))
+        return failOrSkip(current?.hidden ? msg.hidden(ref) : msg.unavailable(ref))
       }
       const op = plan(current)
-      if (!op) {
-        if (skip) return "skipped"
-        return msg.fail(msg.unavailable(ref))
-      }
+      if (!op) return failOrSkip(msg.unavailable(ref))
       const marks = current.reader.marks
       const affected = [current.found.anchor, op.target,
         ...(op.chosen ?? []).filter(each => each instanceof Element),
@@ -70,26 +68,24 @@ export class Dispatch {
         ...op.affected ?? []]
       if (affected.some(el => !el.isConnected || marks.hidden(el) || (el !== current.found.anchor &&
         !current.secret && marks.secret(el)))) {
-        if (skip) return "skipped"
-        return msg.fail(msg.unavailable(ref))
+        return failOrSkip(msg.unavailable(ref))
       }
       const confirm = marks.confirm(affected)
-      const actualArgs = [...args]
-      const step: AgentAction = {
-        ref, component: current.found.kind, ...(current.label && { label: current.label }), action,
-        args: [...actualArgs], ...(confirm && { confirm }),
-      }
       const chosen = op.chosen ?? []
       const displaced = op.displaced ?? []
-      const key: Approval = { ref, anchor: found.anchor, action, confirm, args: actualArgs, chosen, displaced }
+      const key: Approval = { ref, anchor: found.anchor, action, confirm, args, chosen, displaced }
       const known = (approved && sameApproval(approved, key)) ||
         (mode === "explicit" && this.approvals.some(each => sameApproval(each, key)))
       if (op.satisfied) return "satisfied"
       if (confirm && (mode === "inverse" || (mode === "cleanup" && confirm !== entry.confirm))) return "skipped"
-      if (mode !== "inverse" && mode !== "cleanup" && !known) {
+      const step: AgentAction = {
+        ref, component: current.found.kind, ...(current.label && { label: current.label }), action,
+        args: [...args], ...(confirm && { confirm }),
+      }
+      if (!preapproved && !known) {
         if (approved && skip) return "skipped"
         if (changes++ === 3) msg.fail(msg.changing(ref))
-        approved = key
+        approved = { ...key, args: [...args] }
         if (this.ask) {
           if (mode === "speculative" && confirm) return "skipped"
           try {
@@ -98,25 +94,23 @@ export class Dispatch {
             if (skip && error instanceof Refused) return "skipped"
             throw error
           }
-          if (mode === "explicit") this.approvals.push(key)
+          if (mode === "explicit") this.approvals.push(approved)
           continue
         }
       }
       const blocked = [...current.gates, ...(op.gates ?? []), op.target].some(guarded)
       if (blocked || !shown(op.target, this.scanner.seenBefore(op.target))) {
-        if (skip) return "skipped"
-        return msg.fail(blocked ? op.disabledMessage ?? msg.disabled(current) : msg.unavailable(ref))
+        return failOrSkip(blocked ? op.disabledMessage ?? msg.disabled(current) : msg.unavailable(ref))
       }
       const hit = reach(op.target)
       if (!hit.ok) {
-        if (skip) return "skipped"
-        if (performance.now() < this.deadline) {
+        if (!skip && performance.now() < this.deadline) {
           await frames()
           continue
         }
-        const cover = hit.cover && this.scanner.scan().find(each => each.listed && each.state.open &&
+        const cover = !skip && hit.cover && this.scanner.scan().find(each => each.listed && each.state.open &&
           each.found.popup && portalOf(each.found.popup) === hit.cover)
-        return msg.fail(hit.cover ? msg.covered(current, cover || undefined) : msg.unavailable(ref))
+        return failOrSkip(hit.cover ? msg.covered(current, cover || undefined) : msg.unavailable(ref))
       }
       if (this.attribute) this.attribute(step, () => op.run(op.target))
       else op.run(op.target)
