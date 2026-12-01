@@ -1,0 +1,73 @@
+{
+  "framework": "react",
+  "model": "sonnet",
+  "rounds": [
+    [
+      {
+        "library": "Base UI",
+        "tools": "browser",
+        "calls": 17,
+        "chars": 41002,
+        "seconds": 37.594,
+        "tokens": 231096,
+        "cost": 0.14366090000000004,
+        "correct": true,
+        "message": "Succeeded, with 17 tool calls before `done`, or 18 counting `done`. The save showed no confirmation message.\n\nI checked every change before saving:\n- The project name is Atlas.\n- Visibility is Internal.\n- Priya Shah is Admin.\n- Tom Becker is gone from the member list after I confirmed the removal dialog.\n- Email notifications have Deploy failures on and Weekly digest off. I didn't touch Slack.\n\nThe Email and Slack sections were collapsed, so I had to expand Email first. Refs also changed after some actions."
+      },
+      {
+        "library": "ui-sdk",
+        "tools": "browser",
+        "calls": 17,
+        "chars": 41339,
+        "seconds": 39.135,
+        "tokens": 233326,
+        "cost": 0.14391659999999998,
+        "correct": true,
+        "message": "Succeeded, with 18 tool calls including `done`. I clicked Save, but the page showed no confirmation message.\n\nBefore saving, I confirmed these values:\n- The project is named Atlas, and visibility is Internal.\n- Priya Shah is an Admin.\n- Tom Becker is gone from the members list, after I confirmed the removal dialog.\n- Email notifications have Deploy failures on and Weekly digest off. I didn't touch Slack.\n\nI didn't reopen the Members or Notifications tabs after saving, so I haven't checked that those changes persisted. Nothing went wrong. The Members list was long, but the refs were easy to find."
+      },
+      {
+        "library": "ui-sdk",
+        "tools": "agent",
+        "calls": 2,
+        "chars": 2235,
+        "seconds": 9.786,
+        "tokens": 16083,
+        "cost": 0.0260481,
+        "correct": true,
+        "message": "The task succeeded, using 2 tool calls: one `act` that did every step and saved, and one `done`.\n\nThe `act` call reported each change taking effect before the save was pressed:\n- The project is named Atlas.\n- Visibility is Internal.\n- Priya Shah's row now reads \"Priya Shah Admin\".\n- Tom Becker was removed after I confirmed the dialog.\n- Email Deploy failures is on, and Weekly digest is off.\n- The Slack settings were left alone.\n\nI didn't re-read the page after saving, so I haven't seen a save confirmation. Nothing went wrong."
+      }
+    ]
+  ],
+  "medians": [
+    {
+      "library": "Base UI",
+      "tools": "browser",
+      "calls": 17,
+      "chars": 41002,
+      "seconds": 37.594,
+      "tokens": 231096,
+      "cost": 0.14366090000000004,
+      "correct": "1/1"
+    },
+    {
+      "library": "ui-sdk",
+      "tools": "browser",
+      "calls": 17,
+      "chars": 41339,
+      "seconds": 39.135,
+      "tokens": 233326,
+      "cost": 0.14391659999999998,
+      "correct": "1/1"
+    },
+    {
+      "library": "ui-sdk",
+      "tools": "agent",
+      "calls": 2,
+      "chars": 2235,
+      "seconds": 9.786,
+      "tokens": 16083,
+      "cost": 0.0260481,
+      "correct": "1/1"
+    }
+  ]
+}

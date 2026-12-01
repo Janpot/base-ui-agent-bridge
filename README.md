@@ -12,7 +12,7 @@ On [UI SDK's agent benchmark](benchmarks/agent), one settings-screen task, media
 
 | Arm | Tool calls | Text read | Time | Tokens | Cost |
 | --- | --- | --- | --- | --- | --- |
-| Base UI + browser tools | 17 | 41.0k | 38.8 s | 231.1k | $0.123 |
+| Base UI + browser tools | 17 | 41.0k | 38.8 s | 231.1k | $0.122 |
 | UI SDK + its agent tools | 2 | 2.2k | 10.0 s | 16.1k | $0.026 |
 | Base UI + this bridge | 2 | 2.1k | 13.8 s | 15.9k | $0.025 |
 

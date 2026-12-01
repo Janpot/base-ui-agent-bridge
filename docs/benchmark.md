@@ -10,14 +10,14 @@ Medians of three rounds, run on 2026-12-01 with Claude Sonnet 5.5 through Claude
 
 | Arm | Tool calls | Text read | Time | Tokens | Cost |
 | --- | --- | --- | --- | --- | --- |
-| Base UI + browser tools | 17 | 41.0k | 38.8 s | 231.1k | $0.123 |
+| Base UI + browser tools | 17 | 41.0k | 38.8 s | 231.1k | $0.122 |
 | UI SDK + browser tools | 17 | 41.3k | 38.5 s | 210.0k | $0.108 |
 | UI SDK + its agent tools | 2 | 2.2k | 10.0 s | 16.1k | $0.026 |
 | **Base UI + this bridge** | **2** | **2.1k** | **13.8 s** | **15.9k** | **$0.025** |
 
-Against Base UI with browser tools, the bridge used 88% fewer tool calls, 95% less text, 93% fewer tokens, 64% less time and 79% less cost.
+Against Base UI with browser tools, the bridge used 88% fewer tool calls, 95% less text, 93% fewer tokens, 65% less time and 79% less cost.
 
-Against UI SDK with its agent tools, calls, text and tokens are level. The bridge arm took 3.8 s longer. The cost difference is noise: identical calls cost between $0.022 and $0.030 across rounds.
+Against UI SDK with its agent tools, calls, text and tokens are level. The bridge arm took 3.7 s longer. The cost difference is noise: the same call cost between $0.022 and $0.030 from one round to the next.
 
 ## What was measured
 
@@ -64,7 +64,7 @@ Attempt 3, on commit `c4f27c9`.
 
 ## What the agent arms did
 
-In all six agent-tool runs the model sent one `act` call holding every step and the save, then `done`. It never called `snapshot` or `query`: it wrote the call from the words of the task, as the `act` description invites. This is the call the bridge arm received in round 1:
+In all six agent-tool runs of attempt 3 the model sent one `act` call holding every step and the save, then `done`. It never called `snapshot` or `query`: it wrote the call from the words of the task, as the `act` description invites. This is the call the bridge arm received in round 1:
 
 ```json
 { "steps": [
@@ -81,7 +81,7 @@ In all six agent-tool runs the model sent one `act` call holding every step and 
 
 The UI SDK arm received the same eight steps. In round 3 the bridge arm's third step was `setValue` with `"Admin"` instead of `press`; both bridges accept either.
 
-The bridges differ in how long that one call takes. UI SDK's `act` returned in 1.5, 1.2 and 1.3 s. This bridge's took 4.7, 4.6 and 4.6 s. UI SDK calls component methods directly. This bridge drives the page the way a person would, so to find a control on another tab it clicks through the tabs and accordion sections and puts them back, waits for the page to settle before each step, and waits for each popup to be positioned. On this task that is about ten tab clicks.
+The bridges differ in how long that one call takes. UI SDK's `act` returned in 1.5, 1.2 and 1.3 s. This bridge's took 4.7, 4.6 and 4.6 s. UI SDK calls component methods directly. This bridge drives the page the way a person would, so to find a control on another tab it clicks through the tabs and accordion sections, puts back the ones that did not hold the control, and leaves the page where it found it. It also waits for the page to settle before each step and for each popup to be positioned. On this task that is about ten tab clicks.
 
 ## How the runs were made
 
@@ -102,14 +102,14 @@ env -i PATH="$PATH" HOME="$HOME" \
 - **Concurrency:** all four arms of a round start at the same moment, as in upstream. The machine was also busy with other work during this attempt. Time therefore includes contention, and it is not comparable with times UI SDK publishes.
 - **Permissions:** both bridges ran with no `allow` callback, so every step ran without asking anyone.
 
-The raw data for every attempt is in [`benchmarks/agent/results`](../benchmarks/agent/results): `results.json`, and for each round and arm a `calls.jsonl` with every tool call, its arguments, its timing and the text it returned.
+The raw data for every attempt is in [`benchmarks/agent/results`](../benchmarks/agent/results): `results.json`, and for each round and arm a `calls.jsonl` with every tool call, its arguments and its timing. From attempt 1 on it also holds the text each call returned, and attempt 3 records the commit and model id.
 
 ## Every attempt
 
 | Attempt | Code | Rounds | Bridge arm | Why it was run |
 | --- | --- | --- | --- | --- |
-| Baseline | before the bridge existed | 1, three arms | not present | To check the port reproduces UI SDK's published numbers. It did; see [`research/README.md`](research/README.md). |
-| 1 | first build of the bridge | 1 | 8 calls, 10.0k text, 32.9 s, 73.6k tokens, $0.073, correct | First live run. |
+| Baseline | before the bridge existed | 1, three arms | not present | To check the port against UI SDK's published numbers. Tool calls and text read matched; tokens and time were lower than in UI SDK's published run. See [`research/README.md`](research/README.md). |
+| 1 | first build of the bridge (`f21fc0e`) | 1 | 8 calls, 10.0k text, 32.9 s, 73.6k tokens, $0.073, correct | First live run. |
 | 2 | `0eed7e1`, after the fix | 3 | median 2 calls, 2.1k text, 13.3 s, 15.9k tokens, $0.030, 3 of 3 correct | To measure the fix. |
 | 3 | `c4f27c9`, final | 3 | median 2 calls, 2.1k text, 13.8 s, 15.9k tokens, $0.025, 3 of 3 correct | A later fix changed the code that looks behind closed tabs, which this task uses. |
 
@@ -138,5 +138,10 @@ bunx playwright@1.65.1 install chromium
 cd benchmarks/agent
 bun run smoke      # no model: opens all four arms and replays the call above on the real page
 OUT="results/$(date +%F)-attempt-1"; mkdir "$OUT"
-CLAUDE_CONFIG_DIR=$(mktemp -d) node harness/bench.mjs --headless --runs 3 --out "$OUT"
+env -i PATH="$PATH" HOME="$HOME" \
+  ANTHROPIC_BASE_URL="$ANTHROPIC_BASE_URL" ANTHROPIC_AUTH_TOKEN="$ANTHROPIC_AUTH_TOKEN" \
+  CLAUDE_CONFIG_DIR="$(mktemp -d)" \
+  node harness/bench.mjs --headless --runs 3 --out "$OUT"
 ```
+
+Pass whichever credential variables your Claude Code setup uses. The stripped environment and empty configuration directory matter: without them the agents inherit your own Claude Code configuration and the token counts change.

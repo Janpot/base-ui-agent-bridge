@@ -26,4 +26,10 @@ printed at the end.
 bun run bench --framework react --headless
 ```
 
+The agents inherit the environment of the process that starts them, including a
+personal Claude Code configuration, which changes the token counts. The
+[report](../../docs/benchmark.md) gives the exact command used for the published
+runs, with a stripped environment and an empty configuration directory, and the
+results are in [`results`](results).
+
 See [UPSTREAM.md](UPSTREAM.md) for the source and port changes.
