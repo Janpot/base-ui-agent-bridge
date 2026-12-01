@@ -17,6 +17,18 @@ export function shown(el: HTMLElement, seen = false) {
   return true
 }
 
+export const aria = (el: Element, attr: string) => el.getAttribute(attr) === "true"
+
+export const panelOf = (trigger: HTMLElement) => linked(trigger) ?? (trigger.id ? Array.from(
+  trigger.ownerDocument.querySelectorAll<HTMLElement>('[aria-labelledby]')
+).find(el => (el.getAttribute("aria-labelledby") ?? "").split(/\s+/).includes(trigger.id)) : undefined)
+
+export function panelReady(trigger: HTMLElement, open: boolean, role?: string, prior?: HTMLElement) {
+  const panel = panelOf(trigger) ?? prior
+  if (!open) return !panel?.isConnected || !!panel.hidden
+  return !!panel && (!role || panel.matches(`[role=${role}]`)) && shown(panel, true)
+}
+
 export const disabled = (el: Element) => el.matches(':disabled,[aria-disabled=true],[data-disabled]')
 export const guarded = (el: Element) => disabled(el) || el.matches('[readonly],[aria-readonly=true],[data-readonly]') ||
   (("readOnly" in el) && el.readOnly === true)

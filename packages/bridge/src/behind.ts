@@ -1,9 +1,8 @@
 // Adapted from UI SDK page/agent/agent.ts at b5468c6.
 import type { Dispatch } from "./dispatch"
-import { click, quiet, until } from "./dom"
+import { click, panelOf, panelReady, quiet, until } from "./dom"
 import { find, fromPlace, holder } from "./find"
 import * as msg from "./messages"
-import { panelOf, panelReady } from "./perform"
 import type { Entry } from "./scan"
 import type { AgentStep } from "./types"
 

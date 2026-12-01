@@ -115,7 +115,8 @@ Only sentences that would be false for this bridge change:
 | `agent.ts` | Agent creation, call queue and snapshot |
 | `act.ts`, `query.ts` | Step orchestration and results for `act`, listing and filtering for `query` |
 | `find.ts`, `behind.ts` | Target and button matching, walk and restore of closed panels |
-| `perform.ts`, `dispatch.ts` | Plan actions and verify results, re-resolve and guard each dispatch |
+| `perform.ts`, `dispatch.ts` | Plan field actions, re-resolve and guard each dispatch, verify results |
+| `press.ts` | Open, close and press popup controls |
 | `scan.ts`, `describe.ts` | Driver passes, refs, and public component descriptions |
 | `dom.ts`, `marks.ts`, `text.ts` | DOM reads, hit testing and events, portal ownership and marks, text matching |
 | `permissions.ts`, `messages.ts` | Approval, cancellation and event attribution, error text |

@@ -1,8 +1,9 @@
-import { frames, guarded, reach, shown } from "./dom"
+import { frames, guarded, reach, shown, until } from "./dom"
 import { portalOf } from "./marks"
 import { Refused } from "./permissions"
 import * as msg from "./messages"
 import type { Entry, Scanner } from "./scan"
+import { same } from "./text"
 import type { AgentAction } from "./types"
 
 export interface Operation {
@@ -124,4 +125,18 @@ export class Dispatch {
       return "done"
     }
   }
+}
+
+export const live = (ctx: Dispatch, entry: Entry) => ctx.scanner.scan().find(each =>
+  each.ref === entry.ref && each.found.anchor === entry.found.anchor && !each.hidden)
+
+export async function verify(ctx: Dispatch, entry: Entry, action: string, before: unknown, asked: unknown, read: () => unknown, changedNothing = false) {
+  if (await until(() => ctx.signal?.aborted || live(ctx, entry)?.secret || same(read(), asked))) {
+    if (ctx.signal?.aborted) msg.fail(msg.cancelled(entry.ref, action))
+    return
+  }
+  const now = read()
+  msg.fail(same(before, now) || changedNothing
+    ? msg.noTake(entry, action, now, changedNothing)
+    : msg.wrongTake(entry, action, now, asked))
 }

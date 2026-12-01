@@ -1,17 +1,16 @@
 // Adapted from UI SDK page/agent/agent.ts at b5468c6.
-import { click, companion, escape, frames, linked, quiet, setNativeValue, shown, until, visible } from "./dom"
+import { aria, click, companion, panelOf, panelReady, quiet, setNativeValue, until } from "./dom"
+import { live, verify } from "./dispatch"
 import type { Dispatch } from "./dispatch"
-import type { Found } from "./drivers/driver"
 import { accordion } from "./drivers/accordion"
 import { select } from "./drivers/select"
 import { tabs } from "./drivers/tabs"
-import { holder, matchPress } from "./find"
+import { holder } from "./find"
+import { changePopup, press } from "./press"
 import * as msg from "./messages"
 import { fold, same, wordsMatch } from "./text"
 import type { Entry } from "./scan"
 import type { AgentStep } from "./types"
-
-export const aria = (el: Element, attr: string) => el.getAttribute(attr) === "true"
 
 export function itemOf(entry: Entry, arg: unknown) {
   const values = entry.items?.filter(each => each.value === arg) ?? []
@@ -19,61 +18,6 @@ export function itemOf(entry: Entry, arg: unknown) {
   const candidates = values.length ? values : labels
   if (candidates.length > 1) return msg.fail(msg.ambiguousItem(entry, arg, candidates.map(item => item.value)))
   return candidates[0] ?? msg.fail(msg.noItem(entry, arg))
-}
-
-const live = (ctx: Dispatch, entry: Entry) => ctx.scanner.scan().find(each =>
-  each.ref === entry.ref && each.found.anchor === entry.found.anchor && !each.hidden)
-
-export async function verify(ctx: Dispatch, entry: Entry, action: string, before: unknown, asked: unknown, read: () => unknown, changedNothing = false) {
-  if (await until(() => ctx.signal?.aborted || live(ctx, entry)?.secret || same(read(), asked))) {
-    if (ctx.signal?.aborted) msg.fail(msg.cancelled(entry.ref, action))
-    return
-  }
-  const now = read()
-  msg.fail(same(before, now) || changedNothing
-    ? msg.noTake(entry, action, now, changedNothing)
-    : msg.wrongTake(entry, action, now, asked))
-}
-
-export const panelOf = (trigger: HTMLElement) => linked(trigger) ?? (trigger.id ? Array.from(
-  trigger.ownerDocument.querySelectorAll<HTMLElement>('[aria-labelledby]')
-).find(el => (el.getAttribute("aria-labelledby") ?? "").split(/\s+/).includes(trigger.id)) : undefined)
-
-export function panelReady(trigger: HTMLElement, open: boolean, role?: string, prior?: HTMLElement) {
-  const panel = panelOf(trigger) ?? prior
-  if (!open) return !panel?.isConnected || !!panel.hidden
-  return !!panel && (!role || panel.matches(`[role=${role}]`)) && shown(panel, true)
-}
-
-export function closesOver(found: Found) {
-  return found.popup ? [found.popup] : []
-}
-
-async function changePopup(ctx: Dispatch, entry: Entry, action: string, args: unknown[], open: boolean,
-  mode: "explicit" | "cleanup" = "explicit", what?: string) {
-  let closing: HTMLElement | undefined
-  const status = await ctx.run(entry, action, args, current => {
-    const target = open ? current.found.trigger : current.found.popup
-    const satisfied = current.state.open === open
-    if (!target && !satisfied) return
-    return { target: target ?? current.found.anchor, satisfied, affected: closesOver(current.found), run(el) {
-      if (open) click(el)
-      else {
-        closing = el
-        escape(el)
-      }
-    } }
-  }, mode, what)
-  if (status === "done") {
-    const ready = await until(() => {
-      const current = live(ctx, entry)
-      // Base UI mounts anchored popups at the viewport origin with opacity 0 before positioning them.
-      if (open) return !!current?.found.popup?.checkVisibility({ opacityProperty: true })
-      return !current?.found.popup && (!closing || !visible(closing))
-    }, 60)
-    if (!ready && mode === "explicit") msg.fail(msg.noTake(entry, action, !open))
-  }
-  return status
 }
 
 async function selectValue(ctx: Dispatch, entry: Entry, args: unknown[]) {
@@ -122,76 +66,6 @@ async function selectValue(ctx: Dispatch, entry: Entry, args: unknown[]) {
     await verify(ctx, entry, action, display, option.label, () => live(ctx, entry)?.state.value)
   } finally {
     if (opened && live(ctx, entry)?.state.open) await changePopup(ctx, entry, action, args, false, "cleanup")
-  }
-}
-
-async function press(ctx: Dispatch, entry: Entry, args: unknown[]) {
-  let opened = false
-  const what = args.length && !entry.secret ? `press "${String(args[0])}"` : "make this change"
-  try {
-    let current = entry
-    let matching = matchPress(current, args[0])
-    const opensPopup = entry.found.kind === "menu" || entry.found.kind === "dialog"
-    if (!matching.match && args.length && !entry.state.open && entry.found.trigger && opensPopup) {
-      opened = await changePopup(ctx, entry, "press", args, true, "explicit", what) === "done"
-    }
-    for (let tries = 0; tries < 60 && !matching.match && (opened || performance.now() < ctx.deadline); tries++) {
-      current = live(ctx, entry) ?? msg.fail(msg.unavailable(entry.ref))
-      matching = matchPress(current, args[0])
-      if (!matching.match) await frames()
-    }
-    let button = matching.match ?? msg.fail(msg.noButton(current, args[0], matching.buttons.map(each => each.label)))
-    let wasChecked = false
-    const status = await ctx.run(entry, "press", args, fresh => {
-      const item = matchPress(fresh, args[0]).match
-      if (!item) return
-      const chosen = item.el
-      const group = chosen.closest('[role=group]') ?? fresh.found.popup
-      const displaced = chosen.matches('[role=menuitemradio]') ? fresh.allButtons.filter(el =>
-        el !== chosen && group?.contains(el) && (el.closest('[role=group]') ?? fresh.found.popup) === group &&
-        el.matches('[role=menuitemradio][aria-checked=true]')) : []
-      return {
-        target: chosen, chosen: [chosen], displaced,
-        run(el) {
-          button = item
-          wasChecked = aria(el, "aria-checked")
-          click(el)
-        },
-        satisfied: chosen.matches('[role=menuitemradio][aria-checked=true]'),
-        disabledMessage: msg.disabled(fresh, fresh.secret ? undefined : item.label),
-      }
-    }, "explicit", what)
-    if (status === "satisfied") {
-      if (opened && live(ctx, entry)?.state.open) await changePopup(ctx, entry, "press", args, false, "cleanup")
-      return
-    }
-    const radio = button.el.matches('[role=menuitemradio]')
-    const checkbox = button.el.matches('[role=menuitemcheckbox]')
-    const desired = radio || !wasChecked
-    if (radio || checkbox) {
-      if (button.el.isConnected) await frames()
-      if (!button.el.isConnected || aria(button.el, "aria-checked") !== desired) {
-        const after = live(ctx, entry)
-        let reopened = false
-        try {
-          if (!after?.state.open && !button.el.isConnected) reopened = await changePopup(ctx, entry, "press", args, true, "explicit", what) === "done"
-          await verify(ctx, entry, "press", wasChecked, desired, () => {
-            const owner = live(ctx, entry)
-            const item = owner && matchPress(owner, button.label).match
-            return item && aria(item.el, "aria-checked")
-          }, checkbox)
-        } finally {
-          if (reopened && live(ctx, entry)?.state.open) await changePopup(ctx, entry, "press", args, false, "cleanup")
-        }
-      }
-    }
-    await quiet()
-    const after = live(ctx, entry)
-    const label = entry.secret || current.secret || after?.secret ? "[redacted]" : button.label
-    return msg.pressed(entry.ref, label, opened, current.state.open !== undefined && !after?.state.open)
-  } catch (error) {
-    if (opened && live(ctx, entry)?.state.open) await changePopup(ctx, entry, "press", args, false, "cleanup")
-    throw error
   }
 }
 
