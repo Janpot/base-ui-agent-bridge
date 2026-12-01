@@ -5,7 +5,7 @@ import type { Dispatch } from "./dispatch"
 import { accordion } from "./drivers/accordion"
 import { select } from "./drivers/select"
 import { tabs } from "./drivers/tabs"
-import { holder } from "./find"
+import { actionAlias, holder } from "./find"
 import { changePopup, press } from "./press"
 import * as msg from "./messages"
 import { fold, same, wordsMatch } from "./text"
@@ -80,9 +80,9 @@ function sameValue(a: unknown, b: unknown): boolean {
 }
 
 function normalizeAction(entry: Entry, step: AgentStep) {
-  let { action, args = [] } = step
-  if (action === "click" || (action === "setValue" && typeof args[0] === "string" &&
-    !entry.driver.actions.includes(action) && entry.driver.actions.includes("press"))) action = "press"
+  let args = step.args ?? []
+  let action = actionAlias(step.action, typeof args[0] === "string" &&
+    !entry.driver.actions.includes(step.action) && entry.driver.actions.includes("press"))
   if (holder(entry) && (action === "press" || (entry.driver === accordion && !args.length))) {
     const label = args[0] ?? step.ref.split(">").at(-1)?.trim()
     if (entry.items?.some(each => typeof label === "string" && fold(label) === fold(each.label))) {

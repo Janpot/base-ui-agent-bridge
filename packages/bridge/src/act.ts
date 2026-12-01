@@ -3,7 +3,7 @@ import { Dispatch } from "./dispatch"
 import type { Ask, Attribute } from "./dispatch"
 import { describe, listings } from "./describe"
 import { frames, quiet } from "./dom"
-import { find, fromPlace, innermost, openOwner } from "./find"
+import { actionAlias, find, fromPlace, innermost, openOwner } from "./find"
 import * as msg from "./messages"
 import { Marks } from "./marks"
 import { perform } from "./perform"
@@ -38,7 +38,7 @@ export async function act(scanner: Scanner, input: { steps: AgentStep[] }, signa
         for (const entry of listed(entries)) if (!map.has(entry.ref)) map.set(entry.ref, entry)
       }
       await quiet()
-      const action = step.action === "click" ? "press" : step.action
+      const action = actionAlias(step.action)
       const text = typeof step.args?.[0] === "string" ? step.args[0] : undefined
       let entries = scanner.scan()
       for (;;) {

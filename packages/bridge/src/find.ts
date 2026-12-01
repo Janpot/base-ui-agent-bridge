@@ -9,9 +9,11 @@ export const kindMatches = (component: string, kind: string) => fold(component) 
 const exact = (a: string | undefined, b: string) => !!a && fold(a) === fold(b)
 const labelled = (entry: Entry, ref: string) => exact(entry.label, ref) || wordsMatch(`${entry.label ?? ""} ${entry.rowText ?? ""}`, ref)
 export const holder = (entry: Entry) => entry.found.kind === "tabs" || entry.found.kind === "accordion"
+export function actionAlias(action: string, valueAsPress = false) {
+  return action === "click" || (valueAsPress && action === "setValue") ? "press" : action
+}
 export const can = (entry: Entry, action: string) => action === "expect" || entry.actions.includes(action) ||
-  (action === "click" && entry.actions.includes("press")) ||
-  (action === "setValue" && entry.actions.includes("press")) ||
+  (actionAlias(action, true) === "press" && entry.actions.includes("press")) ||
   (action === "press" && holder(entry))
 
 function choose(candidates: Entry[], ref: string, action: string, text?: string) {

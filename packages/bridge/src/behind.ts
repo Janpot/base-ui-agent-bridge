@@ -1,7 +1,7 @@
 // Adapted from UI SDK page/agent/agent.ts at b5468c6.
 import type { Dispatch } from "./dispatch"
 import { click, panelOf, panelReady, quiet, until } from "./dom"
-import { find, fromPlace, holder } from "./find"
+import { actionAlias, find, fromPlace, holder } from "./find"
 import * as msg from "./messages"
 import type { Entry } from "./scan"
 import type { AgentStep } from "./types"
@@ -133,7 +133,7 @@ export function readClosed(ctx: Dispatch) {
 }
 
 export async function search(ctx: Dispatch, step: AgentStep, seen: (entries: Entry[]) => void) {
-  const action = step.action === "click" ? "press" : step.action
+  const action = actionAlias(step.action)
   const text = typeof step.args?.[0] === "string" ? step.args[0] : undefined
   const result = await walk(ctx, entries => find(entries, step.ref, action, text))
   seen(result.captures.map(({ entry }) => entry))
