@@ -8,6 +8,7 @@ const frameworks = {
     { screen: "react-base-ui", tools: "browser", library: "Base UI" },
     { screen: "react-ui-sdk", tools: "browser", library: "ui-sdk" },
     { screen: "react-ui-sdk", tools: "agent", library: "ui-sdk" },
+    { screen: "react-base-ui", tools: "agent", library: "Base UI", bridge: "base-ui" },
   ],
 }
 

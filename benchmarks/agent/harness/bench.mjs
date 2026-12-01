@@ -1,6 +1,6 @@
 // Adapted from UI SDK. See UPSTREAM.md.
 // bun run bench --framework react --runs 3
-import { spawn } from "node:child_process"
+import { execFileSync, spawn } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -25,6 +25,9 @@ if (!Object.hasOwn(frameworks, flags.framework)) {
   process.exit(1)
 }
 const arms = frameworks[flags.framework]
+const gitOptions = { cwd: import.meta.dirname, encoding: "utf8" }
+const commit = execFileSync("git", ["rev-parse", "HEAD"], gitOptions).trim()
+const dirty = execFileSync("git", ["status", "--porcelain", "--untracked-files=normal"], gitOptions).length > 0
 const out = flags.out ?? mkdtempSync(path.join(tmpdir(), "agent-benchmark-"))
 const width = Number(flags.width)
 const token = randomUUID()
@@ -76,6 +79,7 @@ async function operate(arm, round, app) {
     token,
     screen: arm.screen,
     tools: arm.tools,
+    bridge: arm.bridge,
     dir: path.join(out, `${round}`, `${arm.screen}-${arm.tools}`),
     label: `${arm.library} + ${arm.tools} tools`,
     headed: !flags.headless,
@@ -116,6 +120,7 @@ async function operate(arm, round, app) {
     cost: result.total_cost_usd ?? 0,
     correct: screen.stats.done && isCorrect(screen.stats.saved),
     message: result.result ?? "",
+    ...(result.modelUsage != null && { modelIds: Object.keys(result.modelUsage) }),
   }
   await screen.close()
   return measured
@@ -204,7 +209,7 @@ if (rounds.length > 1) {
 writeFileSync(
   path.join(out, "results.json"),
   JSON.stringify(
-    { framework: flags.framework, model: flags.model, rounds, medians },
+    { framework: flags.framework, model: flags.model, rounds, medians, commit, dirty },
     null,
     2
   )

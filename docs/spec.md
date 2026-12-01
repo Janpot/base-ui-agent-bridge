@@ -548,7 +548,7 @@ Case 40 (numeric ranges) does not apply until NumberField lands.
 
 In `src/main.ts`, `params.get("agent") === "base-ui"` imports `base-ui-agent-bridge`; anything else keeps `@ui-sdk/core/agent`. `package.json` gains `"base-ui-agent-bridge": "workspace:*"`.
 
-Smoke asserts the Base UI arm's snapshot holds `{component: "input", label: "Project name"}`, which UI SDK's bridge cannot list on this screen. The screen, task and prompt stay unchanged. `calls.jsonl` also records each result's text (Q5). Every deviation is recorded in `UPSTREAM.md`.
+Smoke checks each arm's snapshot through the HTTP tool server. The Base UI agent arm also runs the golden `act` input on the benchmark page at 480 × 900 with its banner, then calls `done` and checks for one correct save. `calls.jsonl` records each tool result's text (Q5). See `UPSTREAM.md` for port changes.
 
 **Runs.** Three rounds, all four arms per round, headless, model `sonnet`, run as a script so that `set -e` stops it. Use a fresh output directory for every attempt, because `calls.jsonl` is appended (`browser.mjs:115`) and `results.json` is overwritten (`bench.mjs:204`).
 
@@ -760,3 +760,4 @@ There is no `open` key, because nothing a step acted on is still open. No entry 
 - **§4.7 and §6.7, secret items.** The bridge uses redacted errors for secret item matching and verification, including vetoed native select and radio writes. A secret Select's component name excludes the trigger's displayed item.
 - **§7, walk restoration and replay.** Restore can run after selection moves even if the new panel never becomes ready. Replay treats an already-selected, ready place as entered.
 - **§6.2, open-owner fallback.** Resolution uses an in-place hit test. Only dispatch can scroll.
+- **§13, smoke coverage.** The Base UI agent arm's smoke now runs the unchanged golden input through the real benchmark tool server and checks the saved settings.

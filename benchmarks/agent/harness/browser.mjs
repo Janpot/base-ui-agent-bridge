@@ -47,6 +47,7 @@ async function openScreen({
   app,
   screen,
   tools,
+  bridge,
   port = 0,
   token,
   dir,
@@ -71,8 +72,9 @@ async function openScreen({
     .newPage({ viewport: { width, height: 900 } })
     .catch(closeOnError)
   const query = new URLSearchParams({ screen, ...(label ? { label } : {}) })
+  const agent = tools === "agent" ? (bridge ? `&agent=${encodeURIComponent(bridge)}` : "&agent") : ""
   await page
-    .goto(`${app}/?${query}${tools === "agent" ? "&agent" : ""}`)
+    .goto(`${app}/?${query}${agent}`)
     .catch(closeOnError)
   await page
     .getByRole("textbox", { name: "Project name" })
@@ -114,7 +116,7 @@ async function openScreen({
     stats.chars += text.length
     appendFileSync(
       path.join(dir, "calls.jsonl"),
-      `${JSON.stringify({ at: at - started, ms: Date.now() - at, tool, args, chars: text.length })}\n`
+      `${JSON.stringify({ at: at - started, ms: Date.now() - at, tool, args, chars: text.length, result: text })}\n`
     )
     return text
   }

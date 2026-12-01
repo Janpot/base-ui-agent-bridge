@@ -1,0 +1,94 @@
+{
+  "framework": "react",
+  "model": "sonnet",
+  "rounds": [
+    [
+      {
+        "library": "Base UI",
+        "tools": "browser",
+        "calls": 17,
+        "chars": 41002,
+        "seconds": 36.901,
+        "tokens": 231173,
+        "cost": 0.1472038,
+        "correct": true,
+        "message": "Succeeded, with 17 tool calls before `done`, which makes 18 in total. The final state looked right, but the app showed no \"saved\" message. I judged that the save went through only because the form kept the new values after I clicked Save.\n\n- **Done before saving:** I renamed the project to Atlas, set visibility to Internal, made Priya Shah an admin, and removed Tom Becker after confirming the dialog. In Email, Deploy failures is on and Weekly digest is off. I didn't touch Slack.\n- **Checks:** I looked at Members, Email notifications and General before saving.\n- **Difficulty:** The Email section was collapsed, so I had to open it first."
+      },
+      {
+        "library": "ui-sdk",
+        "tools": "browser",
+        "calls": 17,
+        "chars": 41339,
+        "seconds": 34.938,
+        "tokens": 184745,
+        "cost": 0.12032450000000001,
+        "correct": true,
+        "message": "Succeeded, with one caveat: after I clicked Save, the page showed no confirmation message, so I can't confirm the save went through. I made 19 tool calls, counting `done`.\n\nBefore saving, I checked each setting:\n- The project name is Atlas.\n- Visibility is Internal.\n- Priya Shah shows as Admin.\n- Tom Becker is gone from the member list. I confirmed the removal dialog.\n- In Email, Deploy failures is on and Weekly digest is off. Mentions is still on, and I didn't touch Slack.\n\nThe Notifications panel is collapsed by default, so I had to expand Email first."
+      },
+      {
+        "library": "ui-sdk",
+        "tools": "agent",
+        "calls": 2,
+        "chars": 2235,
+        "seconds": 10.381,
+        "tokens": 16083,
+        "cost": 0.021217799999999995,
+        "correct": true,
+        "message": "Succeeded, as far as I can tell. I made 2 tool calls: one `act` and one `done`.\n\nThe single `act` call did every step and then pressed Save. It reported the project name as Atlas, visibility as internal, Priya Shah as Admin, and Tom Becker removed after I confirmed the dialog. Email Deploy failures is on and Weekly digest is off. The Slack Deploy failures switch still shows on and New members still shows off.\n\nI didn't take a separate snapshot after saving, so I didn't check that the save went through. I only have the \"Pressed Save settings\" result. Nothing went wrong."
+      },
+      {
+        "library": "Base UI",
+        "tools": "agent",
+        "calls": 8,
+        "chars": 9991,
+        "seconds": 32.893,
+        "tokens": 73550,
+        "cost": 0.0726722,
+        "correct": true,
+        "message": "Succeeded, I think, but I didn't re-read the saved page afterward. I made 8 tool calls, counting `done`.\n\nAll five changes went through in the final call, which ended with a Save press that reported no error. Before saving, the call checked that Priya Shah's row read Admin. The name, visibility, Tom Becker removal and both email switches were confirmed only by each step's own result.\n\nThe first call failed on Priya Shah's row menu. The row menus have to be opened with `setOpen` before their items can be pressed. Two more attempts failed the same way. I didn't check the Slack settings, which I left alone."
+      }
+    ]
+  ],
+  "medians": [
+    {
+      "library": "Base UI",
+      "tools": "browser",
+      "calls": 17,
+      "chars": 41002,
+      "seconds": 36.901,
+      "tokens": 231173,
+      "cost": 0.1472038,
+      "correct": "1/1"
+    },
+    {
+      "library": "ui-sdk",
+      "tools": "browser",
+      "calls": 17,
+      "chars": 41339,
+      "seconds": 34.938,
+      "tokens": 184745,
+      "cost": 0.12032450000000001,
+      "correct": "1/1"
+    },
+    {
+      "library": "ui-sdk",
+      "tools": "agent",
+      "calls": 2,
+      "chars": 2235,
+      "seconds": 10.381,
+      "tokens": 16083,
+      "cost": 0.021217799999999995,
+      "correct": "1/1"
+    },
+    {
+      "library": "Base UI",
+      "tools": "agent",
+      "calls": 8,
+      "chars": 9991,
+      "seconds": 32.893,
+      "tokens": 73550,
+      "cost": 0.0726722,
+      "correct": "1/1"
+    }
+  ]
+}
