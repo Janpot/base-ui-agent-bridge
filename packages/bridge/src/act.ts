@@ -7,6 +7,7 @@ import { actionAlias, find, fromPlace, innermost, openOwner } from "./find"
 import * as msg from "./messages"
 import { Marks } from "./marks"
 import { perform } from "./perform"
+import { ApprovalTimeout } from "./permissions"
 import { brief, same } from "./text"
 import type { Entry, Scanner } from "./scan"
 import type { ActResult, AgentChange, AgentStep, StepResult } from "./types"
@@ -16,6 +17,60 @@ const keys = ["value", "checked", "open", "row"] as const
 const indexed = (entries: Entry[]) => new Map(entries.map(entry => [entry.ref, entry]))
 type RecordOfStep = { step: StepResult; changes: { entry: Entry; change: AgentChange }[]; gone: Entry[] }
 type Search = (ctx: Dispatch, step: AgentStep, seen: (entries: Entry[]) => void) => Promise<{ entry?: Entry; outline?: string }>
+
+function capture(entries: Entry[], map: Map<string, Entry>) {
+  for (const entry of listed(entries)) if (!map.has(entry.ref)) map.set(entry.ref, entry)
+}
+
+async function resolveTarget(ctx: Dispatch, step: AgentStep, prior: Map<string, Entry>,
+  firstFound: Map<string, Entry>, visited: Map<string, Entry>, search?: Search) {
+  await quiet()
+  const action = actionAlias(step.action)
+  const text = typeof step.args?.[0] === "string" ? step.args[0] : undefined
+  let entries = ctx.scanner.scan()
+  let target: Entry | undefined
+  for (;;) {
+    capture(entries, prior)
+    capture(entries, firstFound)
+    target = find(entries, step.ref, action, text)
+    if (target || performance.now() >= ctx.deadline || ctx.signal?.aborted) break
+    await frames()
+    entries = ctx.scanner.scan()
+  }
+  for (const entry of prior.values()) visited.set(entry.ref, entry)
+  if (target) return { entry: target, step }
+  if (action === "press" && !step.args?.length) {
+    const owner = openOwner(entries, step.ref)
+    if (owner) return { entry: owner, step: { ...step, args: [step.ref] } }
+  }
+  const hidden = entries.find(entry => entry.ref && entry.ref === step.ref && !entry.listed)
+  if (hidden) msg.fail(hidden.hidden ? msg.hidden(step.ref) : msg.unavailable(step.ref))
+  const looked = await search?.(ctx, step, entries => capture(entries, firstFound))
+  if (looked?.entry) return { entry: looked.entry, step }
+
+  const open = innermost(entries)
+  const scope = fromPlace(step.ref)
+  const message = scope ? msg.missingIn(scope.name, scope.place) :
+    msg.missing(step.ref, listed(entries), open.length === 1 && entries.some(each => each.covered) ? open[0] : undefined, !!looked?.outline)
+  msg.fail(message + (looked?.outline ?? ""))
+}
+
+function stepDiff(after: Entry[], prior: Map<string, Entry>, firstFound: Map<string, Entry>) {
+  const refs = new Set(after.map(entry => entry.ref))
+  const gone = [...prior.values()].filter(entry => !refs.has(entry.ref))
+  const changes: RecordOfStep["changes"] = []
+  const add = (entry: Entry, key: string, value: unknown) =>
+    changes.push({ entry, change: { component: entry.found.kind, ...(entry.label && { label: entry.label }), key, value } })
+  for (const entry of after) {
+    const before = firstFound.get(entry.ref)
+    if (!before) continue
+    const now = describe(entry)
+    const was = describe(before)
+    for (const key of keys) if (!same(was[key], now[key])) add(entry, key, now[key])
+  }
+  for (const entry of gone) if (entry.state.open) add(entry, "open", false)
+  return { changes, gone }
+}
 
 export async function act(scanner: Scanner, input: { steps: AgentStep[] }, signal?: AbortSignal,
   ask?: Ask, attribute?: Attribute, search?: Search): Promise<ActResult> {
@@ -34,87 +89,52 @@ export async function act(scanner: Scanner, input: { steps: AgentStep[] }, signa
       if (signal?.aborted) msg.fail(msg.cancelled(step.ref, step.action))
       const prior = indexed(listed(scanner.scan()))
       const firstFound = new Map(prior)
-      const capture = (entries: Entry[], map: Map<string, Entry>) => {
-        for (const entry of listed(entries)) if (!map.has(entry.ref)) map.set(entry.ref, entry)
-      }
-      await quiet()
-      const action = actionAlias(step.action)
-      const text = typeof step.args?.[0] === "string" ? step.args[0] : undefined
-      let entries = scanner.scan()
-      for (;;) {
-        capture(entries, prior)
-        capture(entries, firstFound)
-        target = find(entries, step.ref, action, text)
-        if (target || performance.now() >= ctx.deadline || signal?.aborted) break
-        await frames()
-        entries = scanner.scan()
-      }
-      for (const entry of prior.values()) visited.set(entry.ref, entry)
-      let fallback = false
-      if (!target && action === "press" && !step.args?.length) {
-        target = openOwner(entries, step.ref)
-        fallback = !!target
-      }
-      if (!target) {
-        const hidden = entries.find(entry => entry.ref && entry.ref === step.ref && !entry.listed)
-        if (hidden) msg.fail(hidden.hidden ? msg.hidden(step.ref) : msg.unavailable(step.ref))
-        const looked = await search?.(ctx, step, entries => capture(entries, firstFound))
-        target = looked?.entry
-        if (!target) {
-          const open = innermost(entries)
-          const scope = fromPlace(step.ref)
-          const message = scope ? msg.missingIn(scope.name, scope.place) :
-            msg.missing(step.ref, listed(entries), open.length === 1 && entries.some(each => each.covered) ? open[0] : undefined, !!looked?.outline)
-          msg.fail(message + (looked?.outline ?? ""))
-        }
-      }
-      const resolved = target
-      const result = await perform(ctx, resolved, fallback ? { ...step, args: [step.ref] } : step)
+      const resolved = await resolveTarget(ctx, step, prior, firstFound, visited, search)
+      target = resolved.entry
+      const result = await perform(ctx, target, resolved.step)
       await quiet()
       if (ctx.dispatched) lastDispatch = performance.now()
       const after = listed(scanner.scan())
-      const refs = new Set(after.map(entry => entry.ref))
-      const gone = [...prior.values()].filter(entry => !refs.has(entry.ref))
-      const changes: RecordOfStep["changes"] = []
-      const add = (entry: Entry, key: string, value: unknown) =>
-        changes.push({ entry, change: { component: entry.found.kind, ...(entry.label && { label: entry.label }), key, value } })
-      for (const entry of after) {
-        const before = firstFound.get(entry.ref)
-        if (!before) continue
-        const now = describe(entry)
-        const was = describe(before)
-        for (const key of keys) if (!same(was[key], now[key])) add(entry, key, now[key])
-      }
-      for (const entry of gone) if (entry.state.open) add(entry, "open", false)
-      log.push({ step: { step: index, ref: resolved.ref, ...(result != null && { result }) }, changes, gone })
-      touched.add(resolved.ref)
+      log.push({
+        step: { step: index, ref: target.ref, ...(result != null && { result }) },
+        ...stepDiff(after, prior, firstFound),
+      })
+      touched.add(target.ref)
       for (const entry of after) visited.set(entry.ref, entry)
     } catch (thrown) {
       const current = target && scanner.lookup(target.ref)
       const message = current?.hidden ? msg.unavailable(current.ref) : msg.messageOf(thrown)
-      error = { step: index, message: msg.finishError(message, index, signal?.aborted || message.startsWith("No answer to ") ? 0 : input.steps.length - index - 1) }
+      const timedOut = !current?.hidden && thrown instanceof ApprovalTimeout
+      const remaining = signal?.aborted || timedOut ? 0 : input.steps.length - index - 1
+      error = { step: index, message: msg.finishError(message, index, remaining) }
       break
     }
   }
   await quiet()
+  return summarize(scanner, start, visited, log, touched, error)
+}
+
+function summarize(scanner: Scanner, start: Map<string, Entry>, visited: Map<string, Entry>,
+  log: RecordOfStep[], touched: Set<string>, error: ActResult["error"]): ActResult {
   const final = scanner.scan()
   const after = listed(final)
   const last = indexed(final.filter(entry => !!entry.ref))
   const marks = final[0]?.reader.marks ?? new Marks(document)
   const visible = (entry: Entry) => !last.get(entry.ref)?.hidden && !entry.found.parts.some(el => marks.hidden(el))
   const secret = (entry: Entry) => entry.secret || last.get(entry.ref)?.secret || entry.found.parts.some(el => marks.secret(el))
-  const steps = log.flatMap(({ step, changes, gone }) => {
+  const redactChange = ({ entry, change }: RecordOfStep["changes"][number]) =>
+    secret(entry) && !["open", "row"].includes(change.key) && change.value !== "" && change.value != null
+      ? { ...change, value: "[redacted]" } : change
+  const steps = log.map(({ step, changes, gone }) => {
     if (last.get(step.ref)?.hidden) delete step.result
-    const clean = changes.filter(({ entry }) => visible(entry)).map(({ entry, change }) => secret(entry) &&
-      !["open", "row"].includes(change.key) && change.value !== "" && change.value != null
-      ? { ...change, value: "[redacted]" } : change)
+    const clean = changes.filter(({ entry }) => visible(entry)).map(redactChange)
     const left = gone.filter(visible)
     const names = left.length > 10 ? [...left.slice(0, 10).map(entry => entry.ref), `and ${left.length - 10} more`] :
       left.map(entry => {
         const title = [entry.label, entry.rowText && brief(entry.rowText)].filter(Boolean).join(", ")
         return title ? `${entry.ref} ${title}` : entry.ref
       })
-    return [{ ...step, ...(clean.length && { changes: clean }), ...(names.length && { gone: names }) }]
+    return { ...step, ...(clean.length && { changes: clean }), ...(names.length && { gone: names }) }
   })
   const descriptions = listings(after)
   const appeared = descriptions.filter((entry, i) => !start.has(entry.ref) && !after[i].covered && !after[i].disabled)
