@@ -1,10 +1,10 @@
 # base-ui-agent-bridge
 
-An agent bridge for [Base UI](https://base-ui.com): `snapshot`, `query` and `act` tools that let an AI agent read Base UI components and change them directly, instead of reading the accessibility tree and clicking through the page.
+An agent bridge for [Base UI](https://base-ui.com): `snapshot`, `query` and `act` tools that let an AI agent read and change Base UI components in one call, without reading the accessibility tree or clicking itself. The bridge reads the DOM and drives the controls with scripted events.
 
 It is modelled on the agent bridge in [UI SDK](https://github.com/vercel-labs/ui) and aims to work the same way, on unmodified Base UI components.
 
-**Status: experimental and unpublished.** The MVP implements revision 4 of the plan, which applies the changes requested in the third and most recent review round. See the [MVP limits](docs/spec.md#15-maturity-known-limitations-and-open-questions).
+**Status: experimental and unpublished.** The MVP implements revision 4 of the plan, which applies the changes requested in the third review round. No review round approved the plan, and revision 4 has not been reviewed. See the [MVP limits](docs/spec.md#15-maturity-known-limitations-and-open-questions).
 
 ## Use the bridge
 

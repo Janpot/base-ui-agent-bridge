@@ -1,6 +1,6 @@
 # base-ui-agent-bridge: spec and MVP plan
 
-Status: Revision 4 (2026-12-01) is implemented as an experimental MVP. The plan went through three review rounds. Revision 4 applies the changes requested in the third round and has yet to receive another review. See §15 for limits and Changes during implementation for deviations from the plan.
+Status: Revision 4 (2026-12-01) is implemented as an experimental MVP. The plan went through three review rounds. None of the three rounds approved it. Revision 4 applies the changes requested in the third round and has yet to receive another review. See §15 for limits and Changes during implementation for deviations from the plan.
 
 **Evidence.** All paths below are in this repo unless marked otherwise.
 
@@ -632,6 +632,7 @@ docs/spec.md, docs/benchmark.md, docs/research/, probes/
   - Recognition depends on Base UI 1.9.0 markup: `data-index`, `aria-controls` only while open, and `data-base-ui-portal`.
   - Custom `render` props or wrappers that drop those links break grouping.
   - Ambiguous portal ownership makes its contents off-limits.
+- **Secret field after a remount.** A secret field never takes back an old ref. If the tab or section that holds it is already open when a step replays its route, and its panel remounted after the walk found it, the step fails with the miss error although the field is on the page. Sending the step again succeeds.
 - **Deferred components and features:** §11.
 
 **Owner questions** are listed with their defaults in `questions.md`. The plan assumes every default: Q2 (no `allow` means run unmarked steps; the stricter answer is in §8), Q4 (the walk may leave edited panels; the stricter answer is in §7), and Q3, which is decided (§2.3).
