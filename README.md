@@ -6,6 +6,18 @@ It is modelled on the agent bridge in [UI SDK](https://github.com/vercel-labs/ui
 
 **Status: experimental and unpublished.** The MVP implements revision 4 of the plan, which applies the changes requested in the third and most recent review round. See the [MVP limits](docs/spec.md#15-maturity-known-limitations-and-open-questions).
 
+## Benchmark
+
+On [UI SDK's agent benchmark](benchmarks/agent), one settings-screen task, medians of three rounds with Claude Sonnet 5.5, every run correct:
+
+| Arm | Tool calls | Text read | Time | Tokens | Cost |
+| --- | --- | --- | --- | --- | --- |
+| Base UI + browser tools | 17 | 41.0k | 38.8 s | 231.1k | $0.123 |
+| UI SDK + its agent tools | 2 | 2.2k | 10.0 s | 16.1k | $0.026 |
+| Base UI + this bridge | 2 | 2.1k | 13.8 s | 15.9k | $0.025 |
+
+The bridge was developed against this screen, so this shows it handles this task as UI SDK's bridge does, not that it generalises. The [report](docs/benchmark.md) has every round, every attempt, the method and the caveats.
+
 ## Use the bridge
 
 `packages/bridge` exports `base-ui-agent-bridge`, a dependency-free TypeScript library that reads the DOM and drives controls with scripted events.
@@ -31,4 +43,5 @@ const unregister = registerTools(agent, {
 | [`docs/spec.md`](docs/spec.md) | The spec and MVP plan: the contract, how the bridge reads and drives Base UI from the DOM, where it differs from UI SDK, and its known limits. |
 | [`docs/research`](docs/research) | The evidence behind the spec: how UI SDK's bridge works, and how Base UI 1.9.0 behaves under scripted events. |
 | [`probes`](probes) | Real-browser tests that back the research. They test Base UI, not the bridge. |
-| [`benchmarks/agent`](benchmarks/agent) | A port of UI SDK's agent benchmark: one settings-screen task, measured with browser tools and with agent tools. |
+| [`benchmarks/agent`](benchmarks/agent) | A port of UI SDK's agent benchmark: one settings-screen task, measured with browser tools and with agent tools. Raw results are in `results/`. |
+| [`docs/benchmark.md`](docs/benchmark.md) | The benchmark report. |
