@@ -435,7 +435,7 @@ The algorithm follows UI SDK (`agent.ts:1796–2049`, `[SDK §5]`). The reveal h
    - `after`: the tab selected, or the item open;
    - `displaced`: items open in `before` that the bridge's click closed.
 
-   If `after` does not hold, the place counts as not entered: nothing is read and nothing is restored.
+   The bridge reads only ready panels. If readiness times out after selection moved, the bridge still tries the guarded restore.
 4. Read: test for a match, or capture entries for a `closed` query.
 5. Restore, in `finally`.
 
@@ -452,7 +452,7 @@ Otherwise it is skipped (compare `agent.ts:3100`). Restore asks nothing.
 
 **Outcome.**
 
-- **One route matches.** Re-enter it, asking `allow` again for each holder, and leave it open.
+- **One route matches.** Re-enter it, asking `allow` again for each holder that needs a change, and leave it open. A place that is already selected and ready needs no click or restore.
 - **Several routes match.** Fail with `"{name}" is in {n} closed sections: {paths}. Put the one you mean first, like "{leaf} > {name}".`
 - **A guessed name misses.** Fail with the outline `Behind what is closed: {place}: {first 8 labels}[ and N more].`
 
@@ -790,3 +790,4 @@ There is no `open` key, because nothing a step acted on is still open. No entry 
 - **§5, popup readiness.** Base UI first mounts anchored popups at the viewport origin with opacity zero. The bridge waits for visible positioning before trying to reach the popup. The sticky banner test in `golden.test.tsx` covers the intermediate position.
 - **§5, native switches.** A native checkbox with either toggle role reads native state and keeps its announced component kind.
 - **§4.7 and §6.7, secret items.** The bridge uses redacted errors for secret item matching and verification, including intercepted native Select and radio writes.
+- **§7, walk restoration and replay.** Restore can run after selection moves even if the new panel never becomes ready. Replay treats an already-selected, ready place as entered.

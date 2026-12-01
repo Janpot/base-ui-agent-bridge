@@ -26,36 +26,37 @@ async function enter(ctx: Dispatch, place: Place) {
   if (!entry || !entry.actions.length) return
   const tabs = entry.found.kind === "tabs"
   const action = tabs ? "setValue" : "open"
-  let opened: HTMLElement | undefined
+  let destination: HTMLElement | undefined
   let before: HTMLElement[] = []
   const status = await ctx.run(entry, action, [place.label], fresh => {
     const matches = fresh.items?.filter(each => each.label === place.label)
     if (matches?.length !== 1) return
     const target = matches[0].el
+    destination = target
     const displaced = selected(fresh)
     return {
       target, chosen: [target], displaced, satisfied: matches[0].selected,
       run(el) {
-        opened = el
         before = displaced
         click(el)
       },
     }
   }, "speculative")
-  if (status !== "done" || !opened) return
-  const item = opened
+  if (status === "skipped" || !destination) return
+  const item = destination
   let after: HTMLElement[] = []
-  const expected = await until(() => {
+  const ready = await until(() => {
     const current = at(ctx, place.ref)
     if (!current || current.found.anchor !== entry.found.anchor ||
       !current.items?.some(each => each.el === item && each.selected)) return false
     after = selected(current)
     return panelReady(item, true, tabs ? "tabpanel" : "region")
   })
-  if (!expected) return
+  if (ready) await quiet()
+  if (status === "satisfied") return { ready, restore: async () => {} }
+  if (!after.length) return
   const displaced = before.filter(el => !after.includes(el))
-  await quiet()
-  return async () => {
+  const restore = async () => {
     const current = at(ctx, place.ref)
     if (!current || current.found.anchor !== entry.found.anchor) return
     const now = selected(current)
@@ -85,6 +86,7 @@ async function enter(ctx: Dispatch, place: Place) {
     }
     await quiet()
   }
+  return { ready, restore }
 }
 
 async function walk(ctx: Dispatch, match?: (entries: Entry[]) => Entry | undefined) {
@@ -100,9 +102,10 @@ async function walk(ctx: Dispatch, match?: (entries: Entry[]) => Entry | undefin
       const beforeRoutes = routes.length
       for (const place of closed.filter(each => each.replacing === replacing)) {
         if (ctx.signal?.aborted || budget-- <= 0) return
-        const restore = await enter(ctx, place)
-        if (!restore) continue
+        const entered = await enter(ctx, place)
+        if (!entered) continue
         try {
+          if (!entered.ready) continue
           const next = [...route, place]
           const path = next.map(each => each.label)
           const entries = listed(ctx)
@@ -114,7 +117,7 @@ async function walk(ctx: Dispatch, match?: (entries: Entry[]) => Entry | undefin
           if (found) routes.push({ route: next, entry: found })
           else await visit(next, new Set([...known, ...previous]))
         } finally {
-          await restore()
+          await entered.restore()
         }
       }
       if (routes.length > beforeRoutes) break
@@ -141,9 +144,9 @@ export async function search(ctx: Dispatch, step: AgentStep, seen: (entries: Ent
     let committed = false
     try {
       for (const place of winner.route) {
-        const restore = await enter(ctx, place)
-        if (!restore) return { outline: msg.outline(result.outline) }
-        restores.push(restore)
+        const entered = await enter(ctx, place)
+        if (entered) restores.push(entered.restore)
+        if (!entered?.ready) return { outline: msg.outline(result.outline) }
       }
       const current = at(ctx, winner.entry.ref)
       if (current && find([current], step.ref, action, text)) {

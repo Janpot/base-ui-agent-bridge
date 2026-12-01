@@ -101,6 +101,34 @@ test.each(["allow", "dispatch", "mark"] as const)("skips a restore when the pers
   expect(get(root, "[aria-selected=true]").textContent).toBe(mode === "mark" ? "Second" : "Third")
 })
 
+test("reuses the selected route when its inverse was skipped", async () => {
+  const changes = vi.fn((tab: string) => {
+    if (tab === "b") get(root, "[role=tab]").setAttribute("data-agent-confirm", "Stay on Second")
+  })
+  const root = threeTabs(changes)
+  const pressed = vi.fn()
+  root.addEventListener("click", event => {
+    if ((event.target as HTMLElement).textContent === "Found") pressed()
+  })
+  const result = await createAgent().act({ steps: [{ ref: "Found", action: "press" }] })
+  expect(result.ok).toBe(true)
+  expect(changes).toHaveBeenCalledExactlyOnceWith("b", expect.any(Object))
+  expect(pressed).toHaveBeenCalledTimes(1)
+  expect(get(root, "[aria-selected=true]").textContent).toBe("Second")
+})
+
+test("restores a tab whose selected panel never becomes ready", async () => {
+  const changes = vi.fn()
+  const root = mount(<Tabs.Root defaultValue="a" onValueChange={changes}>
+    <Tabs.List><Tabs.Tab value="a">First</Tabs.Tab><Tabs.Tab value="b">Second</Tabs.Tab></Tabs.List>
+    <Tabs.Panel value="a"><button>Original action</button></Tabs.Panel>
+  </Tabs.Root>)
+  const result = await createAgent().query({ closed: true })
+  expect(result).toEqual(expect.arrayContaining([expect.objectContaining({ label: "Original action" })]))
+  expect(changes.mock.calls.map(([tab]) => tab)).toEqual(["b", "a"])
+  expect(get(root, "[aria-selected=true]").textContent).toBe("First")
+})
+
 test("restores a multiple accordion without reopening a section the person closed", async () => {
   const opens: string[][] = []
   const root = mount(<Accordion.Root multiple defaultValue={["a"]} onValueChange={value => {
