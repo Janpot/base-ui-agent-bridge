@@ -1,0 +1,330 @@
+import { Field } from "@base-ui/react/field"
+import { Menu } from "@base-ui/react/menu"
+import { Select } from "@base-ui/react/select"
+import { Switch } from "@base-ui/react/switch"
+import { Tabs } from "@base-ui/react/tabs"
+import { useState } from "react"
+import { expect, test, vi } from "vitest"
+import { createAgent } from "../src"
+import { escape, until, visible } from "../src/dom"
+import { benchmark } from "./fixtures/benchmark"
+import { get, html, mount } from "./fixtures/dom"
+import { Country, Modal } from "./fixtures/popups"
+
+vi.mock("react-dom/client", { spy: true })
+
+type Agent = ReturnType<typeof createAgent>
+const run = (agent: Agent, ref: string, action: string, ...args: unknown[]) => agent.act({ steps: [{ ref, action, args }] })
+const sized = { display: "inline-block", width: 18, height: 18, border: "1px solid" }
+const confirmClosed = async (selector: string) => expect(await until(() => ![...document.querySelectorAll<HTMLElement>(selector)].some(visible))).toBe(true)
+
+test.each(["disabled", "readonly"] as const)("refuses %s native controls with zero callbacks", async attr => {
+  const cases = [
+    { el: "<input>", action: "setValue", arg: "new" },
+    { el: "<textarea></textarea>", action: "setValue", arg: "new" },
+    { el: "<select><option>Old</option><option>New</option></select>", action: "setValue", arg: "New" },
+    { el: '<input type="checkbox">', action: "setChecked", arg: true },
+    { el: '<input type="radio" name="guard" value="new">', action: "setValue", arg: "new" },
+  ]
+  const root = html(cases.map(({ el }, i) => `<label>Control ${i} ${el}</label>`).join(""))
+  const callbacks = vi.fn()
+  for (const control of root.querySelectorAll("input,textarea,select")) {
+    control.setAttribute(attr, "")
+    control.addEventListener("change", callbacks)
+    control.addEventListener("input", callbacks)
+    control.addEventListener("click", callbacks)
+  }
+  const agent = createAgent()
+  for (const [i, { action, arg }] of cases.entries()) expect((await run(agent, `Control ${i}`, action, arg)).ok).toBe(false)
+  expect(callbacks).not.toHaveBeenCalled()
+})
+
+test.each(["disabled", "data-readonly"] as const)("refuses %s switch, Select and tab with zero callbacks", async attr => {
+  const changed = vi.fn()
+  const root = mount(<>
+    <Switch.Root aria-label="Toggle" style={sized} onCheckedChange={changed} />
+    {Country({ defaultValue: "us", onOpenChange: changed, onValueChange: changed })}
+    <Tabs.Root defaultValue="one" onValueChange={changed}>
+      <Tabs.List aria-label="Sections"><Tabs.Tab value="one">One</Tabs.Tab><Tabs.Tab value="two">Two</Tabs.Tab></Tabs.List>
+      <Tabs.Panel value="one">First</Tabs.Panel><Tabs.Panel value="two">Second</Tabs.Panel>
+    </Tabs.Root>
+  </>)
+  const switchRoot = get(root, "[role=switch]")
+  switchRoot.setAttribute(attr === "disabled" ? "data-disabled" : attr, "")
+  get(root, "[role=combobox]").setAttribute(attr, "")
+  get(root, '[role=tab]:last-child').setAttribute(attr, "")
+  const agent = createAgent()
+  expect((await run(agent, "Toggle", "setChecked", true)).ok).toBe(false)
+  expect((await run(agent, "Country", "setValue", "Germany")).ok).toBe(false)
+  expect((await run(agent, "Sections", "setValue", "Two")).ok).toBe(false)
+  expect(changed).not.toHaveBeenCalled()
+})
+
+test("refuses a CSS-hidden button and zero-size target", async () => {
+  const root = html('<button style="display:none">Hidden</button><button style="width:0;height:0;padding:0;border:0">Empty</button>')
+  const click = vi.fn()
+  for (const button of root.querySelectorAll("button")) button.onclick = click
+  const agent = createAgent()
+  expect((await run(agent, "Hidden", "press")).ok).toBe(false)
+  expect((await run(agent, "Empty", "press")).ok).toBe(false)
+  expect(click).not.toHaveBeenCalled()
+})
+
+test("reaches an exposed corner when a sticky header covers the centre", async () => {
+  const root = html(`
+    <div style="position:sticky;top:18px;margin-top:0;height:7px;z-index:2;background:#fff;"></div>
+    <button style="position:fixed;top:4px;left:40px;width:120px;height:36px">Run</button>`)
+  const button = get(root, "button")
+  const header = get(root, "div")
+  const bar = header.getBoundingClientRect()
+  button.style.top = `${bar.top + bar.height / 2 - 18}px`
+  const box = button.getBoundingClientRect()
+  expect(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)).toBe(header)
+  const click = vi.fn()
+  button.onclick = click
+  expect((await run(createAgent(), "Run", "press")).ok).toBe(true)
+  expect(click).toHaveBeenCalledTimes(1)
+})
+
+test.each(["wrapped", "external", "link"] as const)("only hits an unstyled switch through its own label (%s)", async mode => {
+  const changed = vi.fn()
+  const root = mount(mode === "wrapped" ? <label>Live <Switch.Root onCheckedChange={changed} /></label>
+    : mode === "external" ? <><Switch.Root id="external-switch" onCheckedChange={changed} /><label htmlFor="external-switch">Live</label></>
+      : <label style={{ position: "relative" }}><a href="#unrelated">Live</a><Switch.Root onCheckedChange={changed} /></label>)
+  expect(get(root, "[role=switch]").getBoundingClientRect().width).toBe(0)
+  const result = await run(createAgent(), "Live", "setChecked", true)
+  expect(result.ok).toBe(mode !== "link")
+  expect(changed).toHaveBeenCalledTimes(mode === "link" ? 0 : 1)
+})
+
+test("refuses Save under Select, Menu and Dialog even in an aria-live region", async () => {
+  const save = vi.fn()
+  const root = mount(<>
+    <div aria-live="polite"><button onClick={save}>Save</button></div>
+    {Country({ defaultValue: "us" })}
+    <Menu.Root><Menu.Trigger>Menu</Menu.Trigger><Menu.Portal><Menu.Positioner>
+      <Menu.Popup><Menu.Item style={{ padding: 5 }}>Item</Menu.Item></Menu.Popup>
+    </Menu.Positioner></Menu.Portal></Menu.Root>
+    <Modal />
+  </>)
+  const agent = createAgent()
+  agent.snapshot()
+  for (const [trigger, popup] of [["[aria-haspopup=listbox]", "[role=listbox]"], ["[aria-haspopup=menu]", "[role=menu]"], ["[aria-haspopup=dialog]", "[role=dialog]"]]) {
+    get(root, trigger).click()
+    expect(await until(() => !!document.querySelector(popup))).toBe(true)
+    expect((await run(agent, "Save", "press")).ok).toBe(false)
+    escape(get(document, popup))
+    await confirmClosed(popup)
+  }
+  expect(save).not.toHaveBeenCalled()
+  expect((await run(agent, "Save", "press")).ok).toBe(true)
+  expect(save).toHaveBeenCalledTimes(1)
+})
+
+test("refuses the dialog trigger under its own modal and closes from inside", async () => {
+  const changed = vi.fn()
+  const close = vi.fn()
+  const root = mount(<div aria-live="polite"><Modal onClose={close} /></div>)
+  const trigger = get(root, "[aria-haspopup=dialog]")
+  trigger.addEventListener("click", changed)
+  const agent = createAgent()
+  agent.snapshot()
+  trigger.click()
+  expect(await until(() => !!document.querySelector("[role=dialog]"))).toBe(true)
+  changed.mockClear()
+  expect((await run(agent, "Details", "press", "Open Details")).ok).toBe(false)
+  expect(changed).not.toHaveBeenCalled()
+  expect((await run(agent, "Details", "press", "Close")).ok).toBe(true)
+  expect(close).toHaveBeenCalledTimes(1)
+  await confirmClosed("[role=dialog]")
+})
+
+test("keeps a nested Select separate and refuses dialog buttons while it is open", async () => {
+  const close = vi.fn()
+  const root = mount(<Modal onClose={close}>{Country({ defaultValue: "us" })}</Modal>)
+  const agent = createAgent()
+  get(root, "[aria-haspopup=dialog]").click()
+  expect(await until(() => !!document.querySelector("[role=dialog] [role=combobox]"))).toBe(true)
+  expect(agent.snapshot()).toContainEqual(expect.objectContaining({ component: "select", label: "Country" }))
+  expect(agent.snapshot().find(entry => entry.component === "dialog")?.buttons).toEqual(["Close"])
+  get(document, "[role=combobox]").click()
+  expect(await until(() => !!document.querySelector("[role=listbox]"))).toBe(true)
+  expect((await run(agent, "Details", "press", "Close")).ok).toBe(false)
+  expect(close).not.toHaveBeenCalled()
+  escape(get(document, "[role=listbox]"))
+  await confirmClosed("[role=listbox]")
+  await expect(run(agent, "Details", "press", "Close")).resolves.toMatchObject({ ok: true })
+})
+
+test("closes only the front of two sibling dialogs", async () => {
+  const rear = vi.fn()
+  const front = vi.fn()
+  const agent = createAgent()
+  mount(<Modal title="Rear" trigger={false} onClose={rear} />)
+  agent.snapshot()
+  mount(<Modal title="Front" trigger={false} front onClose={front} />)
+  expect((await run(agent, "Rear", "press", "Close")).ok).toBe(false)
+  expect(rear).not.toHaveBeenCalled()
+  expect((await run(agent, "Front", "press", "Close")).ok).toBe(true)
+  expect(front).toHaveBeenCalledTimes(1)
+  expect((await run(agent, "Rear", "press", "Close")).ok).toBe(true)
+  await confirmClosed("[role=dialog]")
+})
+
+test("keeps app aria-hidden content omitted before and during a modal", async () => {
+  html('<div aria-hidden="true"><label>Excluded<input value="CANARY"></label></div>')
+  const agent = createAgent()
+  expect(agent.snapshot()).toEqual([])
+  mount(<Modal trigger={false} />)
+  for (const bridge of [agent, createAgent()]) expect(JSON.stringify(bridge.snapshot())).not.toMatch(/Excluded|CANARY/)
+  get(document, "[role=dialog] button").click()
+  await confirmClosed("[role=dialog]")
+})
+
+test("inherits hidden Menu ownership through the list sibling and nested Dialog ownership", async () => {
+  const root = mount(<>
+    <Menu.Root>
+      <div data-agent-hidden><Menu.Trigger>Open menu</Menu.Trigger></div>
+      <Menu.Portal><Menu.Positioner><Menu.Popup>
+        <input aria-label="Menu search" defaultValue="CANARY" />
+        <Menu.List><Menu.Item>Action</Menu.Item></Menu.List>
+      </Menu.Popup></Menu.Positioner></Menu.Portal>
+    </Menu.Root>
+    <Modal triggerHidden>
+      {Country({ defaultValue: "us" })}
+      <input aria-label="Dialog search" defaultValue="CANARY" />
+    </Modal>
+  </>)
+  const agent = createAgent()
+  get(root, "[aria-haspopup=menu]").click()
+  expect(await until(() => !!document.querySelector("[role=menu]"))).toBe(true)
+  expect(JSON.stringify(agent.snapshot())).not.toMatch(/CANARY|Menu search/)
+  expect(JSON.stringify(await agent.query({ closed: true }))).not.toMatch(/CANARY|Menu search/)
+  expect((await run(agent, "Menu search", "setValue", "changed")).ok).toBe(false)
+  expect((get(document, '[aria-label="Menu search"]') as HTMLInputElement).value).toBe("CANARY")
+  escape(get(document, "[role=menu]"))
+  await confirmClosed("[role=menu]")
+  get(root, "[aria-haspopup=dialog]").click()
+  expect(await until(() => !!document.querySelector("[role=dialog]"))).toBe(true)
+  get(document, "[role=combobox]").click()
+  expect(await until(() => !!document.querySelector("[role=listbox]"))).toBe(true)
+  expect(JSON.stringify(agent.snapshot())).not.toMatch(/CANARY|Dialog search|Country/)
+  expect((await run(agent, "Country", "setValue", "Germany")).ok).toBe(false)
+  escape(get(document, "[role=listbox]"))
+  await confirmClosed("[role=listbox]")
+  get(document, "[role=dialog] button:last-child").click()
+  await confirmClosed("[role=dialog]")
+})
+
+test("does not scroll a background row to reach it under a row menu", async () => {
+  const root = await benchmark()
+  get(root, "[role=tab]:nth-child(2)").click()
+  expect(await until(() => !!root.querySelector('[aria-label="Actions for Priya Shah"]'))).toBe(true)
+  const agent = createAgent()
+  const trigger = get(root, '[aria-label="Actions for Priya Shah"]')
+  const background = get(root, '[aria-label="Actions for Tom Becker"]')
+  const onClick = vi.fn()
+  background.onclick = onClick
+  trigger.scrollIntoView({ block: "center" })
+  Object.assign(background.style, {
+    position: "fixed", left: "20px", top: `${trigger.getBoundingClientRect().top}px`,
+  })
+  agent.snapshot()
+  trigger.click()
+  expect(await until(() => !!document.querySelector("[role=menu]"))).toBe(true)
+  const scrollY = window.scrollY
+  expect((await run(agent, "Tom Becker", "press", "Remove")).ok).toBe(false)
+  expect(window.scrollY).toBe(scrollY)
+  expect(onClick).not.toHaveBeenCalled()
+  escape(get(document, "[role=menu]"))
+  await confirmClosed("[role=menu]")
+})
+
+test("removes canaries from names, rows, descriptions, dialog text and all tool results", async () => {
+  const canary = "CANARY-VALUE-FOR-PRIVATE-CONTROLS"
+  const root = html(`
+    <ul><li><label>Public <span data-agent-secret>${canary}</span><input></label>
+      <span data-agent-secret>${canary}</span>
+      <button>Row</button><input type="password" aria-label="Password" value="${canary}" aria-describedby="secret-error">
+      <span id="secret-error">${canary}</span>
+    </li></ul>
+    <input autocomplete="billing cc-number" aria-label="Card" value="${canary}">
+    <input autocomplete="current-password" aria-label="Login" value="${canary}">
+    <span id="secret-label" data-agent-secret>${canary}</span><input aria-labelledby="secret-label" title="Fallback">
+    <input aria-label="Became secret"><input aria-label="Became hidden" value="hide this">
+    <button>Mark</button>`)
+  const password = get(root, '[aria-label=Password]')
+  const agent = createAgent()
+  expect(JSON.stringify(agent.snapshot())).not.toContain(canary)
+  expect(JSON.stringify(await agent.query({ closed: true }))).not.toContain(canary)
+  expect((await run(agent, "Password", "expect", "guess")).error?.message).toContain("is private")
+  get(root, "button:last-child").onclick = () => {
+    get(root, '[aria-label="Became secret"]').setAttribute("data-agent-secret", "")
+    get(root, '[aria-label="Became hidden"]').setAttribute("data-agent-hidden", "")
+  }
+  const result = await agent.act({ steps: [{ ref: "Became secret", action: "setValue", args: [canary] }, { ref: "Mark", action: "press" }] })
+  expect(result.ok).toBe(true)
+  expect(JSON.stringify(result)).not.toMatch(/CANARY-VALUE|Became hidden|hide this/)
+  expect(password.getAttribute("value")).toBe(canary)
+  mount(<Modal trigger={false}>
+    <input type="password" aria-label="Passphrase" aria-errormessage="dialog-error" defaultValue={canary} />
+    <p id="dialog-error">{canary}</p><p>Public instructions</p>
+  </Modal>)
+  expect(JSON.stringify(agent.snapshot())).not.toContain(canary)
+  expect(agent.snapshot().find(entry => entry.component === "dialog")?.text).toContain("Public instructions Close")
+  expect((await run(agent, "Details", "press", "Close")).ok).toBe(true)
+})
+
+test("omits an exiting Field.Error from a synchronous snapshot", async () => {
+  const canary = "CANARY-ERROR-DURING-EXIT"
+  function Example() {
+    const [invalid, setInvalid] = useState(true)
+    return <><style>{'.exit { opacity:1; transition:opacity .3s }.exit[data-ending-style] { opacity:0 }'}</style>
+      <Field.Root invalid={invalid}>
+        <Field.Label>Name</Field.Label><Field.Control />
+        <Field.Error className="exit" match={invalid}>{canary}</Field.Error>
+      </Field.Root><button onClick={() => setInvalid(false)}>Resolve</button>
+    </>
+  }
+  const root = mount(<Example />)
+  const agent = createAgent()
+  expect(await until(() => JSON.stringify(agent.snapshot()).includes(canary))).toBe(true)
+  get(root, "button").click()
+  expect(await until(() => !!root.querySelector(".exit[data-ending-style]"))).toBe(true)
+  expect(JSON.stringify(agent.snapshot())).not.toContain(canary)
+})
+
+test("a disabled menu item has zero callbacks and its speculative menu closes", async () => {
+  const remove = vi.fn()
+  mount(<Menu.Root><Menu.Trigger>Actions</Menu.Trigger><Menu.Portal><Menu.Positioner>
+    <Menu.Popup><Menu.Item disabled onClick={remove} style={{ padding: 8 }}>Remove</Menu.Item></Menu.Popup>
+  </Menu.Positioner></Menu.Portal></Menu.Root>)
+  expect((await run(createAgent(), "Actions", "press", "Remove")).error?.message).toMatch(/"Remove" in c1 is disabled now/)
+  expect(remove).not.toHaveBeenCalled()
+  await confirmClosed("[role=menu]")
+})
+
+test("refuses ambiguous portal ownership", () => {
+  html(`
+    <button aria-haspopup="dialog" aria-controls="shared-dialog">First</button>
+    <button aria-haspopup="dialog" aria-controls="shared-dialog">Second</button>
+    <div data-base-ui-portal><div role="dialog" id="shared-dialog"><input aria-label="Private" value="CANARY"></div></div>`)
+  expect(JSON.stringify(createAgent().snapshot())).not.toMatch(/Private|CANARY/)
+})
+
+test("does not open a hidden nested Select from query", async () => {
+  mount(<Modal trigger={false}><div data-agent-hidden><Select.Root><Select.Trigger aria-label="Ignored" /></Select.Root></div></Modal>)
+  const agent = createAgent()
+  expect(JSON.stringify(await agent.query({ closed: true }))).not.toContain("Ignored")
+  expect((await run(agent, "Details", "press", "Close")).ok).toBe(true)
+})
+
+test("redacts a private check state and a privately labelled native option", async () => {
+  html('<label>Private toggle <input type="checkbox" checked data-agent-secret></label><label>List<select><option data-agent-secret>CANARY</option><option>Public</option></select></label>')
+  const agent = createAgent()
+  expect(agent.snapshot()).toMatchObject([
+    { component: "checkbox", checked: "[redacted]" },
+    { component: "select", value: "[redacted]", items: [{ label: "Public" }] },
+  ])
+  expect(JSON.stringify(await agent.query({ within: "List" }))).not.toContain("CANARY")
+})

@@ -1,5 +1,6 @@
 // Adapted from UI SDK page/observe/registry.ts and page/agent/agent.ts at b5468c6.
 import { labelsOf } from "./dom"
+import { byLinks } from "./marks"
 import type { Reader } from "./dom"
 import { brief } from "./text"
 import type { Found } from "./drivers/driver"
@@ -11,8 +12,8 @@ export function rowOf(found: Found, reader: Reader) {
   const row = found.anchor.closest(selector) ?? found.trigger?.closest(selector) ?? found.parts[0]?.closest(selector)
   if (!row || row.closest("thead") || (row.children.length && [...row.children].every(cell => cell.matches("th,[role=columnheader]"))) ||
     found.parts.some(part => part.contains(row))) return {}
-  const skip = new Set(found.parts.flatMap(part => [part, ...labelsOf(part)]))
-  return { row, text: reader.textOf(row, skip).slice(0, 200) || undefined }
+  const skip = new Set(found.parts.flatMap(part => [part, ...labelsOf(part), ...byLinks(part, "aria-labelledby")]))
+  return { row, text: reader.textOf(row, skip, false, true).slice(0, 200) || undefined }
 }
 
 export function sectionsOf(found: Found, reader: Reader) {
@@ -33,7 +34,7 @@ export function describe(entry: Entry, items = 20): AgentComponent {
   }
   if (secret) {
     if (listing.value != null && listing.value !== "") listing.value = "[redacted]"
-    delete listing.checked
+    if (listing.checked !== undefined) listing.checked = "[redacted]"
     delete listing.placeholder
   } else if (entry.items) {
     if (entry.items.length > items) listing.more = entry.items.length

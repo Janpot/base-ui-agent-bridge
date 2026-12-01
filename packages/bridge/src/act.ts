@@ -1,10 +1,11 @@
 // Adapted from UI SDK page/agent/agent.ts at b5468c6.
 import { Dispatch } from "./dispatch"
 import type { Ask, Attribute } from "./dispatch"
-import { describe } from "./describe"
+import { describe, listings } from "./describe"
 import { frames, quiet } from "./dom"
-import { find, innermost, openOwner } from "./find"
+import { find, fromPlace, innermost, openOwner } from "./find"
 import * as msg from "./messages"
+import { Marks } from "./marks"
 import { perform } from "./perform"
 import { brief, same } from "./text"
 import type { Entry, Scanner } from "./scan"
@@ -19,14 +20,14 @@ type Search = (ctx: Dispatch, step: AgentStep, seen: (entries: Entry[]) => void)
 export async function act(scanner: Scanner, input: { steps: AgentStep[] }, signal?: AbortSignal,
   ask?: Ask, attribute?: Attribute, search?: Search): Promise<ActResult> {
   const invalid = msg.malformed(input)
-  if (invalid) return { ok: false, error: invalid, steps: [], appeared: [], values: {} }
+  const sequence = invalid ? [] : input.steps
   const start = indexed(listed(scanner.scan()))
   const visited = new Map(start)
   const log: RecordOfStep[] = []
   const touched = new Set<string>()
   let lastDispatch = 0
-  let error: ActResult["error"]
-  for (const [index, step] of input.steps.entries()) {
+  let error: ActResult["error"] = invalid
+  for (const [index, step] of sequence.entries()) {
     const ctx = new Dispatch(scanner, signal, lastDispatch ? lastDispatch + 500 : 0, ask, attribute)
     let target: Entry | undefined
     try {
@@ -61,8 +62,10 @@ export async function act(scanner: Scanner, input: { steps: AgentStep[] }, signa
         target = looked?.entry
         if (!target) {
           const open = innermost(entries)
-          msg.fail(msg.missing(step.ref, listed(entries), open.length === 1 && entries.some(each => each.covered) ? open[0] : undefined,
-            !!looked?.outline) + (looked?.outline ?? ""))
+          const scope = fromPlace(step.ref)
+          const message = scope ? msg.missingIn(scope.name, scope.place) :
+            msg.missing(step.ref, listed(entries), open.length === 1 && entries.some(each => each.covered) ? open[0] : undefined, !!looked?.outline)
+          msg.fail(message + (looked?.outline ?? ""))
         }
       }
       if (!target) msg.fail(msg.unavailable(step.ref))
@@ -98,10 +101,11 @@ export async function act(scanner: Scanner, input: { steps: AgentStep[] }, signa
   const final = scanner.scan()
   const after = listed(final)
   const last = indexed(final.filter(entry => !!entry.ref))
-  const visible = (entry: Entry) => !last.get(entry.ref)?.hidden
-  const secret = (entry: Entry) => entry.secret || last.get(entry.ref)?.secret
+  const marks = final[0]?.reader.marks ?? new Marks(document)
+  const visible = (entry: Entry) => !last.get(entry.ref)?.hidden && !entry.found.parts.some(el => marks.hidden(el))
+  const secret = (entry: Entry) => entry.secret || last.get(entry.ref)?.secret || entry.found.parts.some(el => marks.secret(el))
   const steps = log.flatMap(({ step, changes, gone }) => {
-    if (last.get(step.ref)?.hidden) return []
+    if (last.get(step.ref)?.hidden) delete step.result
     const clean = changes.filter(({ entry }) => visible(entry)).map(({ entry, change }) => secret(entry) &&
       !["open", "row"].includes(change.key) && change.value !== "" && change.value != null
       ? { ...change, value: "[redacted]" } : change)
@@ -113,8 +117,9 @@ export async function act(scanner: Scanner, input: { steps: AgentStep[] }, signa
       })
     return [{ ...step, ...(clean.length && { changes: clean }), ...(names.length && { gone: names }) }]
   })
-  const appeared = after.filter(entry => !start.has(entry.ref) && !entry.covered && !entry.disabled).map(entry => describe(entry))
-  const open = after.filter(entry => touched.has(entry.ref) && entry.state.open).map(entry => describe(entry))
+  const descriptions = listings(after)
+  const appeared = descriptions.filter((entry, i) => !start.has(entry.ref) && !after[i].covered && !after[i].disabled)
+  const open = descriptions.filter(entry => touched.has(entry.ref) && entry.open)
   for (const entry of after) visited.set(entry.ref, entry)
   const values = fields(after, visited, start, touched, visible, secret)
   return { ok: !error, ...(error && { error }), steps, ...(open.length && { open }), appeared, values }

@@ -1,7 +1,7 @@
 // Adapted from UI SDK page/agent/agent.ts at b5468c6.
-import { click, companion, escape, frames, linked, quiet, setNativeValue, shown, until } from "./dom"
+import { click, companion, escape, frames, linked, quiet, setNativeValue, shown, until, visible } from "./dom"
 import type { Dispatch } from "./dispatch"
-import type { Found, Item } from "./drivers/driver"
+import type { Found } from "./drivers/driver"
 import { accordion } from "./drivers/accordion"
 import { select } from "./drivers/select"
 import { tabs } from "./drivers/tabs"
@@ -12,8 +12,6 @@ import type { Entry } from "./scan"
 import type { AgentStep } from "./types"
 
 export const aria = (el: Element, attr: string) => el.getAttribute(attr) === "true"
-export const readItemId = (item: Item) => item.el instanceof HTMLOptionElement || item.el instanceof HTMLInputElement
-  ? item.value : item.el
 
 export function itemOf(entry: Entry, arg: unknown) {
   const values = entry.items?.filter(each => each.value === arg) ?? []
@@ -53,17 +51,23 @@ export function closesOver(found: Found) {
 
 async function changePopup(ctx: Dispatch, entry: Entry, action: string, args: unknown[], open: boolean,
   mode: "explicit" | "cleanup" = "explicit", what?: string) {
+  let closing: HTMLElement | undefined
   const status = await ctx.run(entry, action, args, current => {
     const target = open ? current.found.trigger : current.found.popup
     const satisfied = current.state.open === open
     if (!target && !satisfied) return
-    return { target: target ?? current.found.anchor, run: open ? click : escape, satisfied,
-      affected: closesOver(current.found) }
+    return { target: target ?? current.found.anchor, satisfied, affected: closesOver(current.found), run(el) {
+      if (open) click(el)
+      else {
+        closing = el
+        escape(el)
+      }
+    } }
   }, mode, what)
   if (status === "done") {
     const ready = await until(() => {
       const current = live(ctx, entry)
-      return open ? !!current?.found.popup : !current?.found.popup
+      return open ? !!current?.found.popup : !current?.found.popup && (!closing || !visible(closing))
     }, 60)
     if (!ready && mode === "explicit") msg.fail(msg.noTake(entry, action, !open))
   }
@@ -80,17 +84,22 @@ async function selectValue(ctx: Dispatch, entry: Entry, args: unknown[]) {
     if (aria(current.found.popup ?? current.found.anchor, "aria-multiselectable")) {
       msg.fail(msg.unsupported(entry, action, ["setOpen"]))
     }
-    const option = itemOf(current, args[0])
+    let option = itemOf(current, args[0])
     if (option.selected) return
-    const selected = current.items?.find(each => each.selected)
-    const display = current.state.value
-    const customDisplay = selected && fold(selected.label) !== fold(String(display))
+    let selected = current.items?.find(each => each.selected)
+    let display = current.state.value
     const status = await ctx.run(entry, action, args, fresh => {
       const choice = itemOf(fresh, args[0])
       return {
-        target: choice.el, chosen: [choice.el], displaced: (fresh.items ?? []).filter(each => each.selected).map(each => each.el),
+        target: choice.el, chosen: [choice.el], displaced: (fresh.allItems ?? []).filter(each => each.selected).map(each => each.el),
         satisfied: choice.selected,
-        disabledMessage: msg.itemDisabled(fresh, choice.label), run: click,
+        disabledMessage: msg.itemDisabled(fresh, choice.label),
+        run(el) {
+          option = choice
+          selected = fresh.items?.find(each => each.selected)
+          display = fresh.state.value
+          click(el)
+        },
       }
     })
     if (status === "satisfied") return
@@ -101,7 +110,9 @@ async function selectValue(ctx: Dispatch, entry: Entry, args: unknown[]) {
       return
     }
     if (fold(String(after?.state.value)) === fold(option.label)) return
-    if (customDisplay || !same(display, after?.state.value)) {
+    // A standard-looking display that stays unchanged is indistinguishable from a veto.
+    const unchanged = selected && fold(selected.label) === fold(String(display)) && same(display, after?.state.value)
+    if (!unchanged) {
       opened = await changePopup(ctx, entry, action, args, true) === "done"
       const reopened = live(ctx, entry)
       if (reopened?.items?.some(each => each.selected && fold(each.label) === fold(option.label))) return
@@ -126,31 +137,37 @@ async function press(ctx: Dispatch, entry: Entry, args: unknown[]) {
       matching = matchPress(current, args[0])
       if (!matching.match) await frames()
     }
-    const button = matching.match ?? msg.fail(msg.noButton(current, args[0], matching.buttons.map(each => each.label)))
-    const radio = button.el.matches('[role=menuitemradio]')
-    const checkbox = button.el.matches('[role=menuitemcheckbox]')
-    const wasChecked = aria(button.el, "aria-checked")
-    const desired = radio || !wasChecked
+    let button = matching.match ?? msg.fail(msg.noButton(current, args[0], matching.buttons.map(each => each.label)))
+    let wasChecked = false
     const status = await ctx.run(entry, "press", args, fresh => {
       const item = matchPress(fresh, args[0]).match
       if (!item) return
       const chosen = item.el
       const group = chosen.closest('[role=group]') ?? fresh.found.popup
-      const displaced = chosen.matches('[role=menuitemradio]') ? fresh.buttons.map(each => each.el).filter(el =>
+      const displaced = chosen.matches('[role=menuitemradio]') ? fresh.allButtons.filter(el =>
         el !== chosen && group?.contains(el) && (el.closest('[role=group]') ?? fresh.found.popup) === group &&
         el.matches('[role=menuitemradio][aria-checked=true]')) : []
       return {
-        target: chosen, chosen: [chosen], displaced, run: click,
+        target: chosen, chosen: [chosen], displaced,
+        run(el) {
+          button = item
+          wasChecked = aria(el, "aria-checked")
+          click(el)
+        },
         satisfied: chosen.matches('[role=menuitemradio][aria-checked=true]'),
         disabledMessage: msg.disabled(fresh, item.label),
       }
     }, "explicit", what)
-    if (status === "satisfied") return
+    if (status === "satisfied") {
+      if (opened && live(ctx, entry)?.state.open) await changePopup(ctx, entry, "press", args, false, "cleanup")
+      return
+    }
+    const radio = button.el.matches('[role=menuitemradio]')
+    const checkbox = button.el.matches('[role=menuitemcheckbox]')
+    const desired = radio || !wasChecked
     if (radio || checkbox) {
       if (button.el.isConnected) await frames()
-      if (button.el.isConnected && aria(button.el, "aria-checked") === desired) {
-        // A kept-mounted item can be read without opening the menu again.
-      } else {
+      if (!button.el.isConnected || aria(button.el, "aria-checked") !== desired) {
         const after = live(ctx, entry)
         let reopened = false
         try {
@@ -176,11 +193,11 @@ async function press(ctx: Dispatch, entry: Entry, args: unknown[]) {
 
 function sameValue(a: unknown, b: unknown): boolean {
   const plain = (value: unknown) =>
-    value === null || (Array.isArray(value) && !value.length) ? "" :
+    value == null || (Array.isArray(value) && !value.length) ? "" :
       Array.isArray(value) && value.length === 1 ? value[0] : value
   const x = plain(a)
   const y = plain(b)
-  return typeof x === "string" && typeof y === "string" ? fold(x) === fold(y) :
+  return typeof x === "string" && typeof y === "string" ? fold(x.trim()) === fold(y.trim()) :
     Array.isArray(x) && Array.isArray(y) ? x.length === y.length && x.every((each, i) => sameValue(each, y[i])) : same(x, y)
 }
 
@@ -246,28 +263,38 @@ export async function perform(ctx: Dispatch, entry: Entry, step: AgentStep) {
 
   if (Array.isArray(arg)) return msg.fail(msg.onlyItem(entry, action))
   if (entry.driver === accordion && arg === undefined) return msg.fail(msg.itemRequired(entry, action))
-  const item = itemOf(entry, arg)
-  const want = action === "toggle" ? !item.selected : action !== "close"
-  const priorPanel = holder(entry) ? panelOf(item.el) : undefined
+  let item = itemOf(entry, arg)
+  let want = action === "toggle" ? !item.selected : action !== "close"
+  let priorPanel: HTMLElement | undefined
   const status = await ctx.run(entry, action, args, fresh => {
     const choice = itemOf(fresh, arg)
     const nativeSelect = fresh.found.anchor instanceof HTMLSelectElement
+    if (nativeSelect && fresh.allItems?.find(each => each.value === choice.value)?.el !== choice.el) {
+      msg.fail(msg.ambiguousItem(fresh, arg, (fresh.allItems ?? []).filter(each => each.value === choice.value).map(each => each.value)))
+    }
     const companionInput = fresh.found.kind === "radio" && companion(choice.el, "radio")
+    const displaced = (fresh.allItems ?? []).filter(each => each.selected && (fresh.driver === accordion || each.el !== choice.el))
     return {
       target: nativeSelect ? fresh.found.anchor : choice.el,
-      chosen: [readItemId(choice)],
-      displaced: (fresh.items ?? []).filter(each => each.selected && each.el !== choice.el).map(readItemId),
-      affected: [choice.el, ...(fresh.items ?? []).filter(each => each.selected).map(each => each.el)],
+      chosen: [choice.el],
+      displaced: displaced.map(each => each.el),
+      affected: [choice.el, ...displaced.map(each => each.el)],
       satisfied: action !== "toggle" && choice.selected === want,
       gates: [choice.el, ...(companionInput ? [companionInput] : [])],
       disabledMessage: msg.itemDisabled(fresh, choice.label),
-      run: nativeSelect ? el => setNativeValue(el, choice.value) : click,
+      run(el) {
+        item = choice
+        priorPanel = holder(entry) ? panelOf(choice.el) : undefined
+        if (action === "toggle") want = !choice.selected
+        if (nativeSelect) setNativeValue(el, choice.value)
+        else click(el)
+      },
     }
   })
   if (status !== "done") return
   const read = () => {
     const current = live(ctx, entry)
-    const member = current?.items?.find(each => readItemId(each) === readItemId(item))
+    const member = current?.items?.find(each => each.el === item.el)
     if (!member) return undefined
     if (holder(entry) && !panelReady(member.el, want, entry.driver === tabs ? "tabpanel" : "region", priorPanel)) return !want
     return member.selected

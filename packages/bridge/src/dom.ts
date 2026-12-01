@@ -36,14 +36,16 @@ const byContent = 'button,a[href],h1,h2,h3,h4,h5,h6,option,[role=button],[role=t
 export class Reader {
   constructor(readonly marks: Marks) {}
 
-  textOf(el: Element, skip: ReadonlySet<Element> = new Set(), own = false): string {
+  textOf(el: Element, skip: ReadonlySet<Element> = new Set(), own = false, separate = false): string {
     if (this.marks.hidden(el) || this.marks.privateNodes.has(el) || (!own && this.marks.privateText(el)) ||
       el.matches(unread) || el.closest(leaving)) return ""
     const walk = (parent: Element): string => {
       let text = ""
       for (const node of parent.childNodes) {
-        if (node.nodeType === Node.TEXT_NODE) text += node.nodeValue
-        else if (node instanceof Element && !skip.has(node) && !node.matches(unread) &&
+        if (node.nodeType === Node.TEXT_NODE) {
+          const value = node.nodeValue ?? ""
+          text += separate ? ` ${value.trim()} ` : value
+        } else if (node instanceof Element && !skip.has(node) && !node.matches(unread) &&
           !this.marks.hidden(node) && !this.marks.privateNodes.has(node) &&
           !node.hasAttribute("data-agent-secret") && (own || !this.marks.privateText(node))) {
           const piece = walk(node)
@@ -68,7 +70,7 @@ export class Reader {
     return compact(sources(byLinks(el, "aria-labelledby")) || el.getAttribute("aria-label") ||
       sources(labelsOf(el)) || (legend && sources([legend])) || (wrap && sources([wrap])) ||
       (el.matches(byContent) && this.textOf(el, undefined, true)) ||
-      (el instanceof HTMLInputElement && el.matches('[type=button],[type=submit]') && el.value) ||
+      (el instanceof HTMLInputElement && !this.marks.secret(el) && el.matches('[type=button],[type=submit]') && el.value) ||
       el.getAttribute("title") || "").slice(0, 80)
   }
 }
@@ -89,11 +91,11 @@ export function reach(target: HTMLElement) {
     return [[.5, .5], [.2, .2], [.8, .2], [.2, .8], [.8, .8]].some(([x, y]) => {
       const at = doc.elementFromPoint(box.left + x * box.width, box.top + y * box.height)
       if (!at) return false
-      if (target.contains(at) || (at === alt && !disabled(at))) return true
+      if (target.contains(at)) return true
       const label = at.closest("label")
       const interactive = at.closest('a[href],button,input,select,textarea,[role=button],[tabindex]')
       if (label instanceof HTMLLabelElement && labels.includes(label) &&
-        (!interactive || interactive === label || !label.contains(interactive))) return true
+        (!interactive || interactive === alt || interactive === label || !label.contains(interactive))) return true
       const portal = portalOf(at)
       if (portal && active.some(backdrop => portalOf(backdrop) === portal)) cover = portal
       return false

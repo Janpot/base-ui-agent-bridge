@@ -5,7 +5,7 @@ import type { Kind, State } from "../types"
 export interface Found {
   kind: Kind
   anchor: HTMLElement
-  named: HTMLElement
+  named?: HTMLElement
   parts: HTMLElement[]
   trigger?: HTMLElement
   popup?: HTMLElement

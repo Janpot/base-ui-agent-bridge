@@ -4,9 +4,11 @@ import type { Driver } from "./driver"
 export const nativeSelect: Driver = {
   selector: "select:not([multiple])",
   group: el => single("select", el),
-  read({ anchor }) {
+  read({ anchor }, reader) {
     const select = anchor as HTMLSelectElement
-    return { value: select.selectedOptions[0]?.label ?? null, required: required(select) }
+    const option = select.selectedOptions[0]
+    const value = !option || reader.marks.hidden(option) ? null : reader.marks.privateText(option) ? "[redacted]" : option.label
+    return { value, required: required(select) }
   },
   items({ anchor }, reader) {
     return [...(anchor as HTMLSelectElement).options].map(option => ({

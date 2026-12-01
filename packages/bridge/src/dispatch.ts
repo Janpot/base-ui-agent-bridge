@@ -2,7 +2,6 @@ import { frames, guarded, reach, shown } from "./dom"
 import { portalOf } from "./marks"
 import { Refused } from "./permissions"
 import * as msg from "./messages"
-import { same } from "./text"
 import type { Entry, Scanner } from "./scan"
 import type { AgentAction } from "./types"
 
@@ -37,7 +36,7 @@ export class Dispatch {
   ): Promise<"done" | "satisfied" | "skipped"> {
     const { ref, found } = entry
     const skip = mode === "speculative" || mode === "inverse" || mode === "cleanup"
-    let approved: { step: AgentAction; chosen: (Element | string)[]; displaced: (Element | string)[] } | undefined
+    let approved: { confirm?: string; args: unknown[]; chosen: (Element | string)[]; displaced: (Element | string)[] } | undefined
     let changes = 0
     for (;;) {
       if (this.signal?.aborted && mode !== "cleanup" && mode !== "inverse") msg.fail(msg.cancelled(ref, action))
@@ -63,16 +62,17 @@ export class Dispatch {
         return msg.fail(msg.unavailable(ref))
       }
       const confirm = marks.confirm(affected)
+      const actualArgs = [...args]
       const step: AgentAction = {
         ref, component: current.found.kind, ...(current.label && { label: current.label }), action,
-        args, ...(confirm && { confirm }),
+        args: [...actualArgs], ...(confirm && { confirm }),
       }
       const chosen = op.chosen ?? []
       const displaced = op.displaced ?? []
-      const key = { step, chosen, displaced }
-      const idsMatch = (a: (Element | string)[], b: (Element | string)[]) =>
+      const key = { confirm, args: actualArgs, chosen, displaced }
+      const idsMatch = (a: unknown[], b: unknown[]) =>
         a.length === b.length && a.every((value, i) => value === b[i])
-      const changed = !approved || approved.step.confirm !== confirm || !same(approved.step.args, args) ||
+      const changed = !approved || approved.confirm !== confirm || !idsMatch(approved.args, actualArgs) ||
         !idsMatch(approved.chosen, chosen) || !idsMatch(approved.displaced, displaced)
       if (op.satisfied) return "satisfied"
       if (confirm && (mode === "inverse" || (mode === "cleanup" && confirm !== entry.confirm))) return "skipped"

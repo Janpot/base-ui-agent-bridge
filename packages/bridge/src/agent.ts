@@ -57,7 +57,7 @@ export function createAgent(options: { allow?: Allow; timeout?: number } = {}): 
     query: input => runQuery(input),
     tools: agentTools,
     snapshot() {
-      const entries = scanner.scan().filter(entry => entry.listed)
+      const entries = scanner.scan(true).filter(entry => entry.listed)
       const listed = listings(entries)
       const closed = places(entries).map(place => place.label)
       const open = listed.filter(entry => entry.open)

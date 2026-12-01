@@ -1,41 +1,49 @@
-import { afterEach, expect, test } from "vitest"
-import "../../../benchmarks/agent/src/styles.css"
-import { mount } from "../../../benchmarks/agent/src/screens/react-base-ui"
+import { Accordion } from "@base-ui/react/accordion"
+import { Tabs } from "@base-ui/react/tabs"
+import type { Allow } from "../src"
+import { get, mount } from "./fixtures/dom"
+import { expect, test, vi } from "vitest"
 import { createAgent } from "../src"
-import { until } from "../src/dom"
+import { benchmark } from "./fixtures/benchmark"
 
-let container: HTMLDivElement
-afterEach(() => container?.remove())
+vi.mock("react-dom/client", { spy: true })
+
+
 
 test("queries closed benchmark sections in walk order and restores General refs", async () => {
-  container = document.createElement("div")
-  document.body.append(container)
-  mount(container)
-  await until(() => !!container.querySelector("input"))
+  await benchmark()
   const agent = createAgent()
   const original = agent.snapshot()
   const result = await agent.query({ closed: true })
-  expect(result).toMatchObject([
-    ...original.slice(0, 4),
-    { component: "menu", label: "Actions for Ada Okafor", section: "Members", offPage: true, actions: [] },
-    { component: "menu", label: "Actions for Ben Carter", section: "Members", offPage: true, actions: [] },
-    { component: "menu", label: "Actions for Chloé Martin", section: "Members", offPage: true, actions: [] },
-    { component: "accordion", section: "Notifications", offPage: true, actions: [] },
-    { component: "switch", label: "Deploy failures", checked: false, section: "Notifications > Email", offPage: true },
-    { component: "switch", label: "Weekly digest", checked: true, section: "Notifications > Email", offPage: true },
-    { component: "switch", label: "Mentions", section: "Notifications > Email", offPage: true },
-    { component: "switch", label: "Deploy failures", checked: true, section: "Notifications > Slack", offPage: true },
-    { component: "switch", label: "New members", section: "Notifications > Slack", offPage: true },
+  const member = (ref: string, label: string, role: string) => ({
+    ref, component: "menu", label: `Actions for ${label}`, row: `${label} ${role}`, open: false,
+    section: "Members", offPage: true, actions: [],
+  })
+  const toggle = (ref: string, label: string, checked: boolean, channel: string) => ({
+    ref, component: "switch", label, checked,
+    section: `Notifications > ${channel}`, offPage: true, actions: [],
+  })
+  expect(JSON.parse(JSON.stringify(result))).toEqual([
+    ...JSON.parse(JSON.stringify(original.slice(0, 4))),
+    member("c5", "Ada Okafor", "Admin"),
+    member("c6", "Ben Carter", "Member"),
+    member("c7", "Chloé Martin", "Member"),
+    {
+      ref: "c29", component: "accordion", value: [], section: "Notifications", offPage: true, actions: [],
+      items: [{ value: "Email", label: "Email" }, { value: "Slack", label: "Slack" }],
+    },
+    toggle("c30", "Deploy failures", false, "Email"),
+    toggle("c31", "Weekly digest", true, "Email"),
+    toggle("c32", "Mentions", true, "Email"),
+    toggle("c33", "Deploy failures", true, "Slack"),
+    toggle("c34", "New members", false, "Slack"),
     { ref: "more", component: "more", more: 21, use: "query", actions: [] },
   ])
   expect(agent.snapshot()).toEqual(original)
 })
 
 test("leaves a unique scoped route open", async () => {
-  container = document.createElement("div")
-  document.body.append(container)
-  mount(container)
-  await until(() => !!container.querySelector("input"))
+  await benchmark()
   const agent = createAgent()
   expect(await agent.act({ steps: [
     { ref: "Email notifications > Deploy failures", action: "setChecked", args: [true] },
@@ -46,4 +54,76 @@ test("leaves a unique scoped route open", async () => {
     expect.objectContaining({ component: "tabs", value: "Notifications" }),
     expect.objectContaining({ component: "accordion", value: ["Email"] }),
   ]))
+})
+
+test("tries an additive section before switching tabs and ignores an unrelated collapsed button", async () => {
+  const clicks: string[] = []
+  const irrelevant = vi.fn()
+  const root = mount(<>
+    <Accordion.Root><Accordion.Item value="a"><Accordion.Header><Accordion.Trigger onClick={() => clicks.push("Accordion")}>Extra</Accordion.Trigger></Accordion.Header>
+      <Accordion.Panel><button>Target</button></Accordion.Panel></Accordion.Item></Accordion.Root>
+    <Tabs.Root defaultValue="a">
+      <Tabs.List><Tabs.Tab value="a">First</Tabs.Tab><Tabs.Tab value="b" onClick={() => clicks.push("Tab")}>Second</Tabs.Tab></Tabs.List>
+      <Tabs.Panel value="a">First</Tabs.Panel><Tabs.Panel value="b"><button>Target</button></Tabs.Panel>
+    </Tabs.Root>
+    <button aria-expanded="false" onClick={irrelevant}>Unrelated</button>
+  </>)
+  const agent = createAgent()
+  expect((await agent.act({ steps: [{ ref: "Target", action: "press" }] })).ok).toBe(true)
+  expect(clicks).toEqual(["Accordion", "Accordion", "Accordion"])
+  expect((await agent.act({ steps: [{ ref: "Missing", action: "press" }] })).ok).toBe(false)
+  expect(await agent.query({ closed: true })).toEqual(expect.arrayContaining([expect.objectContaining({ offPage: true })]))
+  expect(irrelevant).not.toHaveBeenCalled()
+  expect(get(root, "[role=tab][aria-selected=true]").textContent).toBe("First")
+})
+
+function threeTabs(onChange?: (tab: string) => void) {
+  return mount(<Tabs.Root defaultValue="a" onValueChange={onChange}>
+    <Tabs.List aria-label="Sections"><Tabs.Tab value="a">First</Tabs.Tab><Tabs.Tab value="b">Second</Tabs.Tab>
+      <Tabs.Tab value="c" data-agent-confirm="Do not walk here">Third</Tabs.Tab></Tabs.List>
+    <Tabs.Panel value="a">One</Tabs.Panel><Tabs.Panel value="b"><button>Found</button></Tabs.Panel><Tabs.Panel value="c">Three</Tabs.Panel>
+  </Tabs.Root>)
+}
+
+test.each(["allow", "dispatch", "mark"] as const)("skips a restore when the person changed the tab or marked its inverse during %s", async mode => {
+  const calls: string[] = []
+  const root = threeTabs(tab => {
+    calls.push(tab)
+    if (tab === "b" && mode === "dispatch") queueMicrotask(() => get(root, "[role=tab]:nth-child(3)").click())
+    if (tab === "b" && mode === "mark") get(root, "[role=tab]").setAttribute("data-agent-confirm", "Stay")
+  })
+  const allow = vi.fn<Allow>(() => {
+    if (mode === "allow") get(root, "[role=tab]:nth-child(3)").click()
+    return true
+  })
+  await createAgent({ allow }).query({ closed: true })
+  expect(calls).toEqual(mode === "allow" ? ["c"] : mode === "dispatch" ? ["b", "c"] : ["b"])
+  expect(get(root, "[aria-selected=true]").textContent).toBe(mode === "mark" ? "Second" : "Third")
+})
+
+test("restores a multiple accordion without reopening a section the person closed", async () => {
+  const opens: string[][] = []
+  const root = mount(<Accordion.Root multiple defaultValue={["a"]} onValueChange={value => {
+    opens.push(value)
+    if (value.includes("a") && value.includes("b")) {
+      setTimeout(() => get(root, 'button[data-index="0"]').click(), 10)
+    }
+  }}>
+    <Accordion.Item value="a"><Accordion.Header><Accordion.Trigger>A</Accordion.Trigger></Accordion.Header><Accordion.Panel>One</Accordion.Panel></Accordion.Item>
+    <Accordion.Item value="b"><Accordion.Header><Accordion.Trigger>B</Accordion.Trigger></Accordion.Header><Accordion.Panel><button>Found</button></Accordion.Panel></Accordion.Item>
+  </Accordion.Root>)
+  expect(await createAgent().query({ closed: true })).toEqual(expect.arrayContaining([expect.objectContaining({ label: "Found", offPage: true })]))
+  expect(opens).toEqual([["a", "b"], ["b"], []])
+  expect(root.querySelector("[aria-expanded=true]")).toBeNull()
+})
+
+test("reports distinct matching closed routes and restores the original tab", async () => {
+  const root = mount(<Tabs.Root defaultValue="a">
+    <Tabs.List><Tabs.Tab value="a">First</Tabs.Tab><Tabs.Tab value="b">Second</Tabs.Tab><Tabs.Tab value="c">Third</Tabs.Tab></Tabs.List>
+    <Tabs.Panel value="a">First</Tabs.Panel><Tabs.Panel value="b"><button>Save</button></Tabs.Panel>
+    <Tabs.Panel value="c"><button>Save</button></Tabs.Panel>
+  </Tabs.Root>)
+  const result = await createAgent().act({ steps: [{ ref: "Save", action: "press" }] })
+  expect(result.error?.message).toContain('"Save" is in 2 closed sections: Second, Third.')
+  expect(get(root, "[aria-selected=true]").textContent).toBe("First")
 })

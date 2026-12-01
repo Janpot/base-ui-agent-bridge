@@ -134,12 +134,14 @@ export function missing(ref: string, entries: Entry[], cover?: Entry, looked = f
   return `No component "${ref}" on the page. Its labels: ${labels.join(", ") || "none"}.${!looked && closed.length ? ` It may be behind one of these, which a step can open first: ${closed.join("; ")}.` : ""}${cover ? ` ${nameOf(cover)} is open over the rest of the page${buttons.length ? `, with the buttons ${buttons.join(", ")}` : ""}: finish it or close it before a step on what it covers.` : ""}` // 1362–1369
 }
 
+export const missingIn = (name: string, place: string) => `No "${name}" in a section or tab named like "${place}".` // 2201
 export const ambiguousPlaces = (ref: string, paths: string[][]) =>
   `"${ref}" is in ${paths.length} closed sections: ${paths.map(path => path.join(" > ")).join(", ")}. Put the one you mean first, like "${paths[0].at(-1)} > ${ref}".` // 2091–2228
 export const outline = (places: { path: string; labels: string[] }[]) => places.length
-  ? ` Behind what is closed: ${places.map(({ path, labels }) => `${path}: ${labels.slice(0, 8).join(", ")}${labels.length > 8 ? ` and ${labels.length - 8} more` : ""}`).join("; ")}.` : "" // 2051–2088
+  ? ` Behind what is closed: ${places.map(({ path, labels }) => `${path}: ${labels.slice(0, 8).join(", ")}${labels.length > 8 ? ` and ${labels.length - 8} more` : ""}`).join(". ")}.` : "" // 2051–2088
 export const queryShape = "query takes text, within, kind or closed. snapshot lists what is on the page." // 3574
 export const queryFrom = 'from goes with within and counts the items to skip, like { "within": "Country", "from": 50 }.' // 3583
 export const queryClosed = (ref: string) => `Its items show while it's open. act's setValue takes an item's label and opens ${ref} to find it.` // 3606
 export const unreadClosed = (message: string) => `${message} What is closed wasn't read.` // 3630
+export const registerFailure = (name: string) => `registerTools couldn't register ${name}.` // 3956
 export const registerAllow = "registerTools needs an `allow` that decides each step." // 3906

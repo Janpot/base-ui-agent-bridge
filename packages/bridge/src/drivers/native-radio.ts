@@ -18,8 +18,8 @@ export const nativeRadio: Driver = {
     }) : [radio]
     if (members[0] !== el) return
     let fieldset = el.closest<HTMLElement>("fieldset")
-    while (fieldset && !members.every(member => fieldset!.contains(member))) fieldset = fieldset.parentElement?.closest("fieldset") ?? null
-    return { ...single("radio", el), named: fieldset ?? el, members, parts: members }
+    while (fieldset && (!fieldset.querySelector(":scope > legend") || members.some(member => !fieldset!.contains(member)))) fieldset = fieldset.parentElement?.closest("fieldset") ?? null
+    return { ...single("radio", el), named: fieldset ?? undefined, members, parts: members }
   },
   read: (found, reader) => ({ value: items(found, reader).find(each => each.selected)?.value ?? null, required: found.parts.some(required) || undefined }),
   items,

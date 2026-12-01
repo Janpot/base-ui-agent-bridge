@@ -29,6 +29,8 @@ export interface Entry {
   sections: string[]
   state: State
   items?: Item[]
+  allItems?: Item[]
+  allButtons: HTMLElement[]
   buttons: { el: HTMLElement; label: string }[]
   text: string[]
   actions: readonly string[]
@@ -45,13 +47,15 @@ export interface Entry {
 type Identity = { node: WeakRef<HTMLElement>; ref: string; key: string }
 export class Scanner {
   private count = 0
+  private cached?: Entry[]
   private readonly refs = new WeakMap<HTMLElement, string>()
   private readonly identities = new Map<string, Identity>()
   private readonly retired = new Map<string, string[]>()
   private readonly seen = new WeakSet<HTMLElement>()
   private readonly secrets = new WeakSet<HTMLElement>()
 
-  scan() {
+  scan(fresh = false) {
+    if (!fresh && this.cached) return this.cached
     const doc = document
     const marks = new Marks(doc)
     const reader = new Reader(marks)
@@ -89,6 +93,7 @@ export class Scanner {
       const node = record.node.deref()
       if (node?.isConnected) continue
       this.identities.delete(ref)
+      if (node) this.refs.delete(node)
       if (node && this.secrets.has(node)) continue
       const refs = this.retired.get(record.key) ?? []
       this.retired.delete(record.key)
@@ -110,16 +115,18 @@ export class Scanner {
       const secret = this.secrets.has(group.anchor)
       const gates = driver.gates?.(group) ?? [group.anchor]
       const disabled = gates.some(guarded)
-      const choices = driver.items?.(group, reader)?.filter(each => !marks.hidden(each.el) && (secret || !marks.privateText(each.el)))
+      const allItems = driver.items?.(group, reader)
+      const choices = allItems?.filter(each => !marks.hidden(each.el) && (secret || !marks.privateText(each.el)))
       const row = rowOf(group, reader)
       const entry: Entry = {
-        found: group, driver, ref: this.refs.get(group.anchor) ?? "", label: reader.nameOf(group.named) || undefined,
+        found: group, driver, ref: this.refs.get(group.anchor) ?? "", label: group.named ? reader.nameOf(group.named) || undefined : undefined,
         row: row.row, rowText: row.text, sections: sectionsOf(group, reader), state: driver.read(group, reader),
-        items: choices, buttons: buttons.filter(el => !marks.hidden(el) && !marks.privateText(el))
-          .map(el => ({ el, label: reader.nameOf(el) })).filter(each => each.label),
+        items: choices, allItems, allButtons: buttons, buttons: buttons.filter(el => !marks.hidden(el) && !marks.privateText(el))
+          .map(el => ({ el, label: reader.textOf(el) || reader.nameOf(el) })).filter(each => each.label),
         text: hidden ? [] : secret && group.parts.some(el => el.hasAttribute("aria-describedby") || el.hasAttribute("aria-errormessage"))
           ? ["[redacted]"] : driver.text?.(group, reader) ?? [],
-        actions: disabled ? [] : driver.actions, gates, confirm: marks.confirm([group.anchor]),
+        actions: disabled ? [] : driver === select && group.popup?.getAttribute("aria-multiselectable") === "true"
+          ? ["setOpen"] : driver.actions, gates, confirm: marks.confirm([group.anchor]),
         disabled, covered: !!cover && !group.parts.some(part => cover.contains(part)) && !group.parts.includes(marks.owner(cover)!),
         hidden, listed, secret, reader,
       }
@@ -136,6 +143,10 @@ export class Scanner {
       }
       entries.push(entry)
     }
+    this.cached = entries
+    queueMicrotask(() => {
+      if (this.cached === entries) this.cached = undefined
+    })
     return entries
   }
 

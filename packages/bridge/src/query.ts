@@ -59,8 +59,7 @@ export async function query(scanner: Scanner, { text, within, kind, closed, from
     for (const { entry, path } of captures) {
       const current = byRef.get(entry.ref)
       if (current?.listed || current?.hidden || !ofKind(entry)) continue
-      const items = named(entry) ? undefined : matches(entry)
-      if (items && (!items.length || current?.secret)) continue
+      if (!named(entry)) continue
       const section = (entry.sections.length ? entry.sections : path).join(" > ")
       if (!text && !kind && entry.row) {
         const rows = seen.get(section) ?? new Set<Element>()
@@ -72,7 +71,7 @@ export async function query(scanner: Scanner, { text, within, kind, closed, from
         rows.add(entry.row)
       }
       const component = { ...describe(current?.secret ? { ...entry, secret: true } : entry), offPage: true, section, actions: [] }
-      found.push(items ? withItems(component, items) : component)
+      found.push(component)
     }
     const more = dropped.size + Math.max(0, found.length - 100)
     return [...found.slice(0, 100), ...(more ? [moreOf(more)] : [])]

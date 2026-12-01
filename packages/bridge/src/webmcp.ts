@@ -23,8 +23,9 @@ export function registerTools(agent: ReturnType<typeof createAgent>, options: { 
       }
     }
     const ignore = (error: unknown) => {
-      if (error instanceof Error && (error.name === "NotAllowedError" || error.name === "AbortError")) return
-      console.warn(`registerTools couldn't register ${tool.name}.`, error)
+      if (typeof error === "object" && error && "name" in error &&
+        (error.name === "NotAllowedError" || error.name === "AbortError")) return
+      console.warn(msg.registerFailure(tool.name), error)
     }
     try {
       context?.registerTool({

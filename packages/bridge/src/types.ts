@@ -21,7 +21,8 @@ export interface State {
   required?: boolean
   placeholder?: string
 }
-export interface AgentComponent extends State {
+export interface AgentComponent extends Omit<State, "checked"> {
+  checked?: State["checked"] | "[redacted]"
   ref: string
   component: string
   label?: string

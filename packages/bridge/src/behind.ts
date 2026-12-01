@@ -1,7 +1,7 @@
 // Adapted from UI SDK page/agent/agent.ts at b5468c6.
 import type { Dispatch } from "./dispatch"
 import { click, quiet, until } from "./dom"
-import { find, holder } from "./find"
+import { find, fromPlace, holder } from "./find"
 import * as msg from "./messages"
 import { panelOf, panelReady } from "./perform"
 import type { Entry } from "./scan"
@@ -134,14 +134,25 @@ export async function search(ctx: Dispatch, step: AgentStep, seen: (entries: Ent
   const result = await walk(ctx, entries => find(entries, step.ref, action, text))
   seen(result.captures.map(({ entry }) => entry))
   if (ctx.signal?.aborted) msg.fail(msg.cancelled(step.ref, action))
-  if (result.routes.length > 1) msg.fail(msg.ambiguousPlaces(step.ref, result.routes.map(({ route }) => route.map(each => each.label))))
+  if (result.routes.length > 1) msg.fail(msg.ambiguousPlaces(fromPlace(step.ref)?.name ?? step.ref, result.routes.map(({ route }) => route.map(each => each.label))))
   const winner = result.routes[0]
   if (winner) {
-    for (const place of winner.route) {
-      if (!await enter(ctx, place)) return { outline: msg.outline(result.outline) }
+    const restores: (() => Promise<void>)[] = []
+    let committed = false
+    try {
+      for (const place of winner.route) {
+        const restore = await enter(ctx, place)
+        if (!restore) return { outline: msg.outline(result.outline) }
+        restores.push(restore)
+      }
+      const current = at(ctx, winner.entry.ref)
+      if (current && find([current], step.ref, action, text)) {
+        committed = true
+        return { entry: current }
+      }
+    } finally {
+      if (!committed) for (const restore of restores.reverse()) await restore()
     }
-    const current = at(ctx, winner.entry.ref)
-    if (current && find([current], step.ref, action, text)) return { entry: current }
   }
   return { outline: msg.outline(result.outline) }
 }

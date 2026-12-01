@@ -1,13 +1,13 @@
 // Adapted from UI SDK page/agent/agent.ts at b5468c6.
 import { compact, fold, wordsMatch, wordsOf, brief } from "./text"
-import { reach, shown } from "./dom"
+import { labelsOf, reach, shown } from "./dom"
 import * as msg from "./messages"
+import { byLinks } from "./marks"
 import type { Entry } from "./scan"
 
 export const kindMatches = (component: string, kind: string) => fold(component) === fold(kind) || fold(component).endsWith(`-${fold(kind)}`)
 const exact = (a: string | undefined, b: string) => !!a && fold(a) === fold(b)
 const labelled = (entry: Entry, ref: string) => exact(entry.label, ref) || wordsMatch(`${entry.label ?? ""} ${entry.rowText ?? ""}`, ref)
-export const hoverKind = (entry: Entry) => ["menu", "dialog", "alert-dialog", "select"].includes(entry.found.kind)
 export const holder = (entry: Entry) => entry.found.kind === "tabs" || entry.found.kind === "accordion"
 export const can = (entry: Entry, action: string) => action === "expect" || entry.actions.includes(action) ||
   (action === "click" && entry.actions.includes("press")) ||
@@ -27,7 +27,7 @@ function choose(candidates: Entry[], ref: string, action: string, text?: string)
   if (owns.length === 1) return owns[0]
   if (labels.length === 1 && labels[0].row && meant.every(entry => entry.row === labels[0].row)) return labels[0]
   const pressable = action === "press" && text !== undefined
-    ? meant.filter(entry => entry.found.trigger && wordsMatch(entry.reader.nameOf(entry.found.trigger), text)) : []
+    ? meant.filter(entry => entry.found.trigger && wordsMatch(buttonText(entry, entry.found.trigger), text)) : []
   if (pressable.length === 1) return pressable[0]
   return msg.fail(msg.ambiguous(ref, meant, meant.map(entry => [
     entry.ref, entry.sections.at(-1) && `${entry.sections.at(-1)} >`, entry.label,
@@ -52,15 +52,19 @@ function section(entry: Entry, place: string) {
   return wordsOf(place).trim().split(" ").every(word => available.includes(` ${word} `))
 }
 
+export function fromPlace(ref: string) {
+  const at = ref.lastIndexOf(">")
+  if (at >= 0) return { place: ref.slice(0, at).trim(), name: ref.slice(at + 1).trim() }
+}
+
 export function find(entries: Entry[], ref: string, action = "", text?: string) {
   ref = compact(ref)
   const live = entries.filter(entry => entry.listed)
-  if (ref.includes(">")) {
+  const scope = fromPlace(ref)
+  if (scope) {
     const literal = choose(live.filter(entry => exact(entry.label, ref)), ref, action, text)
     if (literal) return literal
-    const at = ref.lastIndexOf(">")
-    const place = ref.slice(0, at).trim()
-    const name = ref.slice(at + 1).trim()
+    const { place, name } = scope
     const scoped = tiers(live.filter(entry => section(entry, place)), name, action, text)
     if (scoped) return scoped
     const owner = choose(live.filter(entry => labelled(entry, place) || kindMatches(entry.found.kind, place)), place, action)
@@ -73,8 +77,14 @@ export function find(entries: Entry[], ref: string, action = "", text?: string) 
       if (match) return match
     }
   }
-  if (entries.some(entry => entry.hidden && (entry.ref === ref || labelled(entry, ref) ||
-    exact(entry.found.named.getAttribute("aria-label") ?? entry.found.named.textContent?.trim(), ref)))) msg.fail(msg.hidden(ref))
+  if (entries.some(entry => {
+    if (!entry.hidden) return false
+    const node = entry.found.named
+    return entry.ref === ref || (!!node && [
+      node.getAttribute("aria-label"), ...byLinks(node, "aria-labelledby").map(label => label.textContent),
+      ...labelsOf(node).map(label => label.textContent), node.textContent, node.getAttribute("title"),
+    ].some(label => exact(compact(label ?? ""), ref)))
+  })) msg.fail(msg.hidden(ref))
 }
 
 export function innermost(entries: Entry[]) {
@@ -88,10 +98,12 @@ export function openOwner(entries: Entry[], label: string) {
   return candidates.length === 1 ? candidates[0] : undefined
 }
 
+export const buttonText = (entry: Entry, el: HTMLElement) => entry.reader.textOf(el) || entry.reader.nameOf(el)
+
 export function matchPress(entry: Entry, text: unknown) {
   const trigger = entry.found.trigger
   const own = trigger && (!entry.state.open || entry.found.kind === "button")
-    ? [{ el: trigger, label: entry.reader.nameOf(trigger) }] : []
+    ? [{ el: trigger, label: buttonText(entry, trigger) }] : []
   const buttons = [...entry.buttons, ...own]
   if (text === undefined) return { buttons, match: own[0] }
   const query = String(text)
