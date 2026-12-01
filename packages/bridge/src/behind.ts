@@ -17,10 +17,13 @@ function at(ctx: Dispatch, target: Entry | string) {
 }
 export function places(entries: Entry[], known = new Set<string>()): Place[] {
   return entries.filter(entry => holder(entry) && entry.actions.length && !known.has(entry.ref) && !entry.secret)
-    .flatMap(entry => (entry.items ?? []).filter(item => !item.selected && !item.disabled && !entry.reader.marks.confirm([
-      entry.found.anchor, item.el, ...selected(entry),
-    ])).map(item => ({ ref: entry.ref, label: item.label,
-      replacing: entry.found.kind === "tabs" || selected(entry).length > 0 })))
+    .flatMap(entry => {
+      const current = selected(entry)
+      const replacing = entry.found.kind === "tabs" || current.length > 0
+      return (entry.items ?? []).filter(item => !item.selected && !item.disabled && !entry.reader.marks.confirm([
+        entry.found.anchor, item.el, ...current,
+      ])).map(item => ({ ref: entry.ref, label: item.label, replacing }))
+    })
 }
 
 async function enter(ctx: Dispatch, place: Place) {
@@ -57,7 +60,7 @@ async function enter(ctx: Dispatch, place: Place) {
   if (status === "satisfied") return { ready, restore: async () => {} }
   if (!after.length) return
   const displaced = before.filter(el => !after.includes(el))
-  const restore = async () => {
+  async function restore() {
     const current = at(ctx, entry)
     if (!current) return
     const now = selected(current)
@@ -90,7 +93,7 @@ async function enter(ctx: Dispatch, place: Place) {
   return { ready, restore }
 }
 
-async function walk(ctx: Dispatch, match?: (entries: Entry[]) => Entry | undefined) {
+export async function walk(ctx: Dispatch, match?: (entries: Entry[]) => Entry | undefined) {
   const captures = new Map<string, Capture>()
   const outline: { path: string; labels: string[] }[] = []
   const routes: { route: Place[]; entry: Entry }[] = []
@@ -126,10 +129,6 @@ async function walk(ctx: Dispatch, match?: (entries: Entry[]) => Entry | undefin
   }
   await visit([], new Set())
   return { captures: [...captures.values()], outline, routes }
-}
-
-export function readClosed(ctx: Dispatch) {
-  return walk(ctx)
 }
 
 export async function search(ctx: Dispatch, step: AgentStep, seen: (entries: Entry[]) => void) {
