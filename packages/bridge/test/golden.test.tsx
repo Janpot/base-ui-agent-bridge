@@ -9,7 +9,12 @@ import { isCorrect } from "./fixtures/correct"
 
 vi.mock("react-dom/client", { spy: true })
 
-const variant = vi.hoisted(() => ({ delayed: false, timers: new Set<ReturnType<typeof setTimeout>>() }))
+const variant = vi.hoisted(() => ({
+  delayed: false,
+  delayedItemClicks: 0,
+  delayedCloseMounts: 0,
+  timers: new Set<ReturnType<typeof setTimeout>>(),
+}))
 
 vi.mock(import("@base-ui/react/menu"), async original => {
   const { Menu } = await original()
@@ -18,6 +23,7 @@ vi.mock(import("@base-ui/react/menu"), async original => {
     return <Menu.Item {...props} ref={ref} onClick={event => {
       const timer = setTimeout(() => {
         variant.timers.delete(timer)
+        variant.delayedItemClicks++
         props.onClick?.(event)
       }, 150)
       variant.timers.add(timer)
@@ -31,9 +37,13 @@ vi.mock(import("@base-ui/react/alert-dialog"), async original => {
   function DelayedClose(props: ComponentProps<typeof AlertDialog.Close>) {
     const [ready, setReady] = useState(false)
     useEffect(() => {
+      if (ready) {
+        variant.delayedCloseMounts++
+        return
+      }
       const timer = setTimeout(() => setReady(true), 100)
       return () => clearTimeout(timer)
-    }, [])
+    }, [ready])
     return ready ? <AlertDialog.Close {...props} /> : null
   }
   const Close = forwardRef<HTMLButtonElement, ComponentProps<typeof AlertDialog.Close>>(function Close(props, ref) {
@@ -44,6 +54,8 @@ vi.mock(import("@base-ui/react/alert-dialog"), async original => {
 
 afterEach(() => {
   variant.delayed = false
+  variant.delayedItemClicks = 0
+  variant.delayedCloseMounts = 0
   for (const timer of variant.timers) clearTimeout(timer)
   variant.timers.clear()
 })
@@ -168,6 +180,8 @@ test("survives a late alert, a later confirmation button and a styled exit", { t
     expect(result.ok).toBe(true)
     expect(page.__saved).toHaveLength(1)
     expect(isCorrect(page.__saved!)).toBe(true)
+    expect(variant.delayedItemClicks).toBeGreaterThan(0)
+    expect(variant.delayedCloseMounts).toBeGreaterThan(0)
     expect(exiting).toBeGreaterThan(0)
     expect(premature).toBe(0)
     expect(result.steps.flatMap(step => step.gone ?? []).filter(entry => entry.endsWith("Remove Tom Becker?"))).toHaveLength(1)
