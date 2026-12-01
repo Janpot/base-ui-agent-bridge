@@ -9,9 +9,11 @@ export const kindMatches = (component: string, kind: string) => fold(component) 
 const exact = (a: string | undefined, b: string) => !!a && fold(a) === fold(b)
 const labelled = (entry: Entry, ref: string) => exact(entry.label, ref) || wordsMatch(`${entry.label ?? ""} ${entry.rowText ?? ""}`, ref)
 export const holder = (entry: Entry) => entry.found.kind === "tabs" || entry.found.kind === "accordion"
+export function actionAlias(action: string, valueAsPress = false) {
+  return action === "click" || (valueAsPress && action === "setValue") ? "press" : action
+}
 export const can = (entry: Entry, action: string) => action === "expect" || entry.actions.includes(action) ||
-  (action === "click" && entry.actions.includes("press")) ||
-  (action === "setValue" && entry.actions.includes("press")) ||
+  (actionAlias(action, true) === "press" && entry.actions.includes("press")) ||
   (action === "press" && holder(entry))
 
 function choose(candidates: Entry[], ref: string, action: string, text?: string) {
@@ -94,7 +96,7 @@ export function innermost(entries: Entry[]) {
 
 export function openOwner(entries: Entry[], label: string) {
   const candidates = innermost(entries).filter(entry => entry.buttons.some(button =>
-    exact(button.label, label) && shown(button.el, true) && reach(button.el).ok))
+    exact(button.label, label) && shown(button.el, true) && reach(button.el, false).ok))
   return candidates.length === 1 ? candidates[0] : undefined
 }
 
@@ -116,6 +118,6 @@ export function matchPress(entry: Entry, text: unknown) {
     return rest.length && first === asked[0] && rest.every(word => (position = asked.indexOf(word, position + 1)) > 0)
   })
   const matches = exact.length ? exact : near.length ? near : loose
-  if (matches.length > 1) msg.fail(msg.ambiguousButton(entry.ref, query, matches.length))
+  if (matches.length > 1) msg.fail(msg.ambiguousButton(entry, query, matches.length))
   return { buttons, match: matches[0] }
 }

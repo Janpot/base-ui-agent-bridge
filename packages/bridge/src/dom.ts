@@ -17,6 +17,18 @@ export function shown(el: HTMLElement, seen = false) {
   return true
 }
 
+export const aria = (el: Element, attr: string) => el.getAttribute(attr) === "true"
+
+export const panelOf = (trigger: HTMLElement) => linked(trigger) ?? (trigger.id ? Array.from(
+  trigger.ownerDocument.querySelectorAll<HTMLElement>('[aria-labelledby]')
+).find(el => (el.getAttribute("aria-labelledby") ?? "").split(/\s+/).includes(trigger.id)) : undefined)
+
+export function panelReady(trigger: HTMLElement, open: boolean, role?: string, prior?: HTMLElement) {
+  const panel = panelOf(trigger) ?? prior
+  if (!open) return !panel?.isConnected || !!panel.hidden
+  return !!panel && (!role || panel.matches(`[role=${role}]`)) && shown(panel, true)
+}
+
 export const disabled = (el: Element) => el.matches(':disabled,[aria-disabled=true],[data-disabled]')
 export const guarded = (el: Element) => disabled(el) || el.matches('[readonly],[aria-readonly=true],[data-readonly]') ||
   (("readOnly" in el) && el.readOnly === true)
@@ -58,24 +70,26 @@ export class Reader {
     return compact(walk(el))
   }
 
-  nameOf(el: Element): string {
+  nameOf(el: Element, useContent = true): string {
     if (this.marks.hidden(el) || this.marks.privateNodes.has(el)) return ""
+    const skip = useContent ? undefined : new Set([el])
     const sources = (links: Element[]) => links.map(source => {
       const region = this.marks.marked(source, "data-agent-secret")
       if (this.marks.hidden(source) || this.marks.privateNodes.has(source) || (region && (source === region || !region.contains(el)))) return ""
-      return source.getAttribute("aria-label") || this.textOf(source, undefined, !!region)
+      if (!useContent && el.contains(source)) return ""
+      return source.getAttribute("aria-label") || this.textOf(source, skip, !!region)
     }).filter(Boolean).join(" ")
     const legend = el.matches("fieldset") ? el.querySelector(":scope > legend") : null
     const wrap = el.matches('[role=switch],[role=checkbox],[role=radio]') ? el.closest("label") : null
     return compact(sources(byLinks(el, "aria-labelledby")) || el.getAttribute("aria-label") ||
       sources(labelsOf(el)) || (legend && sources([legend])) || (wrap && sources([wrap])) ||
-      (el.matches(byContent) && this.textOf(el, undefined, true)) ||
+      (useContent && el.matches(byContent) && this.textOf(el, undefined, true)) ||
       (el instanceof HTMLInputElement && !this.marks.secret(el) && el.matches('[type=button],[type=submit]') && el.value) ||
       el.getAttribute("title") || "").slice(0, 80)
   }
 }
 
-export function reach(target: HTMLElement) {
+export function reach(target: HTMLElement, scroll = true) {
   const doc = target.ownerDocument
   const alt = target.matches('[role=switch],[role=checkbox],[role=radio]') ? companion(target, target.matches('[role=radio]') ? "radio" : "checkbox") : undefined
   const labels = [...labelsOf(target), ...alt ? labelsOf(alt) : []]
@@ -102,7 +116,7 @@ export function reach(target: HTMLElement) {
     })
   })
   if (hit()) return { ok: true }
-  if (active.some(backdrop => !portalOf(backdrop)?.contains(target))) return { ok: false, cover }
+  if (!scroll || active.some(backdrop => !portalOf(backdrop)?.contains(target))) return { ok: false, cover }
   surfaces[0]?.scrollIntoView({ block: "center", inline: "center", behavior: "instant" })
   return { ok: hit(), cover }
 }

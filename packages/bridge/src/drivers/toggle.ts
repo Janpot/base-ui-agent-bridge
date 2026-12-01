@@ -3,7 +3,7 @@ import { checked, required, single } from "./driver"
 import type { Driver } from "./driver"
 
 export const toggle: Driver = {
-  selector: "[role=switch],[role=checkbox]",
+  selector: ":is([role=switch],[role=checkbox]):not(input[type=checkbox])",
   group(el) {
     const found = single(el.matches("[role=switch]") ? "switch" : "checkbox", el)
     const input = companion(el, "checkbox")

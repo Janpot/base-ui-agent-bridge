@@ -1,4 +1,4 @@
-import { disabled } from "../dom"
+import { aria, disabled } from "../dom"
 import type { Reader } from "../dom"
 import type { Kind, State } from "../types"
 
@@ -32,9 +32,9 @@ export interface Driver {
 }
 
 export const single = (kind: Kind, el: HTMLElement): Found => ({ kind, anchor: el, named: el, parts: [el] })
-export const expanded = (el: Element) => el.getAttribute("aria-expanded") === "true"
-export const checked = (el: Element) => el.getAttribute("aria-checked") === "mixed" ? "mixed" : el.getAttribute("aria-checked") === "true"
-export const required = (el: Element) => (el.hasAttribute("required") || el.getAttribute("aria-required") === "true") || undefined
+export const expanded = (el: Element) => aria(el, "aria-expanded")
+export const checked = (el: Element) => el.getAttribute("aria-checked") === "mixed" ? "mixed" : aria(el, "aria-checked")
+export const required = (el: Element) => (el.hasAttribute("required") || aria(el, "aria-required")) || undefined
 
 export function item(el: HTMLElement, reader: Reader, selected: boolean, value?: string): Item {
   const label = reader.nameOf(el)

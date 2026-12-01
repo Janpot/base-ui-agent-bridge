@@ -12,7 +12,7 @@ import { nativeRadio } from "./drivers/native-radio"
 import { nativeSelect } from "./drivers/native-select"
 import { nativeToggle } from "./drivers/native-toggle"
 import { radio } from "./drivers/radio"
-import { select } from "./drivers/select"
+import { isMultiple, select } from "./drivers/select"
 import { tabs } from "./drivers/tabs"
 import { text } from "./drivers/text"
 import { toggle } from "./drivers/toggle"
@@ -89,17 +89,7 @@ export class Scanner {
       if (group.parts.some(el => marks.secret(el))) this.secrets.add(group.anchor)
       if (this.secrets.has(group.anchor)) group.parts.forEach(el => marks.protect(el))
     }
-    for (const [ref, record] of this.identities) {
-      const node = record.node.deref()
-      if (node?.isConnected) continue
-      this.identities.delete(ref)
-      if (node) this.refs.delete(node)
-      if (node && this.secrets.has(node)) continue
-      const refs = this.retired.get(record.key) ?? []
-      this.retired.delete(record.key)
-      this.retired.set(record.key, [...refs, record.ref])
-      if (this.retired.size > 500) this.retired.delete(this.retired.keys().next().value!)
-    }
+    this.retireDisconnected()
     const active = backdrops(doc)
     const cover = active.length === 1 ? portalOf(active[0]) : undefined
     const entries: Entry[] = []
@@ -118,15 +108,18 @@ export class Scanner {
       const allItems = driver.items?.(group, reader)
       const choices = allItems?.filter(each => !marks.hidden(each.el) && (secret || !marks.privateText(each.el)))
       const row = rowOf(group, reader)
+      // An unnamed secret Select trigger can contain the selected item's label.
+      const label = group.named && reader.nameOf(group.named, !(secret && driver === select)) || undefined
+      const redactText = secret && group.parts.some(el => el.hasAttribute("aria-describedby") || el.hasAttribute("aria-errormessage"))
+      const restrictedSelect = driver === select && isMultiple(group.popup)
+      const text = hidden ? [] : redactText ? ["[redacted]"] : driver.text?.(group, reader) ?? []
+      const actions = disabled ? [] : restrictedSelect ? ["setOpen"] : driver.actions
       const entry: Entry = {
-        found: group, driver, ref: this.refs.get(group.anchor) ?? "", label: group.named ? reader.nameOf(group.named) || undefined : undefined,
+        found: group, driver, ref: this.refs.get(group.anchor) ?? "", label,
         row: row.row, rowText: row.text, sections: sectionsOf(group, reader), state: driver.read(group, reader),
         items: choices, allItems, allButtons: buttons, buttons: buttons.filter(el => !marks.hidden(el) && !marks.privateText(el))
           .map(el => ({ el, label: reader.textOf(el) || reader.nameOf(el) })).filter(each => each.label),
-        text: hidden ? [] : secret && group.parts.some(el => el.hasAttribute("aria-describedby") || el.hasAttribute("aria-errormessage"))
-          ? ["[redacted]"] : driver.text?.(group, reader) ?? [],
-        actions: disabled ? [] : driver === select && group.popup?.getAttribute("aria-multiselectable") === "true"
-          ? ["setOpen"] : driver.actions, gates, confirm: marks.confirm([group.anchor]),
+        text, actions, gates, confirm: marks.confirm([group.anchor]),
         disabled, covered: !!cover && !group.parts.some(part => cover.contains(part)) && !group.parts.includes(marks.owner(cover)!),
         hidden, listed, secret, reader,
       }
@@ -150,7 +143,27 @@ export class Scanner {
     return entries
   }
 
+  private retireDisconnected() {
+    for (const [ref, record] of this.identities) {
+      const node = record.node.deref()
+      if (node?.isConnected) continue
+      this.identities.delete(ref)
+      if (node) this.refs.delete(node)
+      if (node && this.secrets.has(node)) continue
+      const refs = this.retired.get(record.key) ?? []
+      // Reinsert the key at the end so the cap evicts the oldest key.
+      this.retired.delete(record.key)
+      this.retired.set(record.key, [...refs, record.ref])
+      if (this.retired.size > 500) this.retired.delete(this.retired.keys().next().value!)
+    }
+  }
+
   seenBefore(el: HTMLElement) {
     return this.seen.has(el)
+  }
+
+  lookup(target: Entry | string) {
+    if (typeof target === "string") return this.scan().find(entry => entry.ref === target)
+    return this.scan().find(entry => entry.ref === target.ref && entry.found.anchor === target.found.anchor)
   }
 }

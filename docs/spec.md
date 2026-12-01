@@ -1,6 +1,6 @@
 # base-ui-agent-bridge: spec and MVP plan
 
-Status: revision 4 (2026-12-01). The plan went through three review rounds. The third round asked for the changes that revision 4 applies; revision 4 itself has not been reviewed. §15 states the MVP's maturity and known limits. Scope: the MVP in `packages/bridge` and a fourth benchmark arm.
+Status: Revision 4 (2026-12-01) is implemented as an experimental MVP. See §15 for limits and Changes during implementation for deviations from the plan.
 
 **Evidence.** All paths below are in this repo unless marked otherwise.
 
@@ -87,7 +87,7 @@ Only sentences that would be false for this bridge change:
 | Resolution, press ladder, `Place > Name`, open-owner fallback | same order | §6.2–6.3 |
 | Looking behind closed tabs and accordion items | same algorithm, fewer holders | Collapsibles are never entered (§7). |
 | Validation, stop at first failure without rollback, "didn't take" after about 1 s | same | §6.1, §6.5 |
-| Error wording | same | Every message is a UI SDK template (§6.7). |
+| Error wording | mostly the same | Secret errors omit private text (§6.7). |
 | Which controls are visible | **different** (decision) | Native `button`, `input`, `textarea`, `select`, checkbox and radio are components too. Base UI's Button and Input render native elements (`[FORMS: Input]`, `[FORMS: Button]`), so the bridge cannot tell them apart from the app's own. The bridge covers the whole document; `data-agent-hidden` excludes a region. |
 | Item values | **different** | Base UI option, tab, accordion and menu values are not in the DOM (`[FORMS: Select]`). An item's `value` is its label unless a native input carries a value. |
 | `source: "agent"` | **different** | Replaced by `currentAgentStep()` (§8). |
@@ -111,72 +111,36 @@ Only sentences that would be false for this bridge change:
 
 | File | Responsibility |
 |---|---|
-| `index.ts` | Exports |
-| `agent.ts` | `createAgent`, the queue, `snapshot`, `query` |
-| `act.ts` | Validation, the step loop, `perform`, verification, results |
-| `find.ts` | Resolution, `Place > Name`, open-owner fallback, miss errors |
-| `behind.ts` | Look-behind walk, routes, restore, outline |
-| `scan.ts` | Driver passes, ownership, refs, reclaim |
-| `describe.ts` | `AgentComponent`: label, row, sections, state, items, text, buttons, confirm, actions, redaction |
-| `dom.ts` | `shown`, `listedDisabled`, `reach` (the hit test), `quiet`, `frames`, `until`, `setNativeValue`, `textOf`, `nameOf` |
-| `marks.ts` | `owner`, `marked(el, attr)` along owner chains, secret detection, the per-scan private-node set |
-| `permissions.ts` | `ask`, `approvalKey`, timeout, `currentAgentStep` |
-| `text.ts` | `fold`, `wordsOf`, `quoted`, `brief` |
-| `messages.ts` | Every error template, each citing its `agent.ts` line |
-| `tools.ts`, `webmcp.ts` | `agentTools`, `registerTools` |
-| `drivers/*.ts` | `text`, `native-select`, `select`, `toggle`, `native-toggle`, `radio`, `native-radio`, `tabs`, `accordion`, `collapsible`, `menu`, `dialog`, `button` |
+| `index.ts`, `types.ts` | Public entry point and tool types |
+| `agent.ts` | Agent creation, call queue and snapshot |
+| `act.ts`, `query.ts` | Step orchestration and results for `act`, listing and filtering for `query` |
+| `find.ts`, `behind.ts` | Target and button matching, walk and restore of closed panels |
+| `perform.ts`, `dispatch.ts` | Plan field actions, re-resolve and guard each dispatch, verify results |
+| `press.ts` | Open, close and press popup controls |
+| `scan.ts`, `describe.ts` | Driver passes, refs, and public component descriptions |
+| `dom.ts`, `marks.ts`, `text.ts` | DOM reads, hit testing and events, portal ownership and marks, text matching |
+| `permissions.ts`, `messages.ts` | Approval, cancellation and event attribution, error text |
+| `tools.ts`, `webmcp.ts` | Tool definitions and WebMCP registration |
+| `drivers/*.ts` | Recognize and read individual kinds of controls |
 
 ### 4.2 Driver interface
 
 ```ts
-type Kind = "input" | "textarea" | "select" | "switch" | "checkbox" | "radio" | "tabs"
-  | "accordion" | "collapsible" | "menu" | "dialog" | "alert-dialog" | "button"
-
-interface Found {
-  kind: Kind
-  anchor: HTMLElement   // keys the ref: control, trigger, tablist, accordion root, first radio, or triggerless popup
-  parts: HTMLElement[]  // every element it owns now, including a linked portalled popup
-  named: HTMLElement    // whose name is the label
-  trigger?: HTMLElement // own button: popup trigger or the button itself
-  popup?: HTMLElement   // open popup, when linked, connected and shown
-}
-interface Item { label: string; value: string; el: HTMLElement; selected: boolean; disabled: boolean }
-interface State { value?: string | string[] | null; checked?: boolean | "mixed"; open?: boolean
-  required?: boolean; placeholder?: string }
-interface StepContext {
-  ask(key: ApprovalKey): Promise<void>            // §8; throws on refusal
-  dispatch(op: Op): Promise<"done" | "satisfied" | "skipped"> // §8: asks, re-resolves, then guards + runs synchronously
-  until(test: () => boolean, pairs?: number): Promise<boolean> // polls every frame pair; default 30
-}
-interface Outcome { expect?: { key: "value" | "checked" | "open"; value: unknown }; pressed?: HTMLElement; opened?: boolean }
 interface Driver {
-  kind: Kind
-  pass: 1 | 2                                    // 1: controls; 2: popups and buttons (§4.3)
   selector: string
-  group(el: HTMLElement, claimed: ReadonlySet<Element>): Found | null
-  read(found: Found): State
-  items?(found: Found): Item[] | undefined       // undefined: not knowable without opening
-  buttons?(found: Found): HTMLElement[]          // what press can name, excluding claimed elements
-  text?(found: Found): string[]
+  group(el: HTMLElement, claimed: ReadonlySet<Element>): Found | undefined
+  read(found: Found, reader: Reader): State
+  items?(found: Found, reader: Reader): Item[] | undefined
+  buttons?(found: Found, claimed: ReadonlySet<Element>): HTMLElement[]
+  text?(found: Found, reader: Reader): string[]
   actions: readonly string[]
-  gates(found: Found): HTMLElement[]             // elements whose disabled or read-only state disables it
-  run(found: Found, action: string, args: unknown[], ctx: StepContext): Promise<Outcome>
-  reveal?: { closed(found: Found): Item[]; enter(found: Found, item: Item, ctx: StepContext): Promise<Entered | null> }
+  gates?(found: Found): HTMLElement[]
 }
-interface Op {                                   // re-evaluated on a fresh scan after every await (§8)
-  target(): HTMLElement | null                   // the element to click, write or send Escape to
-  key(): ApprovalKey
-  satisfied(): boolean                           // the absolute action's postcondition already holds
-  run(target: HTMLElement): void
-  speculative?: boolean                          // walk enter or restore: a changed key skips instead of asking
-}
-type ItemId = Element | string                   // a node, or a native input/option value
-interface ApprovalKey { ref: string; action: string; args: unknown[]; chosen: ItemId[]; displaced: ItemId[]; confirm?: string }
-// the transition an enter made (§7); approving the enter approves exactly this inverse
-interface Entered { holder: HTMLElement; before: State; after: State; displaced: ItemId[]; restore(ctx: StepContext): Promise<void> }
 ```
 
-Drivers never call `allow` themselves; they call `ctx.ask`. They dispatch only through `ctx.dispatch`. The core owns everything else.
+A `Found` holds the kind, ref anchor and owned parts, plus optional naming, trigger, popup and group member nodes. An `Item` holds a node, label, value, selection and disabled state. The scanner sets driver order and uses the anchor as the default gate.
+
+The action and walk modules plan operations from fresh entries. Each operation supplies the target, optional chosen and displaced nodes, and a synchronous event or write. `Dispatch.run` checks approval and reachability before performing it (§8).
 
 ### 4.3 Scan, ownership and refs
 
@@ -273,7 +237,7 @@ These rules follow UI SDK (`marks.ts:22–43`, `registry.ts:183–190,231–282`
   - `data-agent-secret` is on its owner chain;
   - one of its parts matches `/\b(password|current-password|new-password|one-time-code|cc-[a-z-]+)\b/i` against `type + " " + autocomplete` (`registry.ts:231–235`).
 
-  Secret status is sticky for the life of the anchor. A filled secret value reads `"[redacted]"` in `snapshot`, `query`, `changes`, `values`, `expect` and errors. `setValue` on a secret field is never compared with its contents.
+  Secret status is sticky for the life of the anchor. Tool results redact filled secret values and omit secret item lists. A secret Select's displayed selection is excluded from its component name. Errors on secret items omit their labels, values and supplied arguments. `expect` refuses secret fields, and `setValue` on secret text skips value comparison.
 - **Private-node set.** Each scan computes this set once. It holds every element inside `[data-agent-secret]`, plus every element referenced by `aria-describedby` or `aria-errormessage` of a secret field, together with their descendants. Base UI's Field error is such a referenced node (`BUI field/error/FieldError.tsx:59–69`) **(verified)**. `textOf` skips the set wherever it runs (§4.4), so a secret field's error is absent from its name, from the row around it and from a dialog's `text`. A secret field's own `text` reads `"[redacted]"` when it has any.
 - **Final check before returning.** Before a result is returned, every ref it mentions in `steps[].changes`, `gone`, `open`, `appeared`, `values` and error messages is checked against the current scan. A ref that is now off-limits is dropped from all of them. A ref that is now secret is redacted, including earlier captures (`agent.ts:1482–1493`). Text is checked for marks when it is captured, not later (§15).
 - **`data-agent-confirm`.** For each affected element, the closest mark on its owner chain supplies `confirm`. The affected elements are the component root, the pressed button or item, the chosen item, and the displaced items (§8). Each mark is trimmed and cut to 200 characters; an empty mark becomes `This needs a person.` Distinct marks are joined with `; `.
@@ -292,7 +256,7 @@ These rules follow UI SDK (`marks.ts:22–43`, `registry.ts:183–190,231–282`
 
 **Cleanup.** After a failure, the driver closes only a popup that this step opened and that a fresh read shows is still open. A popup that was already closed, or one the person opened, is left alone.
 
-**Open wait** is up to 60 frame pairs. **Take wait** is up to 30.
+**Open wait** is up to 60 frame pairs. It waits for the popup to be shown with nonzero opacity. **Take wait** is up to 30.
 
 | Kind | Recognised by | State, items | Actions and how they are driven | Readiness / postcondition | Evidence and caveats |
 |---|---|---|---|---|---|
@@ -300,7 +264,7 @@ These rules follow UI SDK (`marks.ts:22–43`, `registry.ts:183–190,231–282`
 | `button` | Unclaimed `button`, `[role=button]`, or `input[type=submit\|button]` | none | `press`: click | settle (§6.5) | `probes/forms/choices.test.tsx:229` |
 | `select` | `button[role=combobox][aria-haspopup=listbox]`, named via `aria-labelledby` (`BUI select/trigger/SelectTrigger.tsx:84,141`) **(verified)** | `value` (display only): `null` with `data-placeholder` (`BUI select/trigger/SelectTrigger.tsx:218–226`), otherwise the trigger text. `open`: `aria-expanded`. Items: `role=option` in the linked listbox while open. | `setValue(label)`: if closed, ask, open and record the opening. Then: `aria-multiselectable="true"` means clean up and fail with `select {ref} takes no setValue now. It takes: setOpen.` Resolve the option. If it has `aria-selected="true"`, clean up and succeed with no click. Otherwise click it. `setOpen(false)`: Escape on the listbox. | Fast path: the list is closed and the trigger text folds equal to the option label. If the trigger initially matched the selected option and stays unchanged, fail conservatively. Otherwise reopen, read that option's `aria-selected`, and close with Escape. | `probes/forms/select.test.tsx:42,126` (a veto closes the list and keeps the value). `select-close.test.tsx:12`. `BUI select/popup/SelectPopup.tsx:442`, `select/value/SelectValue.tsx:47–57` (arbitrary display) **(verified)**. A custom `Select.Value` costs one extra open and close per change. |
 | `select` (native) | `select:not([multiple])` | `value`: the selected option's label. Items: every `option`, with `value` = `option.value`. | `setValue`: the `HTMLSelectElement` value setter, then a bubbling `change`. `input` alone does not reach React. | selected option matches | `probes/forms/native.test.tsx:91` |
-| `switch`, `checkbox` | `[role=switch]`, `[role=checkbox]` | `checked` from `aria-checked` (`"mixed"`) | `setChecked(bool)`: click the role element | `aria-checked === String(bool)` | `probes/forms/choices.test.tsx:28,58`. Gates: the root and its companion input. |
+| `switch`, `checkbox` | `[role=switch]`, `[role=checkbox]`, excluding native checkbox inputs | `checked` from `aria-checked` (`"mixed"`) | `setChecked(bool)`: click the role element | `aria-checked === String(bool)` | `probes/forms/choices.test.tsx:28,58`. Gates: the root and its companion input. |
 | `checkbox` (native) | `input[type=checkbox]` that is not `aria-hidden` (§4.3) | `checked`: `.indeterminate ? "mixed" : .checked` | `setChecked(bool)`: click. **Mixed:** one click clears `.indeterminate` and flips `.checked`, so the bridge clicks only if `bool === !.checked`. Otherwise it fails before any click with `setChecked on {name} didn't take: it is still "mixed".` | `.indeterminate === false && .checked === bool` | `probes/forms/native.test.tsx:117,128` |
 | `radio` | `[role=radiogroup]`, named by the group | `value`: the checked member's item value. Items: `role=radio` members; `value` is the companion `input.value`, otherwise the label. | `setValue(value or label)`: click the member | `aria-checked="true"` | `probes/forms/choices.test.tsx:125,173` |
 | `radio` (native) | `input[type=radio]:not([aria-hidden=true])` outside any `[role=radiogroup]`. **Group:** same `name`, same `.form` (or both null), same root node. **An unnamed radio is its own one-member group.** The anchor is the first member in document order. Named by a `fieldset` legend that contains every member, otherwise unnamed. | as `radio`. Items take their value from `.value` and their label from the radio's `labels`. Read back through `.checked`. | as `radio` | the `.checked` property | `probes/forms/native.test.tsx:140,151` (equal names in two forms, a `form=` owner, unnamed radios) |
@@ -354,7 +318,7 @@ Each step resolves its target in this order. The order ports `agent.ts:1227–13
    - a failed hit test on the resolved target (§4.6).
 
    `quiet()` only sees DOM activity inside its own window. A dialog that the app opens from a 150 ms timer appeared after `quiet()` had returned (`docs/research/probe-round-2.md` C4, `probes/overlays/quiet.test.tsx:112`), so this deadline is what covers it. A component first seen during the retry has its name and state recorded at that moment, and it joins the step's `gone` baseline (§6.6).
-5. **Open-owner fallback.** For `press` with no args: the exact-text button inside the unique innermost open popup that passes the hit test.
+5. **Open-owner fallback.** For `press` with no args: the exact-text button inside the unique innermost open popup that passes the hit test without scrolling. Naming the owner and passing the button text lets dispatch scroll after approval.
 6. **Look behind** (§7). Its match test is steps 1–3, applied to what each place reveals, so `>` refs stay literal-or-scoped there as well.
 7. **Miss.** The error lists labels, places and cover as in `agent.ts:1324–1369`. A guessed name also gets the outline (§7).
 
@@ -413,7 +377,7 @@ This follows `agent.ts:1398–1616` and `3421–3499` **(verified)**.
 
 ### 6.7 Error templates
 
-Every message is a UI SDK template from `[SDK §3–§7]` or from `agent.ts:1324–1369`, `1663`, `1707`, `1721`, `2382`, `2504`, `3078`, `3088` or `3223`. All of them live in `messages.ts`, each citing its source line. `{name}` stands for `{label ?? component} ({ref})`. A failed hit test inside an active backdrop's portal uses `{name} is behind {cover}, which is open. Finish that or close it first.` Here `{cover}` names the listed popup in that portal, or reads `what is open` when there is none (`agent.ts:2382`).
+Errors in `messages.ts` follow UI SDK templates. Secret errors omit or replace private text. `{name}` stands for `{label ?? component} ({ref})`. A failed hit test inside an active backdrop's portal uses `{name} is behind {cover}, which is open. Finish that or close it first.` Here `{cover}` names the listed popup in that portal, or reads `what is open` when there is none (`agent.ts:2382`).
 
 ## 7. Looking behind what is closed
 
@@ -425,7 +389,7 @@ The algorithm follows UI SDK (`agent.ts:1796–2049`, `[SDK §5]`). The reveal h
 4. **Nested passes.** Each newly revealed holder gets its own pass.
 5. **Budget.** A step probes at most 24 places before re-entering the matching route.
 
-**Each enter** runs through `ctx.dispatch` as a speculative op (§8):
+**Each enter** runs through `Dispatch.run` as a speculative op (§8):
 
 1. Ask `setValue [label]` on tabs, or `open [label]` on an accordion. **Approving an enter also approves its exact inverse.**
 2. Read `before`, dispatch, then wait for readiness and `quiet()`.
@@ -435,7 +399,7 @@ The algorithm follows UI SDK (`agent.ts:1796–2049`, `[SDK §5]`). The reveal h
    - `after`: the tab selected, or the item open;
    - `displaced`: items open in `before` that the bridge's click closed.
 
-   If `after` does not hold, the place counts as not entered: nothing is read and nothing is restored.
+   The bridge reads only ready panels. If readiness times out after selection moved, the bridge still tries the guarded restore.
 4. Read: test for a match, or capture entries for a `closed` query.
 5. Restore, in `finally`.
 
@@ -452,7 +416,7 @@ Otherwise it is skipped (compare `agent.ts:3100`). Restore asks nothing.
 
 **Outcome.**
 
-- **One route matches.** Re-enter it, asking `allow` again for each holder, and leave it open.
+- **One route matches.** Re-enter it, asking `allow` again for each holder that needs a change, and leave it open. A place that is already selected and ready needs no click or restore.
 - **Several routes match.** Fail with `"{name}" is in {n} closed sections: {paths}. Put the one you mean first, like "{leaf} > {name}".`
 - **A guessed name misses.** Fail with the outline `Behind what is closed: {place}: {first 8 labels}[ and N more].`
 
@@ -478,7 +442,7 @@ Otherwise it is skipped (compare `agent.ts:3100`). Restore asks nothing.
 **`allow`** behaves as in UI SDK (`[SDK §6]`):
 
 - **When it is asked:** before each mutation, before a press opens a popup, and before each enter during the walk.
-- **The approval key** (`ApprovalKey`, §4.2) identifies items by node, or by native value, never by label alone. It has six parts:
+- **The approval key** identifies items by their DOM nodes. It has six parts:
   - `ref`: the resolved anchor;
   - `action`;
   - `args`;
@@ -486,10 +450,10 @@ Otherwise it is skipped (compare `agent.ts:3100`). Restore asks nothing.
   - `displaced`: what it can deselect, close or unmount;
   - `confirm`: the marks of the root, `chosen` and `displaced` (§4.7).
 
-  `displaced` is the selected item for a select, radio or tab; every open item for an accordion, because its mode is not in the DOM (`BUI accordion/root/AccordionRoot.tsx:73–87`) **(verified)**; and the checked `menuitemradio` when another member is pressed. An approval covers one key within one `perform`. For an enter, it also covers the recorded inverse (§7).
-- **`ctx.dispatch(op)` asks first, then dispatches without awaiting.**
+  `displaced` is the selected item for a select, radio or tab; every open item for an accordion, because its mode is not in the DOM (`BUI accordion/root/AccordionRoot.tsx:73–87`) **(verified)**; and the checked `menuitemradio` when another member is pressed. An explicit approval covers its exact key for one step, including a verification reopen. Approval for a walk enter also covers its recorded inverse (§7).
+- **`Dispatch.run` asks first, then guards and dispatches in one synchronous task.**
   1. **Ask** when the key needs approval.
-  2. **After any await,** take a fresh scan and re-resolve `op.target()` and the affected items by node. If `op.satisfied()` now holds, return `"satisfied"` with zero dispatches. If the key changed, an explicit step asks again (a third change fails with `{ref} kept changing while it was being approved.`), and a speculative op returns `"skipped"`.
+  2. **After any await,** take a fresh scan and recompute the target and affected items by node. If the operation’s postcondition now holds, return `"satisfied"` with zero dispatches. If the key changed, an explicit step asks again (a third change fails with `{ref} kept changing while it was being approved.`), and a speculative op returns `"skipped"`.
   3. **Guard and dispatch,** synchronously in one task: the target is connected, not off-limits, `shown`, its gates are enabled and not read-only, the key is unchanged, `reach(target)` passes, then `op.run(target)`.
 
   Each walk enter asks on its own (`agent.ts:1856–1932`).
@@ -506,7 +470,7 @@ Otherwise it is skipped (compare `agent.ts:3100`). Restore asks nothing.
 export function currentAgentStep(): AgentAction | undefined
 ```
 
-`ctx.dispatch` sets a module-level value for the synchronous duration of `run()` and clears it in `finally`. The MVP's paths all fire their callbacks synchronously inside the dispatch: input, clicks on switch, checkbox, radio, tab, accordion, menu item and option, and Escape (`[FORMS]` intro and `[STRUCT]` act rows). A set of dispatched events was rejected, because Checkbox, Switch and Radio forward a new event to the callback (`probes/forms/choices.test.tsx:28 > Checkbox projects a native checkbox and forwards root clicks as new events`).
+The dispatch sets a module-level value for the synchronous duration of `run()` and clears it in `finally`. The MVP's paths all fire their callbacks synchronously inside the dispatch: input, clicks on switch, checkbox, radio, tab, accordion, menu item and option, and Escape (`[FORMS]` intro and `[STRUCT]` act rows). A set of dispatched events was rejected, because Checkbox, Switch and Radio forward a new event to the callback (`probes/forms/choices.test.tsx:28 > Checkbox projects a native checkbox and forwards root clicks as new events`).
 
 ## 9. WebMCP
 
@@ -654,12 +618,14 @@ docs/spec.md, docs/benchmark.md, docs/research/, probes/
 **Known limits:**
 
 - **Mark timing.** Marks are read when text is captured. A `data-agent-secret` or `data-agent-hidden` mark added to a node in the middle of a call does not retract a row, label, result or closed-query string captured from that node earlier in the same call. Refs are re-checked (§4.7); derived text is not.
-- **Modals and scrolling.** Under a modal, a background target is never scrolled into view, and a popup control is reached only if it is already visible or its own popup can scroll to it. A page that needs scrolling under a modal is refused. On an idle page, reaching a target scrolls the person's viewport.
+- **Scrolling and focus.** An approved dispatch can scroll the viewport or a scrollable container, even if its final hit test fails. A modal prevents scrolling to background targets. Opening and closing popups can move focus and lock or unlock scrolling.
 - **Hit test.** A control covered at all five points, a zero-size control outside a label, and a control with `pointer-events: none` are refused, as they would be for a pointer.
 - **Bridge created during a modal.** It omits the background until the modal closes (§4.6).
 - **Select cost.** A Select whose `Select.Value` renders something other than the option label can take one extra open and close per change. If a custom display exactly matched the old option label and remains unchanged, the bridge cannot distinguish it from a veto and stops the batch.
 - **Timing.** `quiet()` does not see work scheduled by timers. Late arrivals are covered only within 500 ms of the previous step. `quiet()` gives up after about 2 s on a page that never stops mutating.
-- **Look-behind side effects.** It runs the app's tab and accordion callbacks, and leaving a panel resets uncontrolled state inside it (§7, Q4).
+- **Scan cost.** Verification polls rebuild the document-wide scan on each frame pair. The scan rebuilds ownership, refs and marks and reads names and rows, including computed display styles for text spacing. The cost on large pages has yet to be measured.
+- **Events and look-behind.** Scripted clicks, field edits and Escape run the app's event handlers. Looking behind tabs and accordions, including in a closed query, can move focus, run state-change callbacks and unmount and remount panels. Remounting can reset uncontrolled state (§7, Q4).
+- **State after failure.** Earlier writes stay applied. A resolved route stays open even if its action fails. A walked panel may stay open if its restore is skipped or vetoed. A popup may stay open if it was already open, its opening never reached readiness, or cleanup is blocked or vetoed.
 - **Scope of recognition.**
   - Pages that check `event.isTrusted` refuse scripted events.
   - Recognition depends on Base UI 1.9.0 markup: `data-index`, `aria-controls` only while open, and `data-base-ui-portal`.
@@ -787,3 +753,8 @@ There is no `open` key, because nothing a step acted on is still open. No entry 
 - **§5 and §12, Select verification.** The original fallback always reopened if the new display did not match the option. A canceled write can detach the list or retain it hidden, with the old display unchanged. When the old display matched the old option and still does, the bridge stops without reopening, as required by the veto test. `drivers.test.tsx` also covers a custom display that reproduces that same DOM state after accepting the write. The bridge conservatively stops before Save in that case, and still reopens to verify a distinguishable custom display.
 - **§7, walk budget.** The original wording counted all enters. The implementation counts exploratory enters and replays the chosen route afterward, following the UI SDK walk. The golden test asserts the exploratory and replay clicks independently of selection readback.
 - **§4.6 and §12, zero-width switch.** The surface rule originally mentioned wrapping labels only, while §12 also requires an external `htmlFor` label. The bridge follows the companion input’s native labels and still rejects hits on unrelated interactive descendants. The three label fixtures in `guards.test.tsx` exercise both usable surfaces and the link refusal.
+- **§5, popup readiness.** Base UI first mounts anchored popups at the viewport origin with opacity zero. The bridge waits for visible positioning before trying to reach the popup. The sticky banner test in `golden.test.tsx` covers the intermediate position.
+- **§5, native switches.** A native checkbox with either toggle role reads native state and keeps its announced component kind.
+- **§4.7 and §6.7, secret items.** The bridge uses redacted errors for secret item matching and verification, including vetoed native select and radio writes. A secret Select's component name excludes the trigger's displayed item.
+- **§7, walk restoration and replay.** Restore can run after selection moves even if the new panel never becomes ready. Replay treats an already-selected, ready place as entered.
+- **§6.2, open-owner fallback.** Resolution uses an in-place hit test. Only dispatch can scroll.

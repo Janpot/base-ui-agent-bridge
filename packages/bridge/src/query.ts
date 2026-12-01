@@ -1,5 +1,5 @@
 // Adapted from UI SDK page/agent/agent.ts at b5468c6.
-import { readClosed } from "./behind"
+import { walk } from "./behind"
 import { describe, listings, moreOf } from "./describe"
 import { Dispatch } from "./dispatch"
 import type { Ask, Attribute } from "./dispatch"
@@ -36,10 +36,10 @@ export async function query(scanner: Scanner, { text, within, kind, closed, from
     }
   }
   try {
-    let captures: Awaited<ReturnType<typeof readClosed>>["captures"] = []
+    let captures: Awaited<ReturnType<typeof walk>>["captures"] = []
     if (closed) {
       await quiet()
-      captures = (await readClosed(new Dispatch(scanner, signal, 0, ask, attribute))).captures
+      captures = (await walk(new Dispatch(scanner, signal, 0, ask, attribute))).captures
       if (signal?.aborted) msg.fail(msg.cancelled("closed", "query"))
     }
     const scan = scanner.scan()

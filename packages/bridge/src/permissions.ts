@@ -19,6 +19,7 @@ export function asAgent(step: AgentAction, run: () => void) {
 }
 
 export class Refused extends Error {}
+export class ApprovalTimeout extends Error {}
 
 export function asking(checks: (Allow | undefined)[], timeout: number, signal?: AbortSignal) {
   const allows = checks.filter((allow): allow is Allow => !!allow)
@@ -53,7 +54,7 @@ export function asking(checks: (Allow | undefined)[], timeout: number, signal?: 
     try {
       const result = await Promise.race([cancelled, late, answer()])
       if (signal?.aborted || result === "cancelled") msg.fail(msg.cancelled(step.ref, step.action))
-      if (result === "late") msg.fail(msg.noAnswer(step, timeout))
+      if (result === "late") throw new ApprovalTimeout(msg.noAnswer(step, timeout))
       if (!result) throw new Refused(msg.refused(step))
     } finally {
       clearTimeout(timer)
