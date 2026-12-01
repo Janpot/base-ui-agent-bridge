@@ -108,7 +108,8 @@ export class Scanner {
       const allItems = driver.items?.(group, reader)
       const choices = allItems?.filter(each => !marks.hidden(each.el) && (secret || !marks.privateText(each.el)))
       const row = rowOf(group, reader)
-      const label = group.named && reader.nameOf(group.named) || undefined
+      // An unnamed secret Select trigger can contain the selected item's label.
+      const label = group.named && reader.nameOf(group.named, !(secret && driver === select)) || undefined
       const redactText = secret && group.parts.some(el => el.hasAttribute("aria-describedby") || el.hasAttribute("aria-errormessage"))
       const restrictedSelect = driver === select && !!group.popup && aria(group.popup, "aria-multiselectable")
       const text = hidden ? [] : redactText ? ["[redacted]"] : driver.text?.(group, reader) ?? []

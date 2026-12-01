@@ -70,18 +70,20 @@ export class Reader {
     return compact(walk(el))
   }
 
-  nameOf(el: Element): string {
+  nameOf(el: Element, useContent = true): string {
     if (this.marks.hidden(el) || this.marks.privateNodes.has(el)) return ""
+    const skip = useContent ? undefined : new Set([el])
     const sources = (links: Element[]) => links.map(source => {
       const region = this.marks.marked(source, "data-agent-secret")
       if (this.marks.hidden(source) || this.marks.privateNodes.has(source) || (region && (source === region || !region.contains(el)))) return ""
-      return source.getAttribute("aria-label") || this.textOf(source, undefined, !!region)
+      if (!useContent && el.contains(source)) return ""
+      return source.getAttribute("aria-label") || this.textOf(source, skip, !!region)
     }).filter(Boolean).join(" ")
     const legend = el.matches("fieldset") ? el.querySelector(":scope > legend") : null
     const wrap = el.matches('[role=switch],[role=checkbox],[role=radio]') ? el.closest("label") : null
     return compact(sources(byLinks(el, "aria-labelledby")) || el.getAttribute("aria-label") ||
       sources(labelsOf(el)) || (legend && sources([legend])) || (wrap && sources([wrap])) ||
-      (el.matches(byContent) && this.textOf(el, undefined, true)) ||
+      (useContent && el.matches(byContent) && this.textOf(el, undefined, true)) ||
       (el instanceof HTMLInputElement && !this.marks.secret(el) && el.matches('[type=button],[type=submit]') && el.value) ||
       el.getAttribute("title") || "").slice(0, 80)
   }

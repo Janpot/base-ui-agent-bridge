@@ -306,6 +306,20 @@ test("removes canaries from names, rows, descriptions, dialog text and all tool 
   expect((await run(agent, "Details", "press", "Close")).ok).toBe(true)
 })
 
+test("does not use a secret Select display as its component label", async () => {
+  const canary = "CANARY-SHOWN-OPTION"
+  const root = mount(<Select.Root items={[{ value: "private", label: canary }]} defaultValue="private">
+    <Select.Trigger data-agent-secret><Select.Value /></Select.Trigger>
+  </Select.Root>)
+  const agent = createAgent()
+  const [entry] = agent.snapshot()
+  expect(entry).toMatchObject({ component: "select", value: "[redacted]" })
+  expect(entry.label).toBeUndefined()
+  get(root, "[role=combobox]").removeAttribute("data-agent-secret")
+  const outputs = [entry, await agent.query({ kind: "select" }), await run(agent, entry.ref, "expect", "guess")]
+  expect(JSON.stringify(outputs)).not.toContain(canary)
+})
+
 test("omits an exiting Field.Error from a synchronous snapshot", async () => {
   const canary = "CANARY-ERROR-DURING-EXIT"
   function Example() {
