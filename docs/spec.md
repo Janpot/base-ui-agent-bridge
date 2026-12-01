@@ -416,7 +416,7 @@ Otherwise it is skipped (compare `agent.ts:3100`). Restore asks nothing.
 
 **Outcome.**
 
-- **One route matches.** Re-enter it, asking `allow` again for each holder that needs a change, and leave it open. A place that is already selected and ready needs no click or restore.
+- **One route matches.** Re-enter it, asking `allow` again for each holder that needs a change. Match the original step against the entries revealed by the route and leave it open. A place that is already selected and ready needs no click or restore.
 - **Several routes match.** Fail with `"{name}" is in {n} closed sections: {paths}. Put the one you mean first, like "{leaf} > {name}".`
 - **A guessed name misses.** Fail with the outline `Behind what is closed: {place}: {first 8 labels}[ and N more].`
 
