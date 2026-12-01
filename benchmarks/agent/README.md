@@ -1,9 +1,10 @@
 # Agent benchmark
 
 This React port of UI SDK’s agent benchmark gives the same project settings task
-to four arms in order. Base UI and UI SDK each use browser tools first, then
-UI SDK uses its agent tools and Base UI uses `base-ui-agent-bridge`. The benchmark records correctness, tool
-calls, text read, time, tokens, and cost.
+to four arms that start together and run side by side, as upstream's do. Base UI
+and UI SDK each have a browser-tool arm and an agent-tool arm. The Base UI agent
+arm uses `base-ui-agent-bridge`. The benchmark records correctness, tool calls,
+text read, time, tokens, and cost.
 
 From the repository root, install the dependencies and run the headless smoke
 check with Playwright Chromium already installed. Smoke opens every arm and
