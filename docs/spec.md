@@ -1,6 +1,6 @@
 # base-ui-agent-bridge: spec and MVP plan
 
-Status: revision 4 (2026-12-01). The plan went through three review rounds. The third round asked for the changes that revision 4 applies; revision 4 itself has not been reviewed. §15 states the MVP's maturity and known limits. Scope: the MVP in `packages/bridge` and a fourth benchmark arm.
+Status: Revision 4 (2026-12-01) is implemented as an experimental MVP. See §15 for limits and Changes during implementation for deviations from the plan.
 
 **Evidence.** All paths below are in this repo unless marked otherwise.
 
@@ -111,72 +111,35 @@ Only sentences that would be false for this bridge change:
 
 | File | Responsibility |
 |---|---|
-| `index.ts` | Exports |
-| `agent.ts` | `createAgent`, the queue, `snapshot`, `query` |
-| `act.ts` | Validation, the step loop, `perform`, verification, results |
-| `find.ts` | Resolution, `Place > Name`, open-owner fallback, miss errors |
-| `behind.ts` | Look-behind walk, routes, restore, outline |
-| `scan.ts` | Driver passes, ownership, refs, reclaim |
-| `describe.ts` | `AgentComponent`: label, row, sections, state, items, text, buttons, confirm, actions, redaction |
-| `dom.ts` | `shown`, `listedDisabled`, `reach` (the hit test), `quiet`, `frames`, `until`, `setNativeValue`, `textOf`, `nameOf` |
-| `marks.ts` | `owner`, `marked(el, attr)` along owner chains, secret detection, the per-scan private-node set |
-| `permissions.ts` | `ask`, `approvalKey`, timeout, `currentAgentStep` |
-| `text.ts` | `fold`, `wordsOf`, `quoted`, `brief` |
-| `messages.ts` | Every error template, each citing its `agent.ts` line |
-| `tools.ts`, `webmcp.ts` | `agentTools`, `registerTools` |
-| `drivers/*.ts` | `text`, `native-select`, `select`, `toggle`, `native-toggle`, `radio`, `native-radio`, `tabs`, `accordion`, `collapsible`, `menu`, `dialog`, `button` |
+| `index.ts`, `types.ts` | Public entry point and tool types |
+| `agent.ts` | Agent creation, call queue and snapshot |
+| `act.ts`, `query.ts` | Step orchestration and results for `act`, listing and filtering for `query` |
+| `find.ts`, `behind.ts` | Target and button matching, walk and restore of closed panels |
+| `perform.ts`, `dispatch.ts` | Plan actions and verify results, re-resolve and guard each dispatch |
+| `scan.ts`, `describe.ts` | Driver passes, refs, and public component descriptions |
+| `dom.ts`, `marks.ts`, `text.ts` | DOM reads, hit testing and events, portal ownership and marks, text matching |
+| `permissions.ts`, `messages.ts` | Approval, cancellation and event attribution, error text |
+| `tools.ts`, `webmcp.ts` | Tool definitions and WebMCP registration |
+| `drivers/*.ts` | Recognize and read individual kinds of controls |
 
 ### 4.2 Driver interface
 
 ```ts
-type Kind = "input" | "textarea" | "select" | "switch" | "checkbox" | "radio" | "tabs"
-  | "accordion" | "collapsible" | "menu" | "dialog" | "alert-dialog" | "button"
-
-interface Found {
-  kind: Kind
-  anchor: HTMLElement   // keys the ref: control, trigger, tablist, accordion root, first radio, or triggerless popup
-  parts: HTMLElement[]  // every element it owns now, including a linked portalled popup
-  named: HTMLElement    // whose name is the label
-  trigger?: HTMLElement // own button: popup trigger or the button itself
-  popup?: HTMLElement   // open popup, when linked, connected and shown
-}
-interface Item { label: string; value: string; el: HTMLElement; selected: boolean; disabled: boolean }
-interface State { value?: string | string[] | null; checked?: boolean | "mixed"; open?: boolean
-  required?: boolean; placeholder?: string }
-interface StepContext {
-  ask(key: ApprovalKey): Promise<void>            // §8; throws on refusal
-  dispatch(op: Op): Promise<"done" | "satisfied" | "skipped"> // §8: asks, re-resolves, then guards + runs synchronously
-  until(test: () => boolean, pairs?: number): Promise<boolean> // polls every frame pair; default 30
-}
-interface Outcome { expect?: { key: "value" | "checked" | "open"; value: unknown }; pressed?: HTMLElement; opened?: boolean }
 interface Driver {
-  kind: Kind
-  pass: 1 | 2                                    // 1: controls; 2: popups and buttons (§4.3)
   selector: string
-  group(el: HTMLElement, claimed: ReadonlySet<Element>): Found | null
-  read(found: Found): State
-  items?(found: Found): Item[] | undefined       // undefined: not knowable without opening
-  buttons?(found: Found): HTMLElement[]          // what press can name, excluding claimed elements
-  text?(found: Found): string[]
+  group(el: HTMLElement, claimed: ReadonlySet<Element>): Found | undefined
+  read(found: Found, reader: Reader): State
+  items?(found: Found, reader: Reader): Item[] | undefined
+  buttons?(found: Found, claimed: ReadonlySet<Element>): HTMLElement[]
+  text?(found: Found, reader: Reader): string[]
   actions: readonly string[]
-  gates(found: Found): HTMLElement[]             // elements whose disabled or read-only state disables it
-  run(found: Found, action: string, args: unknown[], ctx: StepContext): Promise<Outcome>
-  reveal?: { closed(found: Found): Item[]; enter(found: Found, item: Item, ctx: StepContext): Promise<Entered | null> }
+  gates?(found: Found): HTMLElement[]
 }
-interface Op {                                   // re-evaluated on a fresh scan after every await (§8)
-  target(): HTMLElement | null                   // the element to click, write or send Escape to
-  key(): ApprovalKey
-  satisfied(): boolean                           // the absolute action's postcondition already holds
-  run(target: HTMLElement): void
-  speculative?: boolean                          // walk enter or restore: a changed key skips instead of asking
-}
-type ItemId = Element | string                   // a node, or a native input/option value
-interface ApprovalKey { ref: string; action: string; args: unknown[]; chosen: ItemId[]; displaced: ItemId[]; confirm?: string }
-// the transition an enter made (§7); approving the enter approves exactly this inverse
-interface Entered { holder: HTMLElement; before: State; after: State; displaced: ItemId[]; restore(ctx: StepContext): Promise<void> }
 ```
 
-Drivers never call `allow` themselves; they call `ctx.ask`. They dispatch only through `ctx.dispatch`. The core owns everything else.
+A `Found` holds the kind, ref anchor and owned parts, plus optional naming, trigger, popup and group member nodes. An `Item` holds a node, label, value, selection and disabled state. The scanner sets driver order and uses the anchor as the default gate.
+
+The action and walk modules plan operations from fresh entries. Each operation supplies the target, optional chosen and displaced nodes, and a synchronous event or write. `Dispatch.run` checks approval and reachability before performing it (§8).
 
 ### 4.3 Scan, ownership and refs
 
@@ -425,7 +388,7 @@ The algorithm follows UI SDK (`agent.ts:1796–2049`, `[SDK §5]`). The reveal h
 4. **Nested passes.** Each newly revealed holder gets its own pass.
 5. **Budget.** A step probes at most 24 places before re-entering the matching route.
 
-**Each enter** runs through `ctx.dispatch` as a speculative op (§8):
+**Each enter** runs through `Dispatch.run` as a speculative op (§8):
 
 1. Ask `setValue [label]` on tabs, or `open [label]` on an accordion. **Approving an enter also approves its exact inverse.**
 2. Read `before`, dispatch, then wait for readiness and `quiet()`.
@@ -478,7 +441,7 @@ Otherwise it is skipped (compare `agent.ts:3100`). Restore asks nothing.
 **`allow`** behaves as in UI SDK (`[SDK §6]`):
 
 - **When it is asked:** before each mutation, before a press opens a popup, and before each enter during the walk.
-- **The approval key** (`ApprovalKey`, §4.2) identifies items by node, or by native value, never by label alone. It has six parts:
+- **The approval key** identifies items by their DOM nodes. It has six parts:
   - `ref`: the resolved anchor;
   - `action`;
   - `args`;
@@ -487,9 +450,9 @@ Otherwise it is skipped (compare `agent.ts:3100`). Restore asks nothing.
   - `confirm`: the marks of the root, `chosen` and `displaced` (§4.7).
 
   `displaced` is the selected item for a select, radio or tab; every open item for an accordion, because its mode is not in the DOM (`BUI accordion/root/AccordionRoot.tsx:73–87`) **(verified)**; and the checked `menuitemradio` when another member is pressed. An explicit approval covers its exact key for one step, including a verification reopen. Approval for a walk enter also covers its recorded inverse (§7).
-- **`ctx.dispatch(op)` asks first, then dispatches without awaiting.**
+- **`Dispatch.run` asks first, then guards and dispatches in one synchronous task.**
   1. **Ask** when the key needs approval.
-  2. **After any await,** take a fresh scan and re-resolve `op.target()` and the affected items by node. If `op.satisfied()` now holds, return `"satisfied"` with zero dispatches. If the key changed, an explicit step asks again (a third change fails with `{ref} kept changing while it was being approved.`), and a speculative op returns `"skipped"`.
+  2. **After any await,** take a fresh scan and recompute the target and affected items by node. If the operation’s postcondition now holds, return `"satisfied"` with zero dispatches. If the key changed, an explicit step asks again (a third change fails with `{ref} kept changing while it was being approved.`), and a speculative op returns `"skipped"`.
   3. **Guard and dispatch,** synchronously in one task: the target is connected, not off-limits, `shown`, its gates are enabled and not read-only, the key is unchanged, `reach(target)` passes, then `op.run(target)`.
 
   Each walk enter asks on its own (`agent.ts:1856–1932`).
@@ -506,7 +469,7 @@ Otherwise it is skipped (compare `agent.ts:3100`). Restore asks nothing.
 export function currentAgentStep(): AgentAction | undefined
 ```
 
-`ctx.dispatch` sets a module-level value for the synchronous duration of `run()` and clears it in `finally`. The MVP's paths all fire their callbacks synchronously inside the dispatch: input, clicks on switch, checkbox, radio, tab, accordion, menu item and option, and Escape (`[FORMS]` intro and `[STRUCT]` act rows). A set of dispatched events was rejected, because Checkbox, Switch and Radio forward a new event to the callback (`probes/forms/choices.test.tsx:28 > Checkbox projects a native checkbox and forwards root clicks as new events`).
+The dispatch sets a module-level value for the synchronous duration of `run()` and clears it in `finally`. The MVP's paths all fire their callbacks synchronously inside the dispatch: input, clicks on switch, checkbox, radio, tab, accordion, menu item and option, and Escape (`[FORMS]` intro and `[STRUCT]` act rows). A set of dispatched events was rejected, because Checkbox, Switch and Radio forward a new event to the callback (`probes/forms/choices.test.tsx:28 > Checkbox projects a native checkbox and forwards root clicks as new events`).
 
 ## 9. WebMCP
 
