@@ -1,0 +1,7 @@
+base-ui-agent-bridge
+Copyright 2026 The base-ui-agent-bridge authors
+
+This project is modelled on the agent bridge in UI SDK
+(https://github.com/vercel-labs/ui, Apache License 2.0,
+Copyright 2026 Vercel, Inc.). Files that are copied or adapted from that
+repository say so at the top of the file or in an UPSTREAM.md next to them.

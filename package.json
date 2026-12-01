@@ -1,0 +1,6 @@
+{
+  "name": "base-ui-agent-bridge-workspace",
+  "private": true,
+  "type": "module",
+  "workspaces": ["packages/*", "benchmarks/*"]
+}
