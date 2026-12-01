@@ -6,6 +6,31 @@ It is modelled on the agent bridge in [UI SDK](https://github.com/vercel-labs/ui
 
 **Status: experimental and unpublished.** The MVP implements revision 4 of the plan, which applies the changes requested in the third review round. No review round approved the plan, and revision 4 has not been reviewed. See the [MVP limits](docs/spec.md#15-maturity-known-limitations-and-open-questions).
 
+## You don't need UI SDK to give agents these tools
+
+UI SDK's benchmark shows that an agent works far better when the page hands it `snapshot`, `query` and `act` than when it reads an accessibility tree and clicks. We reproduced that here: 2 tool calls against 17.
+
+UI SDK ships those tools inside its own component library. They read a registry that UI SDK components fill in, so to get them you build your interface on UI SDK.
+
+This repo tests whether the component library is the part that matters. On the task we measured, it is not. If your app is built on Base UI, you can keep it and add the bridge.
+
+**The agent sees the same tools.** The three tools have the same names and input schemas as UI SDK's, and the `act` description is the same text. In the benchmark the model wrote the same eight-step call for both bridges; in one round of three, one step used a different action name that both accept.
+
+**The agent does the same work.** On either bridge the task took 2 tool calls, about 2k characters of tool output and about 16k tokens. With browser tools on the same Base UI screen it took 17 calls, 41k characters and 231k tokens. Every run was correct. The [table is below](#benchmark).
+
+**Your app does not change.** The bridge finds components from the roles and attributes Base UI already renders, and drives them with scripted events. The benchmark screen is UI SDK's own Base UI screen with none of its code changed. There are no wrappers to add and no components to rewrite, and the bridge has no runtime dependencies.
+
+**You stay on a stable library.** Base UI is at 1.9.0. UI SDK is in beta (0.1.0-beta.23 when this was measured).
+
+### What UI SDK still does better
+
+- **Speed.** Its `act` call returned in about 1.3 s, and this bridge's took about 4.6 s. UI SDK calls component methods directly. This bridge clicks through the page and waits for it to settle.
+- **Certainty.** UI SDK reads state from the components themselves. This bridge infers it from the DOM, so it depends on how Base UI 1.9.0 renders, and its safety checks are best effort.
+- **Coverage.** UI SDK's tools work with any component built on it, in six frameworks. This bridge handles text fields, selects, menus, dialogs, tabs, accordions, collapsibles, switches, checkboxes, radio groups and buttons, in React, tested in Chromium only. Combobox, number field, slider and others are [not handled yet](docs/spec.md#11-mvp-scope-and-what-is-deferred).
+- **Evidence.** This is one task on one screen, and the bridge was developed against that screen. It is an experimental MVP.
+
+So the claim is narrow: you do not have to move to a new component library to get UI SDK's agent tools. If you are starting from nothing and want the faster, first-party version, UI SDK is the better fit today.
+
 ## Benchmark
 
 On [UI SDK's agent benchmark](benchmarks/agent), one settings-screen task, medians of three rounds with Claude Sonnet 5.5, every run correct:
