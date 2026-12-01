@@ -7,6 +7,7 @@ let locale: string | undefined
 const characters = new Map<string, string>()
 
 export function fold(text: string) {
+  text = text.replace(/[ßẞ]/g, "ss")
   const language = globalThis.navigator?.language
   if (!collator || language !== locale) {
     locale = language
@@ -35,9 +36,9 @@ export function fold(text: string) {
 }
 
 export const compact = (text: string) => text.replace(/\s+/g, " ").trim()
-export const wordsOf = (text: string) => ` ${fold(text).replace(/[^\p{L}\p{N}\p{M}]+/gu, " ").trim()} `
+export const wordsOf = (text: string) => ` ${fold(text).replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `
 export const wordsMatch = (text: string, query: string) => !!wordsOf(query).trim() && wordsOf(text).includes(wordsOf(query))
-export const brief = (text: string) => text.length > 80 ? `${text.slice(0, 80)}…` : text
+export const brief = (text: string) => text.slice(0, 80)
 export const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 export function quoted(value: unknown) {

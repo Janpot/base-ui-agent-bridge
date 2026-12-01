@@ -1,0 +1,110 @@
+import { frames, guarded, reach, shown } from "./dom"
+import { portalOf } from "./marks"
+import * as msg from "./messages"
+import { same } from "./text"
+import type { Entry, Scanner } from "./scan"
+import type { AgentAction } from "./types"
+
+export interface Operation {
+  target: HTMLElement
+  chosen?: (Element | string)[]
+  displaced?: (Element | string)[]
+  affected?: Element[]
+  gates?: HTMLElement[]
+  satisfied?: boolean
+  disabledMessage?: string
+  run(target: HTMLElement): void
+}
+export type Plan = (entry: Entry) => Operation | undefined
+export type Ask = (step: AgentAction, what: string) => Promise<void>
+export type Attribute = (step: AgentAction, run: () => void) => void
+
+export class Dispatch {
+  dispatched = false
+  constructor(
+    readonly scanner: Scanner,
+    readonly signal: AbortSignal | undefined,
+    readonly deadline: number,
+    readonly ask?: Ask,
+    readonly attribute?: Attribute,
+  ) {}
+
+  async run(
+    entry: Entry, action: string, args: unknown[], plan: Plan,
+    mode: "explicit" | "speculative" | "inverse" | "cleanup" = "explicit",
+    what = "make this change",
+  ): Promise<"done" | "satisfied" | "skipped"> {
+    const { ref, found } = entry
+    const skip = mode === "speculative" || mode === "inverse" || mode === "cleanup"
+    let approved: { step: AgentAction; chosen: (Element | string)[]; displaced: (Element | string)[] } | undefined
+    let changes = 0
+    for (;;) {
+      if (this.signal?.aborted && mode !== "cleanup" && mode !== "inverse") msg.fail(msg.cancelled(ref, action))
+      const entries = this.scanner.scan()
+      const current = entries.find(each => each.ref === ref && each.found.anchor === found.anchor)
+      if (!current || current.hidden || !current.listed) {
+        if (skip) return "skipped"
+        return msg.fail(current?.hidden ? msg.hidden(ref) : msg.unavailable(ref))
+      }
+      const op = plan(current)
+      if (!op) {
+        if (skip) return "skipped"
+        return msg.fail(msg.unavailable(ref))
+      }
+      const marks = current.reader.marks
+      const affected = [current.found.anchor, op.target,
+        ...(op.chosen ?? []).filter(each => each instanceof Element),
+        ...(op.displaced ?? []).filter(each => each instanceof Element),
+        ...op.affected ?? []]
+      if (affected.some(el => !el.isConnected || marks.hidden(el) || (el !== current.found.anchor &&
+        !current.secret && marks.secret(el)))) {
+        if (skip) return "skipped"
+        return msg.fail(msg.unavailable(ref))
+      }
+      const confirm = marks.confirm(affected)
+      const step: AgentAction = {
+        ref, component: current.found.kind, ...(current.label && { label: current.label }), action,
+        args, ...(confirm && { confirm }),
+      }
+      const chosen = op.chosen ?? []
+      const displaced = op.displaced ?? []
+      const key = { step, chosen, displaced }
+      const idsMatch = (a: (Element | string)[], b: (Element | string)[]) =>
+        a.length === b.length && a.every((value, i) => value === b[i])
+      const changed = !approved || approved.step.confirm !== confirm || !same(approved.step.args, args) ||
+        !idsMatch(approved.chosen, chosen) || !idsMatch(approved.displaced, displaced)
+      if (op.satisfied) return "satisfied"
+      if (mode === "inverse" && confirm) return "skipped"
+      if (mode !== "inverse" && mode !== "cleanup" && changed) {
+        if (approved && skip) return "skipped"
+        if (changes++ === 3) msg.fail(msg.changing(ref))
+        approved = key
+        if (this.ask) {
+          if (mode === "speculative" && confirm) return "skipped"
+          await this.ask(step, what)
+          continue
+        }
+      }
+      const blocked = [...current.gates, ...(op.gates ?? []), op.target].some(guarded)
+      if (blocked || !shown(op.target, this.scanner.seenBefore(op.target))) {
+        if (skip) return "skipped"
+        return msg.fail(blocked ? op.disabledMessage ?? msg.disabled(current) : msg.unavailable(ref))
+      }
+      const hit = reach(op.target)
+      if (!hit.ok) {
+        if (skip) return "skipped"
+        if (performance.now() < this.deadline) {
+          await frames()
+          continue
+        }
+        const cover = hit.cover && entries.find(each => each.listed && each.state.open &&
+          each.found.popup && portalOf(each.found.popup) === hit.cover)
+        return msg.fail(hit.cover ? msg.covered(current, cover || undefined) : msg.unavailable(ref))
+      }
+      if (this.attribute) this.attribute(step, () => op.run(op.target))
+      else op.run(op.target)
+      this.dispatched = true
+      return "done"
+    }
+  }
+}
