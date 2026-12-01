@@ -71,12 +71,12 @@ async function enter(ctx: Dispatch, place: Place) {
     if (tabs && current.items?.filter(each => each.el === target).length !== 1) return
     const labelOf = (el: HTMLElement) => current.items?.find(each => each.el === el)?.label ?? ""
     const panel = panelOf(item)
-    const restore = await ctx.run(current, tabs ? "setValue" : "close", [labelOf(target)], fresh => {
+    const inverseStatus = await ctx.run(current, tabs ? "setValue" : "close", [labelOf(target)], fresh => {
       const currentItems = selected(fresh)
       if (!currentItems.includes(item) || currentItems.some(el => !after.includes(el))) return
       return { target, affected, run: click }
     }, "inverse")
-    if (restore !== "done") return
+    if (inverseStatus !== "done") return
     await until(() => tabs ? panelReady(target, true, "tabpanel") : panelReady(item, false, "region", panel))
     if (!tabs) {
       for (const el of displaced) {
