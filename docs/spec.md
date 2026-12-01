@@ -659,6 +659,7 @@ docs/spec.md, docs/benchmark.md, docs/research/, probes/
 - **Bridge created during a modal.** It omits the background until the modal closes (§4.6).
 - **Select cost.** A Select whose `Select.Value` renders something other than the option label can take one extra open and close per change. If a custom display exactly matched the old option label and remains unchanged, the bridge cannot distinguish it from a veto and stops the batch.
 - **Timing.** `quiet()` does not see work scheduled by timers. Late arrivals are covered only within 500 ms of the previous step. `quiet()` gives up after about 2 s on a page that never stops mutating.
+- **Scan cost.** Verification polls rebuild the document-wide scan on each frame pair. The scan rebuilds ownership, refs and marks and reads names and rows, including computed display styles for text spacing. The cost on large pages has yet to be measured.
 - **Events and look-behind.** Scripted clicks, field edits and Escape run the app's event handlers. Looking behind tabs and accordions, including in a closed query, can move focus, run state-change callbacks and unmount and remount panels. Remounting can reset uncontrolled state (§7, Q4).
 - **State after failure.** Earlier writes stay applied. A resolved route stays open even if its action fails. A walked panel may stay open if its restore is skipped or vetoed. A popup may stay open if it was already open, its opening never reached readiness, or cleanup is blocked or vetoed.
 - **Scope of recognition.**
