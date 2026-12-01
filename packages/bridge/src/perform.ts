@@ -131,7 +131,8 @@ async function press(ctx: Dispatch, entry: Entry, args: unknown[]) {
   try {
     let current = entry
     let matching = matchPress(current, args[0])
-    if (!matching.match && args.length && !entry.state.open && entry.found.trigger && entry.driver !== select) {
+    const opensPopup = entry.found.kind === "menu" || entry.found.kind === "dialog"
+    if (!matching.match && args.length && !entry.state.open && entry.found.trigger && opensPopup) {
       opened = await changePopup(ctx, entry, "press", args, true, "explicit", what) === "done"
     }
     for (let tries = 0; tries < 60 && !matching.match && (opened || performance.now() < ctx.deadline); tries++) {

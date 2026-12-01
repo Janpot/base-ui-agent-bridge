@@ -49,6 +49,14 @@ test("reads and changes native text, textarea, select, checkbox, radio and butto
   expect(result.values).toMatchObject({ "c1 Name": "42", "c2 Notes": "", "c3 Theme": "Dark", "c4 Active": true, "c5 Speed": "slow" })
 })
 
+test.each(["press", "setValue"])("does not click a plain button on a mismatched %s", async action => {
+  const save = vi.fn()
+  mount(<button onClick={save}>Save</button>)
+  const result = await act("Save", action, "Save changes")
+  expect(result.error?.message).toContain('No button "Save changes"')
+  expect(save).not.toHaveBeenCalled()
+})
+
 test("reads and changes Base UI checkbox, switch, radio, tabs, accordion and collapsible", async () => {
   const calls = vi.fn(capture)
   mount(<>
