@@ -138,6 +138,7 @@ export async function quiet() {
   let changed = false
   let settled = 0
   const observer = new MutationObserver(records => {
+    // Popup positioning can keep updating inline styles after the controls have settled.
     if (records.some(record => record.attributeName !== "style")) changed = true
   })
   observer.observe(document, { subtree: true, childList: true, attributes: true })

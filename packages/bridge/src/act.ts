@@ -83,6 +83,7 @@ export async function act(scanner: Scanner, input: { steps: AgentStep[] }, signa
   let lastDispatch = 0
   let error: ActResult["error"] = invalid
   for (const [index, step] of sequence.entries()) {
+    // Give UI opened by the previous dispatch the late-arrival window in spec §6.2.
     const ctx = new Dispatch(scanner, signal, lastDispatch ? lastDispatch + 500 : 0, ask, attribute)
     let target: Entry | undefined
     try {

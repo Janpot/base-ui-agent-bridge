@@ -109,11 +109,13 @@ export class Scanner {
       const choices = allItems?.filter(each => !marks.hidden(each.el) && (secret || !marks.privateText(each.el)))
       const row = rowOf(group, reader)
       // An unnamed secret Select trigger can contain the selected item's label.
-      const label = group.named && reader.nameOf(group.named, !(secret && driver === select)) || undefined
+      const label = (group.named && reader.nameOf(group.named, !(secret && driver === select))) || undefined
       const redactText = secret && group.parts.some(el => el.hasAttribute("aria-describedby") || el.hasAttribute("aria-errormessage"))
       const restrictedSelect = driver === select && isMultiple(group.popup)
-      const text = hidden ? [] : redactText ? ["[redacted]"] : driver.text?.(group, reader) ?? []
-      const actions = disabled ? [] : restrictedSelect ? ["setOpen"] : driver.actions
+      let text: string[] = []
+      if (!hidden) text = redactText ? ["[redacted]"] : driver.text?.(group, reader) ?? []
+      let actions: readonly string[] = []
+      if (!disabled) actions = restrictedSelect ? ["setOpen"] : driver.actions
       const entry: Entry = {
         found: group, driver, ref: this.refs.get(group.anchor) ?? "", label,
         row: row.row, rowText: row.text, sections: sectionsOf(group, reader), state: driver.read(group, reader),
@@ -163,6 +165,7 @@ export class Scanner {
   }
 
   lookup(target: Entry | string) {
+    // A bare ref can follow a remount that reclaimed it.
     if (typeof target === "string") return this.scan().find(entry => entry.ref === target)
     return this.scan().find(entry => entry.ref === target.ref && entry.found.anchor === target.found.anchor)
   }

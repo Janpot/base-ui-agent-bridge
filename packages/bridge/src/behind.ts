@@ -57,7 +57,7 @@ async function enter(ctx: Dispatch, place: Place) {
     return panelReady(item, true, tabs ? "tabpanel" : "region")
   })
   if (ready) await quiet()
-  if (status === "satisfied") return { ready, restore: async () => {} }
+  if (status === "satisfied") return { ready, alreadySelected: true, restore: async () => {} }
   if (!after.length) return
   const displaced = before.filter(el => !after.includes(el))
   const restore = async () => {
@@ -71,12 +71,12 @@ async function enter(ctx: Dispatch, place: Place) {
     if (tabs && current.items?.filter(each => each.el === target).length !== 1) return
     const labelOf = (el: HTMLElement) => current.items?.find(each => each.el === el)?.label ?? ""
     const panel = panelOf(item)
-    const restore = await ctx.run(current, tabs ? "setValue" : "close", [labelOf(target)], fresh => {
+    const inverseStatus = await ctx.run(current, tabs ? "setValue" : "close", [labelOf(target)], fresh => {
       const currentItems = selected(fresh)
       if (!currentItems.includes(item) || currentItems.some(el => !after.includes(el))) return
       return { target, affected, run: click }
     }, "inverse")
-    if (restore !== "done") return
+    if (inverseStatus !== "done") return
     await until(() => tabs ? panelReady(target, true, "tabpanel") : panelReady(item, false, "region", panel))
     if (!tabs) {
       for (const el of displaced) {
@@ -90,13 +90,13 @@ async function enter(ctx: Dispatch, place: Place) {
     }
     await quiet()
   }
-  return { ready, restore }
+  return { ready, alreadySelected: false, restore }
 }
 
 export async function walk(ctx: Dispatch, match?: (entries: Entry[]) => Entry | undefined) {
   const captures = new Map<string, Capture>()
   const outline: { path: string; labels: string[] }[] = []
-  const routes: { route: Place[]; entry: Entry }[] = []
+  const routes: { route: Place[]; revealed: Set<string> }[] = []
   let budget = 24
   async function visit(route: Place[], known: Set<string>) {
     const start = listed(ctx)
@@ -117,8 +117,7 @@ export async function walk(ctx: Dispatch, match?: (entries: Entry[]) => Entry | 
           const labels = revealed.flatMap(entry => entry.label ?? [])
           if (labels.length) outline.push({ path: path.join(" > "), labels })
           for (const entry of revealed) if (!captures.has(entry.ref)) captures.set(entry.ref, { entry, path })
-          const found = match?.(revealed)
-          if (found) routes.push({ route: next, entry: found })
+          if (match?.(revealed)) routes.push({ route: next, revealed: new Set(revealed.map(entry => entry.ref)) })
           else await visit(next, new Set([...known, ...previous]))
         } finally {
           await entered.restore()
@@ -134,7 +133,8 @@ export async function walk(ctx: Dispatch, match?: (entries: Entry[]) => Entry | 
 export async function search(ctx: Dispatch, step: AgentStep, seen: (entries: Entry[]) => void) {
   const action = actionAlias(step.action)
   const text = typeof step.args?.[0] === "string" ? step.args[0] : undefined
-  const result = await walk(ctx, entries => find(entries, step.ref, action, text))
+  const match = (entries: Entry[]) => find(entries, step.ref, action, text)
+  const result = await walk(ctx, match)
   seen(result.captures.map(({ entry }) => entry))
   if (ctx.signal?.aborted) msg.fail(msg.cancelled(step.ref, action))
   if (result.routes.length > 1) msg.fail(msg.ambiguousPlaces(fromPlace(step.ref)?.name ?? step.ref, result.routes.map(({ route }) => route.map(each => each.label))))
@@ -143,13 +143,17 @@ export async function search(ctx: Dispatch, step: AgentStep, seen: (entries: Ent
     const restores: (() => Promise<void>)[] = []
     let committed = false
     try {
+      let revealed: Entry[] = []
       for (const place of winner.route) {
+        const before = new Set(listed(ctx).map(entry => entry.ref))
         const entered = await enter(ctx, place)
         if (entered) restores.push(entered.restore)
         if (!entered?.ready) return { outline: msg.outline(result.outline) }
+        // A skipped restore can leave the route open, so reuse its original reveal set in that case.
+        revealed = listed(ctx).filter(entry => entered.alreadySelected ? winner.revealed.has(entry.ref) : !before.has(entry.ref))
       }
-      const current = at(ctx, winner.entry.ref)
-      if (current && find([current], step.ref, action, text)) {
+      const current = match(revealed)
+      if (current) {
         committed = true
         return { entry: current }
       }

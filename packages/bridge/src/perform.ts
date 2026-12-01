@@ -85,8 +85,9 @@ function sameValue(a: unknown, b: unknown): boolean {
 
 function normalizeAction(entry: Entry, step: AgentStep) {
   let args = step.args ?? []
-  let action = actionAlias(step.action, typeof args[0] === "string" &&
-    !entry.driver.actions.includes(step.action) && entry.driver.actions.includes("press"))
+  const valueAsPress = typeof args[0] === "string" &&
+    !entry.driver.actions.includes(step.action) && entry.driver.actions.includes("press")
+  let action = actionAlias(step.action, valueAsPress)
   if (holder(entry) && (action === "press" || (entry.driver === accordion && !args.length))) {
     const label = args[0] ?? step.ref.split(">").at(-1)?.trim()
     if (entry.items?.some(each => typeof label === "string" && fold(label) === fold(each.label))) {

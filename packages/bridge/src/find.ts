@@ -13,7 +13,7 @@ export function actionAlias(action: string, valueAsPress = false) {
   return action === "click" || (valueAsPress && action === "setValue") ? "press" : action
 }
 export const can = (entry: Entry, action: string) => action === "expect" || entry.actions.includes(action) ||
-  (actionAlias(action, true) === "press" && entry.actions.includes("press")) ||
+  ((action === "click" || action === "setValue") && entry.actions.includes("press")) ||
   (action === "press" && holder(entry))
 
 function choose(candidates: Entry[], ref: string, action: string, text?: string) {

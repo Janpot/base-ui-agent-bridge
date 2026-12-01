@@ -56,6 +56,32 @@ test("leaves a unique scoped route open", async () => {
   ]))
 })
 
+test.each([
+  ["tab", "Password", <Tabs.Root defaultValue="general">
+    <Tabs.List><Tabs.Tab value="general">General</Tabs.Tab><Tabs.Tab value="security">Security</Tabs.Tab></Tabs.List>
+    <Tabs.Panel value="general">General settings</Tabs.Panel>
+    <Tabs.Panel value="security"><input type="password" aria-label="Password" /></Tabs.Panel>
+  </Tabs.Root>],
+  ["accordion section", "Security > Password", <Accordion.Root>
+    <Accordion.Item value="security">
+      <Accordion.Header><Accordion.Trigger>Security</Accordion.Trigger></Accordion.Header>
+      <Accordion.Panel><input type="password" aria-label="Password" /></Accordion.Panel>
+    </Accordion.Item>
+  </Accordion.Root>],
+] as const)("sets a private field behind a closed %s without exposing its value", async (_place, ref, page) => {
+  const root = mount(page)
+  const agent = createAgent()
+  const value = "round-two-password-canary"
+  expect(root.querySelector('input[type="password"]')).toBeNull()
+  const result = await agent.act({ steps: [{ ref, action: "setValue", args: [value] }] })
+  expect(result).toMatchObject({ ok: true, steps: [{ step: 0 }] })
+  expect(root.querySelector<HTMLInputElement>('input[type="password"]')?.value).toBe(value)
+  const snapshot = agent.snapshot()
+  const query = await agent.query({ text: "Password" })
+  expect(JSON.stringify({ result, snapshot, query })).not.toContain(value)
+  expect(query).toEqual(expect.arrayContaining([expect.objectContaining({ label: "Password", value: "[redacted]" })]))
+})
+
 test("tries an additive section before switching tabs and ignores an unrelated collapsed button", async () => {
   const clicks: string[] = []
   const irrelevant = vi.fn()
