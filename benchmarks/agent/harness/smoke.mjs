@@ -75,6 +75,18 @@ const ariaBatchRevealSteps = [
   step("click", "button", "Save settings"),
 ]
 
+// The plan arm's steps as a model writes them from the task, without looking.
+const ariaBatchPlanSteps = [
+  { action: "fill", target: "Project name", value: "Atlas" },
+  { action: "select", target: "Visibility", value: "Internal" },
+  { action: "click", target: "Priya Shah > Admin" },
+  { action: "click", target: "Tom Becker > Remove" },
+  { action: "click", target: "dialog > Remove" },
+  { action: "check", target: "Email notifications > Deploy failures", value: true },
+  { action: "check", target: "Email notifications > Weekly digest", value: false },
+  { action: "click", target: "Save" },
+]
+
 const token = randomUUID()
 const temp = path.join(import.meta.dirname, "../results/tmp")
 mkdirSync(temp, { recursive: true })
@@ -158,7 +170,7 @@ try {
         assert.match(stopped, /Steps 3 to 3 were not run\.[\s\S]*The page now:[\s\S]*Project name/, stopped)
       }
       if (ariaBatch) {
-        const steps = arm.tools === "aria-batch" ? ariaBatchSteps : ariaBatchRevealSteps
+        const steps = { "aria-batch": ariaBatchSteps, "aria-batch-reveal": ariaBatchRevealSteps, "aria-batch-plan": ariaBatchPlanSteps }[arm.tools]
         const result = await call(screen.port, "batch", [JSON.stringify({ steps })])
         assert.match(result, new RegExp(`All ${steps.length} steps done`), `${label}:\n${result}`)
         if (process.env.SMOKE_VERBOSE) {

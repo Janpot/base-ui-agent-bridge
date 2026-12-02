@@ -75,17 +75,35 @@ function targetText(target) {
     return target
   }
   const parts = [target.role ?? "element", target.name != null ? `"${target.name}"` : null]
-  if (target.within) {
-    parts.push(`within "${target.within}"`)
+  for (const scope of [target.within ?? []].flat()) {
+    parts.push(`within "${scope}"`)
   }
   return parts.filter(Boolean).join(" ")
 }
 
+// Only the elements inside a container that matches each scope, the closest
+// container to the last scope winning. A container matches by its label (a
+// region, group, dialog, tab panel...), or, for a list item or row, by its text,
+// and either may contain the other: "Email notifications" matches region
+// "Email". A scope that is a container's role, like "dialog", matches by role.
+async function scoped(all, within) {
+  let kept = all
+  const scopes = [within ?? []].flat()
+  for (const [index, scope] of scopes.entries()) {
+    const distances = await Promise.all(kept.map((locator) => distance(locator, scope)))
+    const finite = distances.filter((value) => value !== Infinity)
+    if (finite.length === 0) {
+      return []
+    }
+    const last = index === scopes.length - 1
+    const best = Math.min(...finite)
+    kept = kept.filter((_, at) => (last ? distances[at] === best : distances[at] !== Infinity))
+  }
+  return kept
+}
+
 // Every visible element that matches: an exact name, else a case-insensitive
-// part of the name. With `within`, only those inside a container that matches it,
-// the closest container winning. A container matches by its label (a region,
-// group, dialog, tab panel...) or, for a list item or row, by its text, and
-// either may contain the other: "Email notifications" matches region "Email".
+// part of the name, then scoped by `within`.
 async function candidates(page, target) {
   const ref = typeof target === "string" ? target : target.ref
   if (ref) {
@@ -106,11 +124,10 @@ async function candidates(page, target) {
   }
   const count = await matches.count()
   const all = Array.from({ length: Math.min(count, 50) }, (_, index) => matches.nth(index))
-  if (!target.within) {
-    return all
-  }
-  const distances = await Promise.all(
-    all.map((locator) =>
+  return target.within ? scoped(all, target.within) : all
+}
+
+const distance = (locator, scope) =>
       locator.evaluate((element, text) => {
         const wanted = text.trim().toLowerCase()
         const labelled = ["region", "group", "dialog", "alertdialog", "tabpanel", "form", "menu", "listbox", "radiogroup", "table", "navigation"]
@@ -135,9 +152,14 @@ async function candidates(page, target) {
           const found = label.trim().toLowerCase()
           return found.length > 0 && (found.includes(wanted) || (found.length >= 3 && wanted.includes(found)))
         }
+        const kinds = { dialog: ["dialog", "alertdialog"] }
+        const kind = kinds[wanted] ?? (labelled.includes(wanted) || byText.includes(wanted) ? [wanted] : null)
         let depth = 0
         for (let node = element.parentElement; node; node = node.parentElement, depth++) {
           const role = roleOf(node)
+          if (kind?.includes(role)) {
+            return depth
+          }
           if (labelled.includes(role) && matches(labelOf(node))) {
             return depth
           }
@@ -146,12 +168,7 @@ async function candidates(page, target) {
           }
         }
         return Infinity
-      }, target.within, { timeout })
-    )
-  )
-  const best = Math.min(...distances)
-  return best === Infinity ? [] : all.filter((_, index) => distances[index] === best)
-}
+      }, scope, { timeout })
 
 // Waits briefly for an element that an earlier step makes appear.
 async function resolve(page, target, wait = 1000) {
@@ -175,7 +192,9 @@ const popupOpen = (page) =>
 
 // Looks behind collapsed sections, then behind each unselected tab and its
 // collapsed sections. Leaves open what holds the target and puts back the rest.
-async function reveal(page, target) {
+// With `openMenus`, it first tries the closed menus inside the target's scope,
+// like the menu on a named row.
+async function reveal(page, target, { openMenus = false } = {}) {
   const found = async () => (await candidates(page, target)).length > 0
   const disclosures = page
     .locator('[aria-expanded="false"]:not([aria-haspopup]):not([role="combobox"])')
@@ -199,7 +218,37 @@ async function reveal(page, target) {
     return null
   }
 
-  const inView = await tryDisclosures()
+  async function tryMenus() {
+    if (!openMenus || !target.within) {
+      return null
+    }
+    const triggers = page
+      .locator('[aria-haspopup]:not([aria-haspopup="false"])[aria-expanded="false"]:not([role="combobox"])')
+      .filter({ visible: true })
+    const count = Math.min(await triggers.count(), 50)
+    const inScope = await scoped(
+      Array.from({ length: count }, (_, index) => triggers.nth(index)),
+      target.within
+    )
+    for (const trigger of inScope) {
+      const handle = await trigger.elementHandle()
+      const name = (await describe(trigger)) ?? "menu"
+      await handle.click({ timeout: 2000 })
+      await settle(page)
+      if (await found()) {
+        return [`opened ${name}`]
+      }
+      await page.keyboard.press("Escape")
+      await settle(page)
+    }
+    return null
+  }
+
+  async function tryHere() {
+    return (await tryMenus()) ?? (await tryDisclosures())
+  }
+
+  const inView = await tryHere()
   if (inView) {
     return inView
   }
@@ -216,7 +265,7 @@ async function reveal(page, target) {
     if (await found()) {
       return [`opened tab "${name}"`]
     }
-    const inTab = await tryDisclosures()
+    const inTab = await tryHere()
     if (inTab) {
       return [`opened tab "${name}"`, ...inTab]
     }
@@ -234,17 +283,33 @@ const stateOf = (locator) =>
     return aria != null ? aria === "true" : Boolean(element.checked)
   }, undefined, { timeout })
 
-async function runStep(page, step, { revealHidden }) {
-  const { action, target, value } = step
+// A string is a ref. With `names`, a string that is not a ref is a name with
+// its scopes in front: "Email notifications > Deploy failures".
+function normalize(target, { names }) {
+  if (typeof target !== "string" || /^e\d+$/.test(target.trim())) {
+    return target
+  }
+  if (!names) {
+    return target
+  }
+  const parts = target.split(">").map((part) => part.trim()).filter(Boolean)
+  const name = parts.pop()
+  return parts.length ? { name, within: parts } : { name }
+}
+
+async function runStep(page, step, { revealHidden, names = false }) {
+  const { action, value } = step
+  const target = step.target != null ? normalize(step.target, { names }) : null
   const notes = []
   let locator = null
+  let handle = null
   if (target != null) {
     let found = await resolve(page, target)
-    if (found.length === 0 && revealHidden && typeof target !== "string") {
+    if (found.length === 0 && revealHidden && typeof target !== "string" && !target.ref) {
       if (await popupOpen(page)) {
         throw new Error(`No ${targetText(target)} is visible, and a popup is open, so tabs and sections were not searched.`)
       }
-      const opened = await reveal(page, target)
+      const opened = await reveal(page, target, { openMenus: names })
       if (opened) {
         notes.push(...opened)
         found = await candidates(page, target)
@@ -264,6 +329,9 @@ async function runStep(page, step, { revealHidden }) {
       )
     }
     locator = found[0]
+    // A locator finds its element again on every use; keep the one acted on, so
+    // the report does not describe whatever matches after it is gone.
+    handle = await locator.elementHandle({ timeout })
   }
   const needs = (what) => {
     if (!locator) {
@@ -325,7 +393,12 @@ async function runStep(page, step, { revealHidden }) {
       throw new Error(`Unknown action ${action}. Actions: click, fill, select, check, press.`)
   }
   await settle(page)
-  const after = locator ? await describe(locator) : null
+  const same = locator
+    ? await locator
+        .evaluate((element, kept) => element === kept, handle, { timeout: 500 })
+        .catch(() => false)
+    : false
+  const after = same ? await describe(locator) : null
   return [after ?? (target != null ? `${targetText(target)} (gone)` : null), ...notes]
     .filter(Boolean)
     .join("; ")
@@ -406,7 +479,32 @@ const targetSchema = {
   ],
 }
 
-function ariaBatchTools(page, { revealHidden }) {
+// The plan variant's descriptions ask for the whole task in one call, planned
+// from the task's words, as the bridge's `act` description does.
+const planDescriptions = {
+  snapshot:
+    "The page's accessibility tree, with a ref like [ref=e10] on each element. batch needs no snapshot first: use this only when a batch failed and its tree is not enough, or when your task depends on what is on the page now.",
+  find:
+    "The lines of the accessibility tree that contain the text, each under its ancestors. For finding one element after a batch could not.",
+  batch: [
+    "Does a whole task in one call, the save included.",
+    "Runs steps in order and stops at the first that fails; a step fails unless it found its element and its change took. So a save as the last step only runs when every change before it is in place: that is the check before saving, and it needs no call of its own.",
+    "Plan every step up front from the words in your task, without looking at the page first. A step whose target is not found fails and returns the page's accessibility tree, and the steps before it stay done, so a wrong guess costs one more call.",
+    'Name a target by its label or name, like "Project name" or "Save"; part of a name is enough. Put where it is in front, separated by " > ": a section, the text of its row, or "dialog", like "Billing > Auto renew", "Jane Doe > Delete" for the Delete item in the menu on Jane Doe\'s row, or "dialog > Confirm". When your task says where something is, put that first, since two sections can hold the same name.',
+    "A target on another tab, in a closed section or in a closed menu on its row is opened for you, and what holds it is left open.",
+    "Actions: click; fill (value: the text); select (value: an option's text; opens the dropdown and picks it); check (value: true or false; sets a checkbox or switch, and does nothing if it is already set); press (value: a key like Enter or Escape; target optional).",
+    "Returns each step with its element's state after it.",
+    'Example: {"steps": [{"action": "fill", "target": "Display name", "value": "Acme"}, {"action": "click", "target": "Jane Doe > Delete"}, {"action": "click", "target": "dialog > Delete"}, {"action": "check", "target": "Billing > Auto renew", "value": false}, {"action": "click", "target": "Save"}]}.',
+  ].join(" "),
+}
+
+const planTargetSchema = {
+  description:
+    'A name with where it is in front, like "Billing > Auto renew" or "dialog > Confirm", or a ref from the snapshot like "e12".',
+  type: "string",
+}
+
+function ariaBatchTools(page, { revealHidden, plan = false }) {
   const batchDescription = [
     "Runs steps on the page in order and reports each one with the element's state after it.",
     "It stops at the first step that fails and then returns the page's accessibility tree.",
@@ -454,10 +552,17 @@ function ariaBatchTools(page, { revealHidden }) {
     },
   ].map((tool) => ({
     ...tool,
+    ...(plan && { description: planDescriptions[tool.name] }),
     source,
-    example: `batch '{"steps":[{"action":"click","target":{"role":"tab","name":"Members"}}]}'`,
+    example: plan
+      ? `batch '{"steps":[{"action":"click","target":"Save"}]}'`
+      : `batch '{"steps":[{"action":"click","target":{"role":"tab","name":"Members"}}]}'`,
   }))
-  const options = { revealHidden }
+  if (plan) {
+    described.find((tool) => tool.name === "batch").inputSchema.properties.steps.items.properties.target =
+      planTargetSchema
+  }
+  const options = { revealHidden, names: plan }
   const available = {
     snapshot: () => snapshotOf(page),
     find: (input) => find(page, input),
@@ -469,6 +574,7 @@ function ariaBatchTools(page, { revealHidden }) {
 const ariaBatchVariants = {
   "aria-batch": { revealHidden: false },
   "aria-batch-reveal": { revealHidden: true },
+  "aria-batch-plan": { revealHidden: true, plan: true },
 }
 
 export { ariaBatchTools, ariaBatchVariants, prune }
