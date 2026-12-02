@@ -12,7 +12,9 @@ export function checkout() {
   return { commit, dirty }
 }
 
-export function createClaude(model) {
+// `extraArgs` reaches every Claude Code process, for example ["--safe-mode"],
+// which drops a personal configuration but keeps an account sign-in.
+export function createClaude(model, extraArgs = []) {
   const children = []
   const stop = () => children.forEach((child) => child.kill())
 
@@ -20,7 +22,7 @@ export function createClaude(model) {
     const format = stream ? ["stream-json", "--verbose"] : ["json"]
     const child = spawn(
       "claude",
-      [...args, "--output-format", ...format, "--model", model],
+      [...extraArgs, ...args, "--output-format", ...format, "--model", model],
       { stdio: ["ignore", "pipe", "pipe"], ...options }
     )
     children.push(child)

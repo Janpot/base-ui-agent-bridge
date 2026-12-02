@@ -20,6 +20,8 @@ const { values: flags } = parseArgs({
     out: { type: "string" },
     // Comma-separated `<screen>-<tools>` ids, for example react-base-ui-pw-mcp.
     arms: { type: "string" },
+    // Run Claude Code with --safe-mode: no personal configuration, same sign-in.
+    "safe-mode": { type: "boolean", default: false },
   },
 })
 if (!Object.hasOwn(frameworks, flags.framework)) {
@@ -41,7 +43,7 @@ const { commit, dirty } = checkout()
 const out = flags.out ?? mkdtempSync(path.join(tmpdir(), "agent-benchmark-"))
 const width = Number(flags.width)
 const token = randomUUID()
-const { claude, stop } = createClaude(flags.model)
+const { claude, stop } = createClaude(flags.model, flags["safe-mode"] ? ["--safe-mode"] : [])
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.on(signal, () => {
     stop()
