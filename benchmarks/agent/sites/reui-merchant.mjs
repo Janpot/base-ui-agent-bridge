@@ -45,18 +45,16 @@ export default {
   },
   golden: {
     steps: [
-      // The Category select and the table's sort button both have this label.
-      { ref: "c23", action: "setValue", args: ["Coffee"] },
+      { ref: "Category", action: "setValue", args: ["Coffee"] },
       { ref: "Rows per page", action: "setValue", args: ["10"] },
       { ref: "Search SKUs", action: "setValue", args: ["Coffee"] },
-      { ref: "Period", action: "setValue", args: ["Last month Closed"] },
-      { ref: "Display options", action: "press", args: ["Vendor shipments"] },
+      { ref: "Period", action: "setValue", args: ["Last month"] },
+      { ref: "Display options > Vendor shipments", action: "setChecked", args: [false] },
       { ref: "Display options", action: "setOpen", args: [false] },
       { ref: "Notifications", action: "setOpen", args: [true] },
     ],
   },
   limits: [
-    'Category setValue by label is ambiguous with the Category sort button, so the select needs its ref.',
     'Notifications setOpen(true) while Display options is open reports that Notifications is behind the menu.',
   ],
 }

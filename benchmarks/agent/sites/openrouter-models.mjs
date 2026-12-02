@@ -33,8 +33,7 @@ export default {
     }
   },
   golden: { steps: [
-    // The search has a placeholder as its only label, and the bridge lists multiple inputs.
-    { ref: "c38", action: "setValue", args: ["vision"] },
+    { ref: "Search", action: "setValue", args: ["vision"] },
     { ref: "Image", action: "setChecked", args: [true] },
     // Searching changes the default sort from Newest to Top Weekly.
     { ref: "Top Weekly", action: "setValue", args: ["Pricing: Low to High"] },

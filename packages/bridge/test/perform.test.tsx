@@ -1068,6 +1068,119 @@ test.each([false, true])("accordion actions operate on the named panels with mul
   if (multiple) expect((await set(agent, "accordion", "close", "First")).ok).toBe(true)
 })
 
+test.each(["select", "native select", "radio", "tabs"] as const)("sets a unique whole-word %s item and refuses two matches", async kind => {
+  const labels = ["Basic", "EUR — Euro", "USD — United States Dollar", "CAD — Canadian Dollar"]
+  const changed = vi.fn()
+  mount(kind === "select" ? <Select.Root defaultValue="Basic" onValueChange={changed}>
+    <Select.Trigger aria-label="Currency"><Select.Value /></Select.Trigger>
+    <Select.Portal><Select.Positioner><Select.Popup><Select.List>
+      {labels.map(label => <Select.Item key={label} value={label}><Select.ItemText>{label}</Select.ItemText></Select.Item>)}
+    </Select.List></Select.Popup></Select.Positioner></Select.Portal>
+  </Select.Root> : kind === "native select" ? <select aria-label="Currency" onChange={changed}>
+    {labels.map(label => <option key={label} value={label.split(" ")[0]}>{label}</option>)}
+  </select> : kind === "radio" ? <RadioGroup aria-label="Currency" defaultValue="Basic" onValueChange={changed}>
+    {labels.map(label => <Radio.Root key={label} value={label} aria-label={label} style={sized} />)}
+  </RadioGroup> : <Tabs.Root defaultValue="Basic" onValueChange={changed}>
+    <Tabs.List aria-label="Currency">
+      {labels.map(label => <Tabs.Tab key={label} value={label}>{label}</Tabs.Tab>)}
+    </Tabs.List>
+  </Tabs.Root>)
+  const allow = vi.fn(() => true)
+  const agent = createAgent({ allow })
+  expect((await set(agent, "Currency", "setValue", "Euro")).ok).toBe(true)
+  expect(allow).toHaveBeenLastCalledWith(expect.objectContaining({ label: "Currency", args: [kind === "native select" ? "EUR" : "EUR — Euro"] }),
+    expect.anything())
+  expect((await set(agent, "Currency", "setValue", "Dollar")).error?.message)
+    .toContain("USD — United States Dollar, CAD — Canadian Dollar")
+  expect((await set(agent, "Currency", "setValue", "rope")).ok).toBe(false)
+  expect(changed).toHaveBeenCalledTimes(1)
+})
+
+test("exact item values and folded exact labels beat whole-word labels", async () => {
+  const root = html('<select aria-label="Currency"><option>Basic</option><option value="partial">Euro coins</option>' +
+    '<option value="exact">Éuro</option><option value="Euro">European currency</option></select>')
+  const agent = createAgent()
+  expect((await set(agent, "Currency", "setValue", "Euro")).ok).toBe(true)
+  expect((get(root, "select") as HTMLSelectElement).value).toBe("Euro")
+  expect((await set(agent, "Currency", "setValue", "EURO")).ok).toBe(true)
+  expect((get(root, "select") as HTMLSelectElement).value).toBe("exact")
+})
+
+test("a secret item requires an exact name and never appears in the miss", async () => {
+  html('<select aria-label="Currency" data-agent-secret><option>Basic</option><option>Euro CANARY-ITEM</option></select>')
+  const agent = createAgent()
+  const result = await set(agent, "Currency", "setValue", "Euro")
+  expect(result.error?.message).toContain("No matching item in Currency")
+  expect(JSON.stringify(result)).not.toContain("CANARY")
+  expect((await set(agent, "Currency", "setValue", "Euro CANARY-ITEM")).ok).toBe(true)
+})
+
+test.each(["Notes", ""])("argument-free accordion actions use its sole item with label %j", async label => {
+  mount(<Accordion.Root aria-label="Sections"><Accordion.Item value="notes">
+    <Accordion.Header><Accordion.Trigger>{label}</Accordion.Trigger></Accordion.Header>
+    <Accordion.Panel>More information</Accordion.Panel>
+  </Accordion.Item></Accordion.Root>)
+  const allow = vi.fn(() => true)
+  const agent = createAgent({ allow })
+  for (const [action, value] of [["open", [label]], ["close", []], ["toggle", [label]]] as const) {
+    expect((await set(agent, "Sections", action)).steps[0]?.changes).toMatchObject([{ value }])
+    expect(allow).toHaveBeenLastCalledWith(expect.objectContaining({ ref: "c1", action, args: [label] }), expect.anything())
+  }
+})
+
+test("accordion setValue opens named items without closing or toggling the others", async () => {
+  const changed = vi.fn()
+  mount(<Accordion.Root aria-label="Sections" multiple onValueChange={changed} defaultValue={["Pinned"]}>
+    {["Pinned", "Shipping notes", "Shipping costs", "Billing notes"].map(label =>
+      <Accordion.Item key={label} value={label}><Accordion.Header><Accordion.Trigger>{label}</Accordion.Trigger></Accordion.Header>
+        <Accordion.Panel>More {label}</Accordion.Panel></Accordion.Item>)}
+  </Accordion.Root>)
+  const allow = vi.fn(() => true)
+  const agent = createAgent({ allow })
+  expect((await set(agent, "Sections", "open")).error?.message).toContain("Pinned, Shipping notes, Shipping costs, Billing notes")
+  expect((await set(agent, "Sections", "setValue", ["Billing", "Shipping"])).error?.message).toContain("Shipping notes, Shipping costs")
+  expect(changed).not.toHaveBeenCalled()
+  expect((await set(agent, "Sections", "setValue", "Billing")).ok).toBe(true)
+  expect((await set(agent, "Sections", "setValue", ["Billing notes", "Shipping notes"])).ok).toBe(true)
+  expect(agent.snapshot()[0].value).toEqual(["Pinned", "Shipping notes", "Billing notes"])
+  expect(changed).toHaveBeenCalledTimes(2)
+  expect(allow.mock.calls).toEqual(["Billing notes", "Shipping notes"].map(label =>
+    [expect.objectContaining({ ref: "c1", action: "open", args: [label] }), expect.anything()]))
+  expect((await set(agent, "Sections", "close", "Billing")).ok).toBe(true)
+  expect((await set(agent, "Sections", "toggle", "Billing")).ok).toBe(true)
+})
+
+test("accordion setValue fails when the page cannot keep two requested items open", async () => {
+  mount(<Accordion.Root aria-label="Sections" defaultValue={["First"]}>
+    {["First", "Second"].map(label => <Accordion.Item key={label} value={label}>
+      <Accordion.Header><Accordion.Trigger>{label}</Accordion.Trigger></Accordion.Header>
+      <Accordion.Panel>More {label}</Accordion.Panel>
+    </Accordion.Item>)}
+  </Accordion.Root>)
+  const agent = createAgent()
+  expect(await set(agent, "Sections", "setValue", ["First", "Second"])).toMatchObject({
+    ok: false, error: { message: 'setValue on Sections (c1) took ["Second"], not ["First","Second"]. It is ["Second"] now.' },
+  })
+})
+
+test("a secret accordion infers its sole item but refuses a partial name without disclosing it", async () => {
+  const root = mount(<Accordion.Root aria-label="Sections" data-agent-secret><Accordion.Item value="notes">
+    <Accordion.Header><Accordion.Trigger>Notes CANARY-ITEM</Accordion.Trigger></Accordion.Header>
+    <Accordion.Panel>More information</Accordion.Panel>
+  </Accordion.Item></Accordion.Root>)
+  const allow = vi.fn(() => true)
+  const agent = createAgent({ allow })
+  const result = await set(agent, "Sections", "setValue", ["Notes"])
+  expect(result.error?.message).toContain("No matching item in Sections")
+  expect(JSON.stringify(result)).not.toContain("CANARY")
+  expect((await set(agent, "Sections", "setValue", "Notes CANARY-ITEM")).ok).toBe(true)
+  const close = await set(agent, "Sections", "close")
+  expect(close.error).toBeUndefined()
+  expect(allow).toHaveBeenLastCalledWith(expect.objectContaining({ action: "close", args: ["Notes CANARY-ITEM"] }), expect.anything())
+  expect(get(root, "button").getAttribute("aria-expanded")).toBe("false")
+  expect(JSON.stringify(close)).not.toContain("CANARY")
+})
+
 test("a click alias opens an accordion item and leaves an already-open panel alone", async () => {
   const changed = vi.fn()
   mount(<Accordion.Root onValueChange={changed}><Accordion.Item value="notes">

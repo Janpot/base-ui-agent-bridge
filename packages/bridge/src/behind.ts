@@ -1,7 +1,7 @@
 // Adapted from UI SDK page/agent/agent.ts at b5468c6.
 import type { Dispatch } from "./dispatch"
 import { click, elements, frame, frames, panelOf, panelReady, shown, task, until } from "./dom"
-import { actionAlias, find, fromPlace, holder } from "./find"
+import { accordionAction, actionAlias, find, fromPlace, holder, itemMatches, itemPlace, scopedPopup, unique } from "./find"
 import { byLinks, portalOf } from "./marks"
 import * as msg from "./messages"
 import type { Entry } from "./scan"
@@ -139,7 +139,7 @@ async function enter(ctx: Dispatch, place: Place, skips: Skips, scope?: string) 
     } else await frame()
   }
   const ready = !!after.length && item.getAttribute(stateAttr) === "true"
-  if (status === "satisfied") return { ready, alreadySelected: true, restore: async () => {} }
+  if (status === "satisfied") return { ready, item, alreadySelected: true, restore: async () => {} }
   if (!after.length) return
   const displaced = before.filter(el => !after.includes(el))
   const restore = async () => {
@@ -175,7 +175,42 @@ async function enter(ctx: Dispatch, place: Place, skips: Skips, scope?: string) 
     }
     await frame()
   }
-  return { ready, alreadySelected: false, restore }
+  return { ready, item, alreadySelected: false, restore }
+}
+
+export async function insideItem(ctx: Dispatch, entry: Entry, step: AgentStep, seen: (entries: Entry[]) => void) {
+  const action = actionAlias(step.action)
+  const arg = step.args?.[0]
+  if (typeof arg !== "string" || (action !== "setValue" && !accordionAction(action) && action !== "press") ||
+      itemMatches(entry, arg).length) return
+  const named = itemPlace(entry, step.ref)
+  if (named.length > 1) msg.fail(msg.ambiguousItem(entry, step.ref, named.map(item => item.label)))
+  if (!named.length) return
+  const item = named[0]
+  const destination = item.selected ? undefined : places([entry]).find(place => place.el === item.el)
+  if (!item.selected && !destination) return
+  const entered = destination && await enter(ctx, destination, new Map())
+  let committed = false
+  try {
+    if (destination && !entered?.ready) return
+    const panel = panelOf(entered?.item ?? item.el)
+    if (!panel) return
+    const entries = listed(ctx).filter(other => [...other.reader.marks.chain(other.found.anchor)].includes(panel))
+    seen(entries)
+    const candidates = entries.filter(other => !other.secret && (other.actions.includes(action) ||
+      (action === "setValue" && other.found.kind === "accordion" && other.actions.includes("open")) ||
+      (action === "press" && holder(other) && other.actions.length)))
+    const exact = candidates.filter(other => itemMatches(other, arg, false).length)
+    const winner = unique(exact.length ? exact : candidates.filter(other => itemMatches(other, arg).length), arg)
+    if (winner) {
+      const matches = itemMatches(winner, arg)
+      if (matches.length > 1) msg.fail(msg.ambiguousItem(winner, arg, matches.map(item => item.label)))
+      committed = true
+      return winner
+    }
+  } finally {
+    if (!committed) await entered?.restore()
+  }
 }
 
 export async function walk(ctx: Dispatch, match?: (entries: Entry[]) => Entry | undefined, scope?: string) {
@@ -220,9 +255,12 @@ export async function walk(ctx: Dispatch, match?: (entries: Entry[]) => Entry | 
 export async function search(ctx: Dispatch, step: AgentStep, seen: (entries: Entry[]) => void) {
   const action = actionAlias(step.action)
   const text = typeof step.args?.[0] === "string" ? step.args[0] : undefined
-  const match = (entries: Entry[]) => find(entries, step.ref, action, text)
+  const match = (entries: Entry[]) => {
+    const entry = find(entries, step.ref, action, text)
+    return entry ? { entry, button: undefined } : scopedPopup(entries, step)
+  }
   const scope = fromPlace(step.ref)
-  const result = await walk(ctx, match, scope?.place)
+  const result = await walk(ctx, entries => match(entries)?.entry, scope?.place)
   seen(result.captures.map(({ entry }) => entry))
   if (ctx.signal?.aborted) msg.fail(msg.cancelled(step.ref, action))
   if (result.routes.length > 1) msg.fail(msg.ambiguousPlaces(scope?.name ?? step.ref, result.routes.map(({ route }) => route.map(each => each.label))) +
@@ -250,7 +288,7 @@ export async function search(ctx: Dispatch, step: AgentStep, seen: (entries: Ent
       if (current) {
         ctx.checkEarlier?.(entries)
         committed = true
-        return { entry: current }
+        return current
       }
     } finally {
       if (!committed) for (const restore of restores.reverse()) await restore()

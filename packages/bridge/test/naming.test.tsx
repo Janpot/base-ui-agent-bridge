@@ -1,4 +1,5 @@
 import { Dialog } from "@base-ui/react/dialog"
+import { Input } from "@base-ui/react/input"
 import { expect, test } from "vitest"
 import { createAgent } from "../src"
 import { until } from "../src/dom"
@@ -30,6 +31,32 @@ test("uses legend before title, content before title, and native button value be
     <button title="Title only"></button>
     <button></button>`)
   expect(createAgent().snapshot().map(({ label }) => label)).toEqual(["Shipping", "Save draft", "Submit form", "Title only", undefined])
+})
+
+test("names text fields by placeholder last and reports colliding placeholders", async () => {
+  const root = mount(<>
+    <button>Search</button>
+    <Input placeholder="  Search models...  " />
+    <textarea placeholder="Search archive" />
+    <Input placeholder="Other name" title="Title name" />
+    <button />
+  </>)
+  get(root, "button:last-child").setAttribute("placeholder", "Ignored")
+  const agent = createAgent()
+  expect(agent.snapshot().map(entry => entry.label)).toEqual(["Search", "Search models...", "Search archive", "Title name", undefined])
+  const step = { ref: "Search", action: "setValue", args: ["vision"] }
+  expect((await agent.act({ steps: [step] })).error?.message).toContain("c2 Search models..., c3 Search archive")
+  expect((await agent.act({ steps: [{ ...step, ref: "Search models" }] })).ok).toBe(true)
+  expect((get(root, "input") as HTMLInputElement).value).toBe("vision")
+})
+
+test("a secret field can use its placeholder as its name without revealing its value", async () => {
+  mount(<Input type="password" placeholder="Access key" defaultValue="CANARY-OLD" />)
+  const agent = createAgent()
+  expect(agent.snapshot()).toMatchObject([{ label: "Access key", value: "[redacted]" }])
+  const result = await agent.act({ steps: [{ ref: "Access key", action: "setValue", args: ["CANARY-NEW"] }] })
+  expect(result.ok).toBe(true)
+  expect(JSON.stringify({ result, snapshot: agent.snapshot() })).not.toContain("CANARY")
 })
 
 test.each(["switch", "checkbox", "radio"])("uses a wrapping label for an unnamed role %s", role => {

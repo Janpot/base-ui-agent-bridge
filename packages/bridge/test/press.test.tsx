@@ -1,5 +1,7 @@
 import { Accordion } from "@base-ui/react/accordion"
+import { Dialog } from "@base-ui/react/dialog"
 import { Menu } from "@base-ui/react/menu"
+import { useState } from "react"
 import { expect, test, vi } from "vitest"
 import { createAgent } from "../src"
 import { escape, frames, until } from "../src/dom"
@@ -211,6 +213,125 @@ test("pressing an accordion item's scoped label opens it on its holder", async (
   expect(result.steps).toMatchObject([{ ref: "c1", changes: [{ component: "accordion", key: "value", value: ["Notes"] }] }])
   expect(get(root, "button").getAttribute("aria-expanded")).toBe("true")
   expect((await agent.act({ steps: [{ ref: "Notes", action: "close" }] })).ok).toBe(true)
+})
+
+test("a scoped checkbox sets the state through its closed menu and asks for the actual press", async () => {
+  const changed = vi.fn()
+  function DisplayOptions() {
+    const [checked, setChecked] = useState(true)
+    return <Menu.Root>
+      <Menu.Trigger>Display options</Menu.Trigger>
+      <Menu.Portal><Menu.Positioner><Menu.Popup>
+        <Menu.CheckboxItem checked={checked} closeOnClick onCheckedChange={next => {
+          changed(next)
+          setChecked(next)
+        }}>Vendor shipments</Menu.CheckboxItem>
+      </Menu.Popup></Menu.Positioner></Menu.Portal>
+    </Menu.Root>
+  }
+  mount(<DisplayOptions />)
+  const allow = vi.fn(() => true)
+  const agent = createAgent({ allow })
+  const step = { ref: "Display options > Vendor", action: "setChecked", args: [false] }
+  const result = await agent.act({ steps: [step] })
+  expect(result.error).toBeUndefined()
+  expect(result.steps[0]?.result).toBe('Pressed "Vendor shipments", after opening c1. c1 is closed now.')
+  expect(allow).toHaveBeenLastCalledWith({
+    ref: "c1", component: "menu", label: "Display options", action: "press", args: ["Vendor shipments"],
+  }, expect.anything())
+  expect((await agent.act({ steps: [step] })).ok).toBe(true)
+  expect(changed).toHaveBeenCalledTimes(1)
+  expect(changed.mock.calls[0][0]).toBe(false)
+  expect(agent.snapshot()[0].open).toBe(false)
+})
+
+test.each(["setValue", "setChecked"])("a scoped radio accepts %s and stays open when designed to", async action => {
+  const changed = vi.fn()
+  mount(<Menu.Root>
+    <Menu.Trigger>Colors</Menu.Trigger>
+    <Menu.Portal><Menu.Positioner><Menu.Popup>
+      <Menu.RadioGroup defaultValue="blue" onValueChange={changed}>
+        <Menu.RadioItem value="blue">Blue</Menu.RadioItem>
+        <Menu.RadioItem value="red" closeOnClick={false}>Red</Menu.RadioItem>
+      </Menu.RadioGroup>
+    </Menu.Popup></Menu.Positioner></Menu.Portal>
+  </Menu.Root>)
+  const agent = createAgent()
+  const args = action === "setChecked" ? [true] : ["Red"]
+  expect((await agent.act({ steps: [{ ref: "Colors > Red", action, args }] })).ok).toBe(true)
+  expect((await agent.act({ steps: [{ ref: "Colors > Red", action: "setChecked", args: [false] }] })).ok).toBe(false)
+  expect(changed).toHaveBeenCalledTimes(1)
+  expect(changed.mock.calls[0][0]).toBe("red")
+  expect(agent.snapshot()[0].open).toBe(true)
+})
+
+test("a scoped dialog opens only when no live section resolves the button", async () => {
+  const closed = vi.fn()
+  const live = vi.fn()
+  const root = mount(<>
+    <section aria-label="Settings"><button onClick={live}>Done</button></section>
+    <Dialog.Root><Dialog.Trigger>Settings</Dialog.Trigger>
+      <Dialog.Portal><Dialog.Popup style={{ position: "fixed", left: 20, top: 20 }}>
+        <Dialog.Title>Details</Dialog.Title><Dialog.Close onClick={closed}>Done</Dialog.Close>
+      </Dialog.Popup></Dialog.Portal>
+    </Dialog.Root>
+  </>)
+  const agent = createAgent()
+  const step = { ref: "Settings > Done", action: "press" }
+  expect((await agent.act({ steps: [step] })).ok).toBe(true)
+  expect(live).toHaveBeenCalledTimes(1)
+  expect(closed).not.toHaveBeenCalled()
+  get(root, "section").hidden = true
+  expect((await agent.act({ steps: [step] })).steps[0]?.result).toBe('Pressed "Done", after opening c2. c2 is closed now.')
+  expect(closed).toHaveBeenCalledTimes(1)
+})
+
+test("a scoped popup names both matching owners before opening either", async () => {
+  const changed = vi.fn()
+  mount(<>
+    {["Account options", "Display options"].map(label => <Menu.Root key={label} onOpenChange={changed}>
+      <Menu.Trigger>{label}</Menu.Trigger>
+      <Menu.Portal><Menu.Positioner><Menu.Popup><Menu.Item>Run</Menu.Item></Menu.Popup></Menu.Positioner></Menu.Portal>
+    </Menu.Root>)}
+  </>)
+  const result = await createAgent().act({ steps: [{ ref: "options > Run", action: "press" }] })
+  expect(result.error?.message).toContain("c1 Account options, c2 Display options")
+  expect(changed).not.toHaveBeenCalled()
+})
+
+test("a scoped popup names both matching buttons and cleans up its own opening", async () => {
+  const changed = vi.fn()
+  mount(<Menu.Root onOpenChange={changed}>
+    <Menu.Trigger>Display</Menu.Trigger>
+    <Menu.Portal><Menu.Positioner><Menu.Popup>
+      <Menu.Item>Vendor shipments</Menu.Item><Menu.Item>Vendor orders</Menu.Item>
+    </Menu.Popup></Menu.Positioner></Menu.Portal>
+  </Menu.Root>)
+  const agent = createAgent()
+  const result = await agent.act({ steps: [{ ref: "Display > Vendor", action: "press" }] })
+  expect(result.error?.message).toContain("Vendor shipments, Vendor orders")
+  expect(changed.mock.calls.map(([open]) => open)).toEqual([true, false])
+  expect(agent.snapshot()[0].open).toBe(false)
+})
+
+test("a scoped secret popup requires the exact button label and redacts its result", async () => {
+  const click = vi.fn()
+  const root = mount(<Menu.Root>
+    <Menu.Trigger>Display</Menu.Trigger>
+    <Menu.Portal><Menu.Positioner><Menu.Popup>
+      <Menu.Item onClick={click}>Vendor CANARY-ITEM</Menu.Item>
+    </Menu.Popup></Menu.Positioner></Menu.Portal>
+  </Menu.Root>)
+  get(root, "button").setAttribute("autocomplete", "cc-name")
+  const agent = createAgent()
+  const press = (name: string) => agent.act({ steps: [{ ref: `Display > ${name}`, action: "press" }] })
+  const miss = await press("Vendor")
+  expect(miss.error?.message).toBe("No matching button in c1.")
+  expect(click).not.toHaveBeenCalled()
+  const result = await press("Vendor CANARY-ITEM")
+  expect(result.ok).toBe(true)
+  expect(click).toHaveBeenCalledTimes(1)
+  expect(JSON.stringify({ miss, result })).not.toContain("CANARY")
 })
 
 test("retries a button that arrives in an open popup without clicking the owner", async () => {

@@ -16,6 +16,149 @@ import { Country } from "./fixtures/popups"
 
 vi.mock("react-dom/client", { spy: true })
 
+function installers(label: string, item = "Homebrew", secret = false) {
+  return <Tabs.Root defaultValue="intro">
+    <Tabs.List aria-label={label} data-agent-secret={secret ? "" : undefined}>
+      <Tabs.Tab value="intro">Intro</Tabs.Tab><Tabs.Tab value="target">{item}</Tabs.Tab>
+    </Tabs.List>
+    <Tabs.Panel value="intro">Getting started</Tabs.Panel><Tabs.Panel value="target">Instructions</Tabs.Panel>
+  </Tabs.Root>
+}
+
+test.each(["open tab", "closed tab", "closed accordion"] as const)("resolves an item within an explicitly named %s", async place => {
+  mount(<>
+    {place === "closed accordion" ? <Accordion.Root aria-label="Platforms">
+      <Accordion.Item value="terminal"><Accordion.Header><Accordion.Trigger>Terminal</Accordion.Trigger></Accordion.Header>
+        <Accordion.Panel>{installers("Install methods")}</Accordion.Panel>
+      </Accordion.Item>
+    </Accordion.Root> : <Tabs.Root defaultValue={place === "open tab" ? "terminal" : "web"}>
+      <Tabs.List aria-label="Platforms"><Tabs.Tab value="web">Web</Tabs.Tab><Tabs.Tab value="terminal">Terminal</Tabs.Tab></Tabs.List>
+      <Tabs.Panel value="web">{installers("Other methods")}</Tabs.Panel>
+      <Tabs.Panel value="terminal">{installers("Install methods")}</Tabs.Panel>
+    </Tabs.Root>}
+  </>)
+  const allow = vi.fn(() => true)
+  const agent = createAgent({ allow })
+  expect((await agent.act({ steps: [{ ref: "Terminal", action: "setValue", args: ["Homebrew"] }] })).steps[0]?.changes)
+    .toContainEqual({ component: "tabs", label: "Install methods", key: "value", value: "Homebrew" })
+  const nested = agent.snapshot().find(entry => entry.label === "Install methods")!
+  expect(allow).toHaveBeenLastCalledWith({
+    ref: nested.ref, component: "tabs", label: "Install methods", action: "setValue", args: ["Homebrew"],
+  }, expect.anything())
+  expect(agent.snapshot()[0].value).toEqual(place === "closed accordion" ? ["Terminal"] : "Terminal")
+})
+
+test("a named place with two matching components names both and restores the previous tab", async () => {
+  mount(<Tabs.Root defaultValue="web">
+    <Tabs.List aria-label="Platforms"><Tabs.Tab value="web">Web</Tabs.Tab><Tabs.Tab value="terminal">Terminal</Tabs.Tab></Tabs.List>
+    <Tabs.Panel value="web">Web instructions</Tabs.Panel>
+    <Tabs.Panel value="terminal">{installers("Install")}{installers("Update")}</Tabs.Panel>
+  </Tabs.Root>)
+  const allow = vi.fn(() => true)
+  const agent = createAgent({ allow })
+  const result = await agent.act({ steps: [{ ref: "Terminal", action: "setValue", args: ["Homebrew"] }] })
+  expect(result.error?.message).toContain('"Homebrew" names 2 components: c2 Terminal > Install, c3 Terminal > Update.')
+  expect(agent.snapshot()[0].value).toBe("Web")
+  expect(allow).toHaveBeenCalledTimes(1)
+  expect(allow).toHaveBeenCalledWith(expect.objectContaining({ label: "Platforms", args: ["Terminal"] }), expect.anything())
+})
+
+test.each(["missing", "ambiguous in one component", "denied", "disabled"] as const)(
+  "keeps the previous tab when a named place lookup is %s", async reason => {
+    mount(<Tabs.Root defaultValue="web">
+      <Tabs.List aria-label="Platforms">
+        <Tabs.Tab value="web">Web</Tabs.Tab><Tabs.Tab value="terminal" disabled={reason === "disabled"}>Terminal</Tabs.Tab>
+      </Tabs.List>
+      <Tabs.Panel value="web">Web instructions</Tabs.Panel>
+      <Tabs.Panel value="terminal">
+        {reason === "ambiguous in one component" ? <select aria-label="Install">
+          <option value="mac">Homebrew for Mac</option><option value="linux">Homebrew for Linux</option>
+        </select> : installers("Install", reason === "missing" ? "Package manager" : "Homebrew")}
+      </Tabs.Panel>
+    </Tabs.Root>)
+    const allow = vi.fn(() => reason !== "denied")
+    const agent = createAgent({ allow })
+    const result = await agent.act({ steps: [{ ref: "Terminal", action: "setValue", args: ["Homebrew"] }] })
+    expect(result.error?.message).toContain(reason === "ambiguous in one component"
+      ? "Homebrew for Mac, Homebrew for Linux" : 'No item "Homebrew" in Platforms')
+    expect(agent.snapshot()[0].value).toBe("Web")
+    expect(allow).toHaveBeenCalledTimes(reason === "disabled" ? 0 : 1)
+  },
+)
+
+test("does not enter either tab when the named place label identifies two items", async () => {
+  mount(<Tabs.Root defaultValue="web">
+    <Tabs.List aria-label="Platforms">
+      <Tabs.Tab value="web">Web</Tabs.Tab><Tabs.Tab value="mac">Terminal</Tabs.Tab><Tabs.Tab value="linux">Términal</Tabs.Tab>
+    </Tabs.List>
+    <Tabs.Panel value="web">Web instructions</Tabs.Panel>
+    <Tabs.Panel value="mac">{installers("Install for Mac")}</Tabs.Panel>
+    <Tabs.Panel value="linux">{installers("Install for Linux")}</Tabs.Panel>
+  </Tabs.Root>)
+  const allow = vi.fn(() => true)
+  const agent = createAgent({ allow })
+  const result = await agent.act({ steps: [{ ref: "Terminal", action: "setValue", args: ["Homebrew"] }] })
+  expect(result.error?.message).toContain('"Terminal" names 2 items in Platforms (c1): Terminal, Términal.')
+  expect(allow).not.toHaveBeenCalled()
+})
+
+test("a named tab with no panel leaves the original item error", async () => {
+  mount(<Tabs.Root defaultValue="terminal">
+    <Tabs.List aria-label="Platforms"><Tabs.Tab value="terminal">Terminal</Tabs.Tab></Tabs.List>
+  </Tabs.Root>)
+  const result = await createAgent().act({ steps: [{ ref: "Terminal", action: "setValue", args: ["Homebrew"] }] })
+  expect(result.error?.message).toContain('No item "Homebrew" in Platforms')
+})
+
+test("a scoped popup can be found inside a closed tab", async () => {
+  const clicked = vi.fn()
+  mount(<Tabs.Root defaultValue="web">
+    <Tabs.List aria-label="Platforms"><Tabs.Tab value="web">Web</Tabs.Tab><Tabs.Tab value="terminal">Terminal</Tabs.Tab></Tabs.List>
+    <Tabs.Panel value="web">Web instructions</Tabs.Panel>
+    <Tabs.Panel value="terminal"><Menu.Root>
+      <Menu.Trigger>Options</Menu.Trigger>
+      <Menu.Portal><Menu.Positioner><Menu.Popup><Menu.Item onClick={clicked}>Install</Menu.Item></Menu.Popup></Menu.Positioner></Menu.Portal>
+    </Menu.Root></Tabs.Panel>
+  </Tabs.Root>)
+  const agent = createAgent()
+  const result = await agent.act({ steps: [{ ref: "Options > Install", action: "press" }] })
+  expect(result.error).toBeUndefined()
+  expect(clicked).toHaveBeenCalledTimes(1)
+  expect(agent.snapshot()[0].value).toBe("Terminal")
+})
+
+test("a named place ignores secret nested items and an outer item keeps precedence", async () => {
+  mount(<Tabs.Root defaultValue="terminal">
+    <Tabs.List aria-label="Platforms"><Tabs.Tab value="terminal">Terminal</Tabs.Tab><Tabs.Tab value="direct">Direct</Tabs.Tab></Tabs.List>
+    <Tabs.Panel value="terminal">
+      {installers("Install", "Direct")}{installers("Private methods", "CANARY-ITEM", true)}
+    </Tabs.Panel>
+    <Tabs.Panel value="direct">Direct instructions</Tabs.Panel>
+  </Tabs.Root>)
+  const allow = vi.fn(() => true)
+  const agent = createAgent({ allow })
+  const install = (item: string) => agent.act({ steps: [{ ref: "Terminal", action: "setValue", args: [item] }] })
+  const miss = await install("CANARY")
+  expect(miss.error?.message).toContain('No item "CANARY" in Platforms')
+  expect(JSON.stringify(miss)).not.toContain("CANARY-ITEM")
+  expect(allow).not.toHaveBeenCalled()
+  expect((await install("Direct")).ok).toBe(true)
+  expect(agent.snapshot()[0].value).toBe("Direct")
+  expect(allow).toHaveBeenCalledWith(expect.objectContaining({ label: "Platforms", args: ["Direct"] }), expect.anything())
+})
+
+test("a secret outer item does not resolve a named place", async () => {
+  mount(<Tabs.Root defaultValue="web">
+    <Tabs.List aria-label="Platforms" data-agent-secret=""><Tabs.Tab value="web">Web</Tabs.Tab><Tabs.Tab value="terminal">CANARY-ITEM</Tabs.Tab></Tabs.List>
+    <Tabs.Panel value="web">Web instructions</Tabs.Panel><Tabs.Panel value="terminal">{installers("Install")}</Tabs.Panel>
+  </Tabs.Root>)
+  const allow = vi.fn(() => true)
+  const agent = createAgent({ allow })
+  const result = await agent.act({ steps: [{ ref: "CANARY", action: "setValue", args: ["Homebrew"] }] })
+  expect(result.ok).toBe(false)
+  expect(JSON.stringify(result)).not.toContain("CANARY-ITEM")
+  expect(allow).not.toHaveBeenCalled()
+})
 
 
 test("queries closed benchmark sections in walk order and restores General refs", async () => {

@@ -1,5 +1,6 @@
 import { expect, test, vi } from "vitest"
 import { Menu } from "@base-ui/react/menu"
+import { Accordion } from "@base-ui/react/accordion"
 import { Tabs } from "@base-ui/react/tabs"
 import { createAgent } from "../src"
 import { frames, until } from "../src/dom"
@@ -88,6 +89,81 @@ test("reports both refs on a label collision and uses action capability to break
   root.innerHTML = '<button>Admin</button><label>Admin<input type="checkbox"></label>'
   expect((await agent.act({ steps: [{ ref: "Admin", action: "setChecked", args: [true] }] })).ok).toBe(true)
   expect((get(root, "input") as HTMLInputElement).checked).toBe(true)
+})
+
+test("prefers native setValue over a press alias and names both native takers in a tie", async () => {
+  const root = html('<button>Category</button><select aria-label="Category"><option>All</option><option>Coffee</option></select>')
+  const click = vi.fn()
+  get(root, "button").onclick = click
+  const allow = vi.fn(() => true)
+  const agent = createAgent({ allow })
+  const step = { ref: "Category", action: "setValue", args: ["Coffee"] }
+  expect((await agent.act({ steps: [step] })).steps[0]).toMatchObject({ ref: "c2" })
+  expect(allow).toHaveBeenLastCalledWith({ ref: "c2", component: "select", label: "Category", action: "setValue", args: ["Coffee"] },
+    expect.anything())
+  root.insertAdjacentHTML("beforeend", '<input aria-label="Category">')
+  expect((await agent.act({ steps: [step] })).error?.message).toContain('"Category" names 2 components: c2 Category, c3 Category.')
+  expect(allow).toHaveBeenCalledTimes(1)
+  expect(click).not.toHaveBeenCalled()
+})
+
+test("a whole-word item ref opens its accordion only when the item is unique", async () => {
+  const root = mount(<Accordion.Root aria-label="Syntax" multiple>
+    {["Strings & Literals 6", "Strings & Constants 3"].map(label =>
+      <Accordion.Item key={label} value={label}><Accordion.Header><Accordion.Trigger>{label}</Accordion.Trigger></Accordion.Header>
+        <Accordion.Panel>More {label}</Accordion.Panel></Accordion.Item>)}
+  </Accordion.Root>)
+  const agent = createAgent()
+  const press = (ref: string) => agent.act({ steps: [{ ref, action: "press" }] })
+  expect((await press("Strings & Literals")).steps[0]?.changes).toMatchObject([{ value: ["Strings & Literals 6"] }])
+  expect((await press("Strings")).error?.message).toContain("Strings & Literals 6, Strings & Constants 3")
+  expect([...root.querySelectorAll("button")].map(el => el.getAttribute("aria-expanded"))).toEqual(["true", "false"])
+})
+
+test("an exact item ref wins over a partial item ref in a different holder", async () => {
+  mount(<>
+    {["Homebrew setup", "Homebrew"].map((label, index) => <Tabs.Root key={label} defaultValue="intro">
+      <Tabs.List aria-label={`Methods ${index}`}><Tabs.Tab value="intro">Intro</Tabs.Tab><Tabs.Tab value="target">{label}</Tabs.Tab></Tabs.List>
+    </Tabs.Root>)}
+  </>)
+  const agent = createAgent()
+  const press = (ref: string) => agent.act({ steps: [{ ref, action: "press" }] })
+  expect((await press("Homebrew")).steps[0]?.ref).toBe("c2")
+  expect((await press("Home")).ok).toBe(false)
+  expect((await press("Intro")).error?.message).toContain("c1 Methods 0, c2 Methods 1")
+})
+
+test("an existing kind ref wins over a whole-word item in another holder", async () => {
+  mount(<>
+    <Tabs.Root defaultValue="interface">
+      <Tabs.List><Tabs.Tab value="interface">Interface</Tabs.Tab><Tabs.Tab value="syntax">Syntax</Tabs.Tab></Tabs.List>
+    </Tabs.Root>
+    <Accordion.Root aria-label="Interface">
+      <Accordion.Item value="tabs"><Accordion.Header><Accordion.Trigger>Tabs 3</Accordion.Trigger></Accordion.Header>
+        <Accordion.Panel>More about tabs</Accordion.Panel>
+      </Accordion.Item>
+    </Accordion.Root>
+  </>)
+  const agent = createAgent()
+  const result = await agent.act({ steps: [{ ref: "tabs", action: "setValue", args: ["Syntax"] }] })
+  expect(result.steps[0]?.changes).toMatchObject([{ component: "tabs", value: "Syntax" }])
+})
+
+test("a partial item ref ignores a secret holder and names two public holders", async () => {
+  mount(<>
+    {["Coffee East", "Coffee West", "Coffee CANARY-ITEM"].map((item, index) => <Tabs.Root key={item} defaultValue="intro">
+      <Tabs.List aria-label={`Methods ${index}`} data-agent-secret={index === 2 ? "" : undefined}>
+        <Tabs.Tab value="intro">Intro</Tabs.Tab><Tabs.Tab value="target">{item}</Tabs.Tab>
+      </Tabs.List>
+    </Tabs.Root>)}
+  </>)
+  const agent = createAgent()
+  const press = (ref: string) => agent.act({ steps: [{ ref, action: "press" }] })
+  const tie = await press("Coffee")
+  expect(tie.error?.message).toContain("c1 Methods 0, c2 Methods 1")
+  expect(JSON.stringify(tie)).not.toContain("CANARY")
+  expect((await press("CANARY")).ok).toBe(false)
+  expect(agent.snapshot().slice(0, 3).map(entry => entry.value)).toEqual(["Intro", "Intro", "[redacted]"])
 })
 
 test("resolves a tie to a button when it is the sole trigger of the other candidates", () => {

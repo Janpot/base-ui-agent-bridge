@@ -2,13 +2,15 @@
 import { Dispatch } from "./dispatch"
 import type { Ask, Attribute, WrittenValue } from "./dispatch"
 import { describe, listings } from "./describe"
+import { insideItem } from "./behind"
 import { frames, task } from "./dom"
 import type { Settling } from "./dom"
-import { actionAlias, find, fromPlace, innermost, openOwner } from "./find"
+import { actionAlias, find, fromPlace, innermost, openOwner, scopedPopup } from "./find"
 import * as msg from "./messages"
 import { Marks } from "./marks"
 import { expectation, perform } from "./perform"
 import { ApprovalTimeout } from "./permissions"
+import { press } from "./press"
 import { brief, fold, same } from "./text"
 import type { Entry, Scanner } from "./scan"
 import type { ActResult, AgentChange, AgentStep, StepResult } from "./types"
@@ -18,7 +20,8 @@ const keys = ["value", "checked", "open", "row"] as const
 const indexed = (entries: Entry[]) => new Map(entries.map(entry => [entry.ref, entry]))
 type RecordOfStep = { step: StepResult; changes: { entry: Entry; change: AgentChange }[]; gone: Entry[] }
 type LostChange = { step: number; entry: Entry; now: unknown }
-type Search = (ctx: Dispatch, step: AgentStep, seen: (entries: Entry[]) => void) => Promise<{ entry?: Entry; outline?: string; skipped?: string }>
+type Search = (ctx: Dispatch, step: AgentStep, seen: (entries: Entry[]) => void) =>
+  Promise<{ entry?: Entry; button?: string; outline?: string; skipped?: string }>
 
 function capture(entries: Entry[], map: Map<string, Entry>) {
   for (const entry of listed(entries)) if (!map.has(entry.ref)) map.set(entry.ref, entry)
@@ -43,15 +46,19 @@ async function resolveTarget(ctx: Dispatch, step: AgentStep, prior: Map<string, 
     entries = ctx.scanner.scan()
   }
   for (const entry of prior.values()) visited.set(entry.ref, entry)
-  if (target) return { entry: target, step }
+  const seen = (entries: Entry[]) => capture(entries, firstFound)
+  const inside = (entry: Entry) => insideItem(ctx, entry, step, seen)
+  if (target) return { entry: await inside(target) ?? target, step }
   if (action === "press" && !step.args?.length) {
     const owner = openOwner(entries, step.ref)
     if (owner) return { entry: owner, step: { ...step, args: [step.ref] } }
   }
   const hidden = entries.find(entry => entry.ref && entry.ref === step.ref && !entry.listed)
   if (hidden) msg.fail(hidden.hidden ? msg.hidden(step.ref) : msg.unavailable(step.ref))
-  const looked = await search?.(ctx, step, entries => capture(entries, firstFound))
-  if (looked?.entry) return { entry: looked.entry, step }
+  const popup = scopedPopup(entries, step)
+  if (popup) return { ...popup, step }
+  const looked = await search?.(ctx, step, seen)
+  if (looked?.entry) return { entry: looked.button ? looked.entry : await inside(looked.entry) ?? looked.entry, button: looked.button, step }
 
   const open = innermost(entries)
   const scope = fromPlace(step.ref)
@@ -117,7 +124,9 @@ export async function act(scanner: Scanner, settling: Settling, input: { steps: 
       const firstFound = new Map(prior)
       const resolved = await resolveTarget(ctx, step, prior, firstFound, visited, search)
       target = resolved.entry
-      const performed = await perform(ctx, target, resolved.step)
+      const performed = resolved.button
+        ? await press(ctx, target, [resolved.button], resolved.step)
+        : await perform(ctx, target, resolved.step)
       // Verify again after a settle even if the driver already settled before its initial read.
       if (ctx.postcondition) {
         settling.touch()

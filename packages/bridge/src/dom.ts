@@ -85,7 +85,8 @@ export class Reader {
       sources(labelsOf(el)) || (legend && sources([legend])) || (wrap && sources([wrap])) ||
       (useContent && el.matches(byContent) && this.textOf(el, undefined, true)) ||
       (el instanceof HTMLInputElement && !this.marks.secret(el) && el.matches('[type=button],[type=submit]') && el.value) ||
-      el.getAttribute("title") || "").slice(0, 80)
+      compact(el.getAttribute("title") ?? "") ||
+      (el.matches("input,textarea") && el.getAttribute("placeholder")) || "").slice(0, 80)
   }
 }
 
