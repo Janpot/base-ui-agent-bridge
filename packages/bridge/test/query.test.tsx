@@ -114,6 +114,41 @@ test.each([50, 51])("paginates %s matching items after filtering, with an exact 
   }])
 })
 
+test("counts links in unfiltered listings and queries them by kind and name", async () => {
+  html(`<a href="#details" aria-label="Read details">Details</a>
+    <a href="#hidden" hidden>Hidden link</a>
+    <a href="#private" data-agent-hidden>Private link</a>
+    <a href="#button" role="button">Action</a>
+    <span role="link" aria-label="Help desk">Help</span><button>Apply</button>`)
+  const agent = createAgent()
+  const links = { ref: "links", component: "links", more: 2, use: "query", actions: [] }
+  const compact = [
+    { ref: "c1", component: "button", label: "Action", actions: ["press"] },
+    { ref: "c2", component: "button", label: "Apply", actions: ["press"] },
+    links,
+  ]
+  expect(agent.snapshot()).toEqual(compact)
+  expect(await agent.query({ closed: true })).toEqual(compact)
+  const details = { ref: "l1", component: "link", label: "Read details", actions: ["press"] }
+  const help = { ref: "l2", component: "link", label: "Help desk", actions: ["press"] }
+  expect(await agent.query({ kind: "link" })).toEqual([details, help])
+  expect(await agent.query({ text: "details" })).toEqual([details])
+  expect(await agent.query({ text: "det" })).toEqual([])
+})
+
+test("counts hundreds of links without using the control cap or shifting control refs", async () => {
+  const root = html(`${'<a href="#help">Help</a>'.repeat(120)}${'<button>Apply</button>'.repeat(101)}`)
+  const agent = createAgent()
+  const snapshot = agent.snapshot()
+  expect(snapshot.slice(0, 100).map(entry => entry.ref)).toEqual(Array.from({ length: 100 }, (_, i) => `c${i + 1}`))
+  expect(snapshot.slice(100)).toEqual([more(1), { ref: "links", component: "links", more: 120, use: "query", actions: [] }])
+  expect(await agent.query({ kind: "link" })).toMatchObject([
+    ...Array.from({ length: 100 }, () => ({ component: "link" })), more(20),
+  ])
+  root.insertAdjacentHTML("afterbegin", '<a href="#late">Late link</a>')
+  expect(agent.snapshot()[0]).toMatchObject({ ref: "c1", component: "button" })
+})
+
 test.each([{}, { closed: false }, { text: "", kind: "", within: "" }])("returns a shape error for an empty search %j", async input => {
   expect(await createAgent().query(input)).toEqual({
     error: "query takes text, within, kind or closed. snapshot lists what is on the page.",

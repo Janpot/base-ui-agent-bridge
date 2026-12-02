@@ -1,8 +1,9 @@
-import { backdrops, elements, guarded, Reader, shown } from "./dom"
+import { backdrops, elements, guarded, popupLink, Reader, shown } from "./dom"
 import { byLinks, Marks, menuTrigger, portalOf } from "./marks"
 import { identity, rowOf, sectionsOf } from "./describe"
 import { button } from "./drivers/button"
 import { controls } from "./drivers/controls"
+import { link } from "./drivers/link"
 import { menu } from "./drivers/menu"
 import { dialog, dialogPopup } from "./drivers/dialog"
 import { single } from "./drivers/driver"
@@ -41,6 +42,7 @@ export interface Entry {
 type Identity = { node: WeakRef<HTMLElement>; ref: string; key: string }
 export class Scanner {
   private count = 0
+  private linkCount = 0
   private cached?: { entries: Entry[]; marks: Marks }
   private readonly refs = new WeakMap<HTMLElement, string>()
   private readonly identities = new Map<string, Identity>()
@@ -82,9 +84,10 @@ export class Scanner {
     }
     for (const group of found) {
       group.buttons = group.driver.buttons?.(group.found, claimed) ?? []
-      for (const el of group.buttons) claimed.add(el)
+      for (const el of group.buttons) if (!popupLink(el)) claimed.add(el)
     }
     pass(button)
+    pass(link)
 
     for (const { found: group } of found) {
       if (group.parts.some(el => marks.secret(el))) this.secrets.add(group.anchor)
@@ -129,7 +132,7 @@ export class Scanner {
     const disabled = gates.some(guarded)
     const rawItems = driver.items?.(group, reader)
     const choices = rawItems?.filter(each => !marks.hidden(each.el) && (secret || !marks.privateText(each.el)))
-    const row = rowOf(group, reader)
+    const row = driver === link ? {} : rowOf(group, reader)
     // An unnamed secret Select trigger can contain the selected item's label.
     const name = group.named && reader.nameOf(group.named, { useContent: !(secret && (driver === select || group.kind === "combobox")), naming: group.kind === "combobox" && !!group.popup })
     const placeholderName = !name && !secret && driver === text
@@ -144,7 +147,8 @@ export class Scanner {
       found: group, driver, ref: this.refs.get(group.anchor) ?? "", label, placeholderName,
       row: row.row, rowText: row.text, sections: sectionsOf(group, reader), state: driver.read(group, reader),
       items: choices, rawItems, rawButtons: buttons, buttons: buttons.filter(el => !marks.hidden(el) && !marks.privateText(el))
-        .map(el => ({ el, label: reader.textOf(el) || reader.nameOf(el) })).filter(each => each.label),
+        .map(el => ({ el, label: popupLink(el) ? reader.nameOf(el) : reader.textOf(el) || reader.nameOf(el) }))
+        .filter(each => each.label),
       text: help, actions, gates, confirm: marks.confirm([group.anchor]),
       disabled, covered: !!cover && !group.parts.some(part => cover.contains(part)) && !group.parts.includes(marks.owner(cover)!),
       hidden, listed, secret, reader,
@@ -158,7 +162,7 @@ export class Scanner {
       const key = identity(entry)
       if (!entry.ref) {
         const retired = entry.secret ? undefined : this.retired.get(key)
-        entry.ref = retired?.shift() ?? `c${++this.count}`
+        entry.ref = retired?.shift() ?? (entry.driver === link ? `l${++this.linkCount}` : `c${++this.count}`)
         if (retired && !retired.length) this.retired.delete(key)
         this.refs.set(anchor, entry.ref)
       }

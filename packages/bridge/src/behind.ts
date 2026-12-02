@@ -2,7 +2,7 @@
 import type { Dispatch } from "./dispatch"
 import { click, elements, frame, frames, panelReady, shown, task, until } from "./dom"
 import { expandingPanels } from "./drivers/driver"
-import { accordionAction, actionAlias, availableAlias, find, findInOwner, fromPlace, itemMatches, itemPlace, scopedPopup, unique } from "./find"
+import { accordionAction, actionAlias, availableAlias, find, findInOwner, findLink, fromPlace, itemMatches, itemPlace, scopedPopup, unique } from "./find"
 import { byLinks, portalOf } from "./marks"
 import * as msg from "./messages"
 import type { Entry } from "./scan"
@@ -14,12 +14,17 @@ interface Capture { entry: Entry; path: string[] }
 type Skips = Map<string, string>
 
 const selected = (entry: Entry) => entry.items?.filter(each => each.selected).map(each => each.el) ?? []
+// Clicking a NavigationMenu trigger rendered as a link can change routes.
+const canReveal = (entry: Entry, trigger: HTMLElement) =>
+  entry.found.kind !== "navigation-menu" || !trigger.closest("a[href]")
+
 export function places(entries: Entry[], known = new Set<string>()): Place[] {
   return entries.filter(entry => entry.driver.panels && entry.actions.length && !known.has(entry.ref) && !entry.secret)
     .flatMap(entry => {
       const current = selected(entry)
+      if (current.some(el => !canReveal(entry, el))) return []
       const replacing = !entry.driver.panels!.exit || current.length > 0
-      return entry.items!.filter(item => !item.selected && !item.disabled && !entry.reader.marks.confirm([
+      return entry.items!.filter(item => !item.selected && !item.disabled && canReveal(entry, item.el) && !entry.reader.marks.confirm([
         entry.found.anchor, item.el, ...current,
       ])).map(item => ({ ref: entry.ref, label: item.label, el: item.el, replacing }))
     })
@@ -74,7 +79,8 @@ function placeName(entry: Entry, el: HTMLElement) {
 }
 
 function skipOutsidePopup(front: ReturnType<typeof frontPopup>, target: HTMLElement, place: string, skips: Skips, { restoring = false } = {}) {
-  if (front && !front.el.contains(target)) {
+  if (front && !front.el.contains(target) &&
+    !(front.entry.found.kind === "navigation-menu" && front.entry.found.members?.includes(target))) {
     const { entry: popup } = front
     skips.set(msg.skippedForPopup(place, popup.secret ? popup.found.kind : popup.label ?? popup.found.kind, restoring), place)
     return true
@@ -84,6 +90,7 @@ function skipOutsidePopup(front: ReturnType<typeof frontPopup>, target: HTMLElem
 
 function skipUnsafeClick(ctx: Dispatch, entry: Entry, target: HTMLElement, displacing: (el: HTMLElement) => boolean,
   skips: Skips, { restoring = false } = {}) {
+  if (!canReveal(entry, target) || selected(entry).some(el => !canReveal(entry, el))) return true
   const place = placeName(entry, target)
   if (skipOutsidePopup(frontPopup(ctx.listed()), target, place, skips, { restoring })) return true
   const draft = entry.rawItems?.find(item => item.selected && displacing(item.el) && edited(item.el))
@@ -249,7 +256,7 @@ export async function walk(ctx: Dispatch, match?: (entries: Entry[], item: HTMLE
           const path = next.map(each => each.label)
           const entries = ctx.listed()
           const revealed = entries.filter(entry => !previous.has(entry.ref))
-          const labels = revealed.flatMap(entry => entry.label ?? [])
+          const labels = revealed.flatMap(entry => entry.found.kind !== "link" ? entry.label ?? [] : [])
           if (labels.length) outline.push({ path: path.join(" > "), labels })
           for (const entry of revealed) if (!captures.has(entry.ref)) captures.set(entry.ref, { entry, path })
           const found = { route: next, revealed }
@@ -274,7 +281,7 @@ export async function search(ctx: Dispatch, step: AgentStep, seen: (entries: Ent
   const action = actionAlias(step.action)
   const text = typeof step.args?.[0] === "string" ? step.args[0] : undefined
   const exact = (entries: Entry[]) => {
-    const entry = find(entries, step.ref, action, { text })
+    const entry = find(entries, step.ref, action, { text }) ?? (action === "press" ? findLink(entries, step.ref) : undefined)
     if (entry && !itemPanel(entry, step).length) return entry
   }
   const near = (entries: Entry[]) => find(entries, step.ref, action, { text, near: true })

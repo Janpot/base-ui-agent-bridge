@@ -1,7 +1,7 @@
 // Adapted from UI SDK page/agent/agent.ts at b5468c6.
 import { act } from "./act"
 import { places } from "./behind"
-import { closedOf, listings, moreOf } from "./describe"
+import { closedOf, linkTrailer, listings, moreOf } from "./describe"
 import { Settling } from "./dom"
 import { cancelled, malformed } from "./messages"
 import { asAgent, asking } from "./permissions"
@@ -62,7 +62,8 @@ export function createAgent(options: { allow?: Allow; timeout?: number } = {}): 
     query: input => runQuery(input),
     tools: agentTools,
     snapshot() {
-      const entries = scanner.scan({ fresh: true }).filter(entry => entry.listed)
+      const scan = scanner.scan({ fresh: true })
+      const entries = scan.filter(entry => entry.listed && entry.found.kind !== "link")
       const listed = listings(entries)
       const closed = places(entries).map(place => place.label)
       const open = listed.filter(entry => entry.open)
@@ -71,6 +72,7 @@ export function createAgent(options: { allow?: Allow; timeout?: number } = {}): 
         ...listed.filter(entry => kept.has(entry)),
         ...(listed.length > 100 ? [moreOf(listed.length - 100)] : []),
         ...(closed.length ? [closedOf(closed)] : []),
+        ...linkTrailer(scan),
       ]
     },
   }

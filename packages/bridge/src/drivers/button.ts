@@ -1,13 +1,17 @@
 import { press } from "../press"
-import { elements, popupSelector } from "../dom"
+import { buttonSelector, elements, linkSelector, popupLink, popupSelector, shown } from "../dom"
 import { single } from "./driver"
 import type { Driver, Found } from "./driver"
 
-const buttonSelector = "button,[role=button],input[type=submit],input[type=button]"
 export function popupButtons({ popup }: Found, claimed: ReadonlySet<Element>) {
-  return popup ? elements(popup, `${buttonSelector},[role^=menuitem]`).filter(el =>
-    !claimed.has(el) && el.closest(popupSelector) === popup &&
-    !el.matches('[role^=menuitem][aria-haspopup=menu]')) : []
+  if (!popup) return []
+  return elements(popup, `${buttonSelector},[role^=menuitem],${linkSelector}`).filter(el => {
+    const owner = el.closest(popupSelector)
+    // NavigationMenu content is no ARIA popup: it takes what no popup nested in it owns.
+    const own = owner === popup || (!popup.matches(popupSelector) && (!owner || !popup.contains(owner)))
+    return !claimed.has(el) && own && !el.matches('[role^=menuitem][aria-haspopup=menu]') &&
+      (!popupLink(el) || shown(el, { seen: true }))
+  })
 }
 export const button: Driver = {
   selector: buttonSelector,

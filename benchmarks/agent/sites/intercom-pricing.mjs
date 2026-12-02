@@ -33,9 +33,9 @@ export default {
     }
   },
   golden: { steps: [
-    // The pricing cards and the calculator both have a "Pay annually" switch. A ref is a position on the page:
-    // it moved from c26 when the two sliders above it became components.
-    { ref: "c28", action: "setChecked", args: [false] },
+    // Both the pricing cards and the calculator have a "Pay annually" switch.
+    // Grouping the header navigation moved the calculator switch from c28.
+    { ref: "c26", action: "setChecked", args: [false] },
     { ref: "Add a seat", action: "press" },
     { ref: "Essential", action: "setValue", args: ["Advanced"] },
     { ref: "Compare all plan features", action: "setOpen", args: [true] },

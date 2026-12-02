@@ -27,13 +27,13 @@ export default {
   },
   golden: {
     steps: [
-      // Both billing switches are named Yearly and share state.
-      { ref: "c17", action: "setChecked", args: [false] },
-      // The bridge also matches Teams against the Unlimited sub-teams popover triggers.
-      { ref: "c75", action: "setOpen", args: [false] },
+      // Both billing switches are named Yearly and share state. Grouping the header navigation moved this one from c17.
+      { ref: "c13", action: "setChecked", args: [false] },
+      // Teams also matches the Unlimited sub-teams popover triggers. Grouping the header navigation moved this ref from c75.
+      { ref: "c71", action: "setOpen", args: [false] },
       { ref: "Advanced features", action: "setOpen", args: [false] },
-      // The plan card and comparison row both have a Round-robin scheduling trigger.
-      { ref: "c19", action: "setOpen", args: [true] },
+      // Both the plan card and comparison row have this trigger. Grouping the header navigation moved the card ref from c19.
+      { ref: "c15", action: "setOpen", args: [true] },
     ],
   },
   limits: [

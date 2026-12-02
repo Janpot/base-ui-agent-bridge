@@ -1,6 +1,8 @@
+import { useState } from "react"
 import { expect, test, vi } from "vitest"
 import { Menu } from "@base-ui/react/menu"
 import { Accordion } from "@base-ui/react/accordion"
+import { NavigationMenu } from "@base-ui/react/navigation-menu"
 import { Tabs } from "@base-ui/react/tabs"
 import { createAgent } from "../src"
 import { frames, until } from "../src/dom"
@@ -539,6 +541,45 @@ test("a standalone button with no matching press text leaves setValue to the sea
   const result = await createAgent().act({ steps: [{ ref: "Search", action: "setValue", args: ["vision"] }] })
   expect(result.steps[0]?.ref).toBe("c2")
   expect(button).not.toHaveBeenCalled()
+})
+
+test.each([false, true])("preserves the live search field during look-behind with a navigation link (active: %s)", async active => {
+  const search = vi.fn()
+  const navigate = vi.fn()
+  function Catalog() {
+    const [left, setLeft] = useState(false)
+    return <>
+      <button aria-label="Search" onClick={search}>Search ⌘ K</button>
+      <NavigationMenu.Root defaultValue={active ? "rankings" : null}>
+        <NavigationMenu.List style={{ display: "flex", gap: 120 }}>
+          <NavigationMenu.Item value="rankings">
+            <NavigationMenu.Trigger nativeButton={false} render={<a href="/rankings" onClick={event => {
+              event.preventDefault()
+              navigate()
+              setLeft(true)
+            }} />}>Rankings</NavigationMenu.Trigger>
+            <NavigationMenu.Content>Ranking links</NavigationMenu.Content>
+          </NavigationMenu.Item>
+          <NavigationMenu.Item value="docs">
+            <NavigationMenu.Trigger>Docs</NavigationMenu.Trigger>
+            <NavigationMenu.Content>Documentation links</NavigationMenu.Content>
+          </NavigationMenu.Item>
+        </NavigationMenu.List>
+        <NavigationMenu.Portal><NavigationMenu.Positioner><NavigationMenu.Popup>
+          <NavigationMenu.Viewport />
+        </NavigationMenu.Popup></NavigationMenu.Positioner></NavigationMenu.Portal>
+      </NavigationMenu.Root>
+      {!left && <input placeholder="Search models..." />}
+    </>
+  }
+  const root = mount(<Catalog />)
+  const result = await createAgent().act({ steps: [{ ref: "Search", action: "setValue", args: ["vision"] }] })
+  expect(result.error).toBeUndefined()
+  expect(result.ok).toBe(true)
+  expect(get(root, "input")).toHaveProperty("value", "vision")
+  expect(search).not.toHaveBeenCalled()
+  expect(navigate).not.toHaveBeenCalled()
+  expect(get(root, 'a[href="/rankings"]').getAttribute("aria-expanded")).toBe(String(active))
 })
 
 test("expect resolves whole words of a component label and requires a complete section name", async () => {

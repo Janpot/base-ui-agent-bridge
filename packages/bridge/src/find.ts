@@ -1,6 +1,6 @@
 // Adapted from UI SDK page/agent/agent.ts at b5468c6.
 import { compact, fold, wordsMatch, wordsOf, brief } from "./text"
-import { labelsOf, reach, shown } from "./dom"
+import { labelsOf, popupLink, reach, shown } from "./dom"
 import * as msg from "./messages"
 import { byLinks } from "./marks"
 import type { Entry } from "./scan"
@@ -121,7 +121,8 @@ export function itemPlace(entry: Entry, ref: string) {
 
 export function find(entries: Entry[], ref: string, action = "", { text, near = false }: { text?: string; near?: boolean } = {}) {
   ref = compact(ref)
-  const live = entries.filter(entry => entry.listed)
+  const components = entries.filter(entry => entry.found.kind !== "link")
+  const live = components.filter(entry => entry.listed)
   const scope = fromPlace(ref)
   if (scope) {
     const literal = choose(live.filter(entry => near ? exact(entry.label, ref) : exactLabel(entry, ref)), ref, action, text)
@@ -142,8 +143,20 @@ export function find(entries: Entry[], ref: string, action = "", { text, near = 
       if (match) return match
     }
   }
-  if (!near && entries.some(entry => entry.hidden && (entry.ref === ref ||
+  if (!near && components.some(entry => entry.hidden && (entry.ref === ref ||
     hiddenNames(entry).some(label => exact(compact(label ?? ""), ref))))) msg.fail(msg.hidden(ref))
+}
+
+export function findLink(entries: Entry[], ref: string) {
+  ref = compact(ref)
+  const links = entries.filter(entry => entry.found.kind === "link" && entry.listed)
+  const exact = links.find(entry => entry.ref === ref) ?? unique(links.filter(entry => exactLabel(entry, ref)), ref)
+  if (exact) return exact
+  const scope = fromPlace(ref)
+  const candidates = scope ? links.filter(entry => section(entry, scope.place, false)) : links
+  const name = scope?.name ?? ref
+  return unique(candidates.filter(entry => exactLabel(entry, name)), ref) ??
+    unique(candidates.filter(entry => wordsMatch(entry.label ?? "", name)), ref)
 }
 
 // Reader.nameOf omits hidden names. Use them only to give the hidden-target error.
@@ -159,7 +172,7 @@ function hiddenNames(entry: Entry) {
 export function findInOwner(live: Entry[], { place, name }: { place: string; name: string },
   action: string, { text, near }: { text?: string; near: boolean }) {
   const within = (owner: Entry) => live.filter(entry =>
-    entry !== owner && owner.found.parts.some(part => part.contains(entry.found.anchor)))
+    entry !== owner && entry.found.kind !== "link" && owner.found.parts.some(part => part.contains(entry.found.anchor)))
   const owners = live.filter(entry =>
     ((near ? labelled(entry, place) : exactLabel(entry, place)) || kindMatches(entry.found.kind, place)) &&
     (!action || !entry.driver.popupPress || within(entry).length))
@@ -192,7 +205,8 @@ export function innermost(entries: Entry[]) {
 
 export function openOwner(entries: Entry[], label: string) {
   const candidates = innermost(entries).filter(entry => entry.buttons.some(button =>
-    exact(button.label, label) && shown(button.el, { seen: true }) && reach(button.el, { scroll: false }).ok))
+    !popupLink(button.el) && exact(button.label, label) && shown(button.el, { seen: true }) &&
+    reach(button.el, { scroll: false }).ok))
   return candidates.length === 1 ? candidates[0] : undefined
 }
 
@@ -201,7 +215,7 @@ const buttonText = (entry: Entry, el: HTMLElement) => entry.reader.textOf(el) ||
 export function matchPress(entry: Entry, text: unknown, { scoped = false } = {}) {
   const trigger = entry.found.trigger
   const own = !scoped && trigger && (!entry.state.open || standalonePress(entry))
-    ? [{ el: trigger, label: buttonText(entry, trigger) }] : []
+    ? [{ el: trigger, label: entry.found.kind === "link" ? entry.label ?? "" : buttonText(entry, trigger) }] : []
   const buttons = [...entry.buttons, ...own]
   if (text === undefined) return { buttons, match: own[0] }
   const query = String(text)
@@ -213,7 +227,9 @@ export function matchPress(entry: Entry, text: unknown, { scoped = false } = {})
     let position = 0
     return rest.length && first === asked[0] && rest.every(word => (position = asked.indexOf(word, position + 1)) > 0)
   })
-  const matches = exact.length ? exact : near.length ? near : loose
+  const matchesAtTier = exact.length ? exact : near.length ? near : loose
+  const controls = matchesAtTier.filter(button => !popupLink(button.el))
+  const matches = controls.length ? controls : matchesAtTier
   if (matches.length > 1) msg.fail(msg.ambiguousButton(entry, query, matches.length, scoped ? matches.map(button => button.label) : undefined))
   return { buttons, match: matches[0] }
 }

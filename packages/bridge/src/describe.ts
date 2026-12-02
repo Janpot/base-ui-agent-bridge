@@ -1,6 +1,6 @@
 // Adapted from UI SDK page/observe/registry.ts and page/agent/agent.ts at b5468c6.
 import { labelsOf } from "./dom"
-import { byLinks } from "./marks"
+import { byLinks, navigationTrigger } from "./marks"
 import type { Reader } from "./dom"
 import { brief } from "./text"
 import type { Found } from "./drivers/driver"
@@ -21,7 +21,7 @@ export function sectionsOf(found: Found, reader: Reader) {
     if (!found.trigger) return []
   }
   return [...reader.marks.chain(found.anchor)].slice(1).reverse()
-    .filter(el => el.matches("[role=tabpanel],[role=region],[role=group],fieldset,section"))
+    .filter(el => el.matches(`[role=tabpanel],[role=region],[role=group],fieldset,section,${navigationTrigger}`))
     .map(el => reader.nameOf(el)).filter(Boolean)
 }
 
@@ -46,6 +46,11 @@ export function describe(entry: Entry): AgentComponent {
   if (text.length) listing.text = secret ? ["[redacted]"] : text
   if (buttons.length && !secret) listing.buttons = buttons.map(button => button.label)
   return listing
+}
+
+export function linkTrailer(entries: Entry[]): AgentComponent[] {
+  const count = entries.filter(entry => entry.listed && entry.found.kind === "link" && !entry.disabled && !entry.covered).length
+  return count ? [{ ref: "links", component: "links", more: count, use: "query", actions: [] }] : []
 }
 
 export const moreOf = (more: number): AgentComponent => ({ ref: "more", component: "more", more, use: "query", actions: [] })

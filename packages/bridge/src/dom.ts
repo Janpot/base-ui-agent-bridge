@@ -17,6 +17,9 @@ export function shown(el: HTMLElement, { seen = false } = {}) {
   return true
 }
 
+export const linkSelector = "a[href]:not([role=button]),[role=link]"
+export const buttonSelector = "button,[role=button],input[type=submit],input[type=button]"
+export const popupLink = (el: HTMLElement) => el.matches(linkSelector) && !el.matches(`${buttonSelector},[role^=menuitem]`)
 export const popupSelector = '[role=menu],[role=dialog],[role=alertdialog],[role=listbox],dialog[open]'
 
 export const aria = (el: Element, attr: string) => el.getAttribute(attr) === "true"
