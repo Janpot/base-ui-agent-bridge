@@ -1,5 +1,9 @@
 import { Accordion } from "@base-ui/react/accordion"
+import { AlertDialog } from "@base-ui/react/alert-dialog"
 import { Collapsible } from "@base-ui/react/collapsible"
+import { Dialog } from "@base-ui/react/dialog"
+import { Menu } from "@base-ui/react/menu"
+import { Popover } from "@base-ui/react/popover"
 import { Tabs } from "@base-ui/react/tabs"
 import { useState } from "react"
 import type { Allow } from "../src"
@@ -8,6 +12,7 @@ import { expect, test, vi } from "vitest"
 import { createAgent, currentAgentStep } from "../src"
 import { benchmark } from "./fixtures/benchmark"
 import { Section } from "./fixtures/behind"
+import { Country } from "./fixtures/popups"
 
 vi.mock("react-dom/client", { spy: true })
 
@@ -375,7 +380,7 @@ test("keeps the first capture when the same control appears in more than one pla
   expect(await agent.query({ closed: true, text: "Updated" })).toEqual([])
 })
 
-test("opens kept-mounted content and reclaims the same refs after probing an unmounted panel twice", async () => {
+test("keeps an edited uncontrolled field mounted during a miss and a closed query", async () => {
   const change = vi.fn((tab: string) => [tab, currentAgentStep()?.args[0]])
   const root = mount(<Tabs.Root defaultValue="first" onValueChange={change}>
     <Tabs.List><Tabs.Tab value="first">First</Tabs.Tab><Tabs.Tab value="kept">Kept</Tabs.Tab><Tabs.Tab value="unmounted">Unmounted</Tabs.Tab></Tabs.List>
@@ -388,6 +393,17 @@ test("opens kept-mounted content and reclaims the same refs after probing an unm
   const agent = createAgent()
   expect(get(root, "[hidden] button").textContent).toBe("Kept control")
   expect(agent.snapshot()).toMatchObject([{ component: "tabs" }, { label: "Unsaved", value: "Edited" }, { component: "closed" }])
+  const miss = await agent.act({ steps: [{ ref: "Kept control", action: "press" }] })
+  expect(miss.error?.message).toContain("Not searched: Kept, because First has unsaved input")
+  expect(await agent.query({ closed: true, kind: "button" })).toMatchObject([
+    { ref: "closed", component: "closed", closed: ["Kept", "Unmounted"],
+      note: expect.stringContaining("First has unsaved input"), actions: [] },
+  ])
+  expect(root.querySelector("input")).toBe(field)
+  expect(field.value).toBe("Edited")
+  expect(change).not.toHaveBeenCalled()
+
+  field.value = field.defaultValue
   const result = await agent.query({ closed: true, kind: "button" })
   expect(result).toMatchObject([
     { label: "Kept control", offPage: true, section: "Kept" },
@@ -395,11 +411,225 @@ test("opens kept-mounted content and reclaims the same refs after probing an unm
   ])
   expect(await agent.query({ closed: true, kind: "button" })).toEqual(result)
   expect(root.querySelector("input")).not.toBe(field)
-  expect(agent.snapshot()).toMatchObject([{ component: "tabs" }, { label: "Unsaved", value: "Initial" }, { component: "closed" }])
   expect(change.mock.results.map(call => call.value)).toEqual([
     ["kept", "Kept"], ["first", "First"], ["unmounted", "Unmounted"], ["first", "First"],
     ["kept", "Kept"], ["first", "First"], ["unmounted", "Unmounted"], ["first", "First"],
   ])
+})
+
+test.each([
+  ["Popover", "Open Notifications", "Notifications", "dialog",
+    <Popover.Root><Popover.Trigger>Open Notifications</Popover.Trigger><Popover.Portal><Popover.Positioner>
+      <Popover.Popup><Popover.Title>Notifications</Popover.Title></Popover.Popup>
+    </Popover.Positioner></Popover.Portal></Popover.Root>],
+  ["non-modal Dialog", "Open Dialog", "Details", "dialog",
+    <Dialog.Root modal={false}><Dialog.Trigger>Open Dialog</Dialog.Trigger><Dialog.Portal>
+      <Dialog.Popup><Dialog.Title>Details</Dialog.Title></Dialog.Popup>
+    </Dialog.Portal></Dialog.Root>],
+  ["AlertDialog", "Open Alert", "Warning", "alert-dialog",
+    <AlertDialog.Root><AlertDialog.Trigger>Open Alert</AlertDialog.Trigger><AlertDialog.Portal>
+      <AlertDialog.Popup><AlertDialog.Title>Warning</AlertDialog.Title></AlertDialog.Popup>
+    </AlertDialog.Portal></AlertDialog.Root>],
+  ["Menu", "Actions", "Actions", "menu",
+    <Menu.Root modal={false}><Menu.Trigger>Actions</Menu.Trigger><Menu.Portal><Menu.Positioner>
+      <Menu.Popup><Menu.Item>Archive</Menu.Item></Menu.Popup>
+    </Menu.Positioner></Menu.Portal></Menu.Root>],
+  ["Select", "Country", "Country", "select", Country({ modal: false })],
+] as const)("skips outside tabs while %s is open", async (_kind, trigger, label, component, popup) => {
+  const clicked = vi.fn()
+  mount(<>
+    <Tabs.Root defaultValue="general">
+      <Tabs.List><Tabs.Tab value="general" onClick={clicked}>General</Tabs.Tab>
+        <Tabs.Tab value="billing" onClick={clicked}>Billing</Tabs.Tab></Tabs.List>
+      <Tabs.Panel value="general">Start</Tabs.Panel>
+      <Tabs.Panel value="billing"><button>Outside target</button></Tabs.Panel>
+    </Tabs.Root>
+    {popup}
+  </>)
+  const agent = createAgent()
+  const open = { component, label, open: true }
+  const note = `Not searched while ${label} is open: Billing.`
+  const result = await agent.act({ steps: [
+    { ref: trigger, action: "setOpen", args: [true] },
+    { ref: "Outside target", action: "press" },
+  ] })
+  expect(result.steps).toHaveLength(1)
+  expect(result.error?.message).toContain(note)
+  expect(agent.snapshot()).toContainEqual(expect.objectContaining(open))
+  expect(await agent.query({ closed: true, text: "Outside target" })).toMatchObject([
+    { ref: "closed", component: "closed", closed: ["Billing"], note, actions: [] },
+  ])
+  expect(agent.snapshot()).toContainEqual(expect.objectContaining(open))
+  expect(clicked).not.toHaveBeenCalled()
+})
+
+test("walks tabs inside the frontmost popup and skips tabs inside another open popup", async () => {
+  const rearTab = vi.fn()
+  const frontTab = vi.fn()
+  const popupStyle = { position: "fixed", left: 80, top: 80, width: 360, height: 220 } as const
+  mount(<>
+    <Dialog.Root open modal={false}>
+      <Dialog.Portal><Dialog.Popup style={{ ...popupStyle, zIndex: 2 }}>
+        <Dialog.Title>Front</Dialog.Title>
+        <Tabs.Root defaultValue="start">
+          <Tabs.List><Tabs.Tab value="start">Start</Tabs.Tab><Tabs.Tab value="inside" onClick={frontTab}>Inside</Tabs.Tab></Tabs.List>
+          <Tabs.Panel value="start">Start</Tabs.Panel>
+          <Tabs.Panel value="inside"><input aria-label="Inside target" /></Tabs.Panel>
+        </Tabs.Root>
+      </Dialog.Popup></Dialog.Portal>
+    </Dialog.Root>
+    <Dialog.Root open modal={false}>
+      <Dialog.Portal><Dialog.Popup initialFocus={false} style={{ ...popupStyle, zIndex: 1 }}>
+        <Dialog.Title>Rear</Dialog.Title>
+        <Tabs.Root defaultValue="start">
+          <Tabs.List><Tabs.Tab value="start">Start</Tabs.Tab><Tabs.Tab value="rear" onClick={rearTab}>Rear tab</Tabs.Tab></Tabs.List>
+          <Tabs.Panel value="rear"><input aria-label="Rear target" /></Tabs.Panel>
+        </Tabs.Root>
+      </Dialog.Popup></Dialog.Portal>
+    </Dialog.Root>
+  </>)
+  const agent = createAgent()
+  expect(await agent.query({ closed: true, kind: "input" })).toMatchObject([
+    { label: "Inside target", offPage: true, section: "Inside" },
+    { closed: ["Rear tab"], note: "Not searched while Front is open: Rear tab." },
+  ])
+  expect((await agent.act({ steps: [{ ref: "Inside target", action: "setValue", args: ["Found"] }] })).ok).toBe(true)
+  expect(frontTab).toHaveBeenCalledTimes(3)
+  expect(rearTab).not.toHaveBeenCalled()
+})
+
+test("keeps all skipped place names in the trailer and limits the note without naming a private popup", async () => {
+  const places = ["Billing", "Notifications", "Danger"].map(name => name.padEnd(80, "x"))
+  mount(<>
+    <Tabs.Root defaultValue="general">
+      <Tabs.List><Tabs.Tab value="general">General</Tabs.Tab>
+        {places.map(place => <Tabs.Tab key={place} value={place}>{place}</Tabs.Tab>)}
+      </Tabs.List>
+    </Tabs.Root>
+    <Popover.Root defaultOpen><Popover.Portal><Popover.Positioner>
+      <Popover.Popup data-agent-secret=""><Popover.Title>Private popup label</Popover.Title></Popover.Popup>
+    </Popover.Positioner></Popover.Portal></Popover.Root>
+  </>)
+  const result = await createAgent().query({ closed: true, kind: "button" })
+  expect(result).toMatchObject([{ component: "closed", closed: places }])
+  const note = Array.isArray(result) ? result.at(-1)?.note ?? "" : ""
+  expect(note).toContain(`Not searched while dialog is open: ${places[0]}`)
+  expect(note.length).toBeLessThan(200)
+  expect(note).not.toContain("Private popup label")
+})
+
+test("walks away from an edited controlled text input whose default follows its value", async () => {
+  function Screen() {
+    const [value, setValue] = useState("Initial")
+    return <Tabs.Root defaultValue="general">
+      <Tabs.List><Tabs.Tab value="general">General</Tabs.Tab><Tabs.Tab value="billing">Billing</Tabs.Tab></Tabs.List>
+      <Tabs.Panel value="general"><input aria-label="Project" value={value}
+        onChange={event => setValue(event.target.value)} /></Tabs.Panel>
+      <Tabs.Panel value="billing"><button>Invoice</button></Tabs.Panel>
+    </Tabs.Root>
+  }
+  const root = mount(<Screen />)
+  const agent = createAgent()
+  expect((await agent.act({ steps: [{ ref: "Project", action: "setValue", args: ["Edited"] }] })).ok).toBe(true)
+  const field = root.querySelector("input")!
+  expect([field.value, field.defaultValue]).toEqual(["Edited", "Edited"])
+  expect(await agent.query({ closed: true, text: "Invoice" })).toMatchObject([{ label: "Invoice", offPage: true }])
+  expect(root.querySelector("input")?.value).toBe("Edited")
+  expect((await agent.act({ steps: [{ ref: "Invoice", action: "press" }] })).ok).toBe(true)
+})
+
+test.each(["implicit", "controlled"] as const)("walks away from an untouched native select with an %s default", async mode => {
+  mount(<Tabs.Root defaultValue="general">
+    <Tabs.List><Tabs.Tab value="general">General</Tabs.Tab><Tabs.Tab value="billing">Billing</Tabs.Tab></Tabs.List>
+    <Tabs.Panel value="general"><select aria-label="Plan" {...(mode === "controlled" && { value: "pro", onChange() {} })}>
+      <option value="free">Free</option><option value="pro">Pro</option></select></Tabs.Panel>
+    <Tabs.Panel value="billing"><button>Invoice</button></Tabs.Panel>
+  </Tabs.Root>)
+  expect(await createAgent().query({ closed: true, text: "Invoice" })).toMatchObject([{ label: "Invoice", offPage: true }])
+})
+
+test.each(["tabs", "accordion", "scoped"] as const)("allows an explicit %s action to displace an edited panel", async mode => {
+  const unrelated = vi.fn()
+  const root = mount(mode === "accordion" ? <Accordion.Root aria-label="Settings" defaultValue={["General"]}>
+    <Section name="General"><textarea aria-label="Draft" defaultValue="Initial" /></Section>
+    <Section name="Billing"><button>Auto renew</button></Section>
+  </Accordion.Root> : <Tabs.Root defaultValue="general">
+    <Tabs.List aria-label="Settings"><Tabs.Tab value="general">General</Tabs.Tab>
+      <Tabs.Tab value="other" onClick={unrelated}>Other</Tabs.Tab><Tabs.Tab value="billing">Billing</Tabs.Tab></Tabs.List>
+    <Tabs.Panel value="general"><textarea aria-label="Draft" defaultValue="Initial" /></Tabs.Panel>
+    <Tabs.Panel value="billing"><button>Auto renew</button></Tabs.Panel>
+  </Tabs.Root>)
+  root.querySelector("textarea")!.value = "Edited"
+  const agent = createAgent()
+  const step = mode === "scoped" ? { ref: "Billing > Auto renew", action: "press" } :
+    { ref: "Settings", action: mode === "tabs" ? "setValue" : "open", args: ["Billing"] }
+  expect((await agent.act({ steps: [step] })).ok).toBe(true)
+  expect(root.querySelector("textarea")).toBeNull()
+  expect(unrelated).not.toHaveBeenCalled()
+})
+
+test.each(["checkbox", "radio", "select", "textarea"] as const)("protects an edited native %s and still enters an additive accordion", async type => {
+  const blocked = vi.fn()
+  const root = mount(<>
+    <Accordion.Root defaultValue={["General"]}>
+      <Section name="General">
+        {type === "select" ? <select multiple defaultValue={["old"]}><option value="old">Old</option>
+          <option value="new">New</option></select> : type === "textarea" ? <textarea defaultValue="Initial" /> :
+          <input type={type} aria-label="Private draft" data-agent-secret="" />}
+      </Section>
+      <Section name="Billing" onClick={blocked}><button>Invoice</button></Section>
+    </Accordion.Root>
+    <Accordion.Root><Section name="Extra"><button>Extra action</button></Section></Accordion.Root>
+  </>)
+  const field = root.querySelector("input,select,textarea")
+  if (field instanceof HTMLSelectElement) field.options[1].selected = true
+  else if (field instanceof HTMLTextAreaElement) field.value = "Edited"
+  else if (field instanceof HTMLInputElement) field.checked = true
+  const result = await createAgent().query({ closed: true, kind: "button" })
+  expect(result).toMatchObject([
+    { label: "Extra action", offPage: true },
+    { closed: ["Billing"], note: "Not searched: Billing, because General has unsaved input." },
+  ])
+  expect(JSON.stringify(result)).not.toContain("Private draft")
+  expect(blocked).not.toHaveBeenCalled()
+  expect(field?.isConnected).toBe(true)
+})
+
+test.each(["tabs", "accordion"] as const)("keeps a field edited during a %s probe when restoring would lose it", async kind => {
+  const restore = vi.fn()
+  const draft = (field: HTMLInputElement | null) => { if (field) field.value = "Edited on open" }
+  const root = mount(kind === "tabs" ? <Tabs.Root defaultValue="a">
+    <Tabs.List><Tabs.Tab value="a" onClick={restore}>General</Tabs.Tab><Tabs.Tab value="b">Billing</Tabs.Tab></Tabs.List>
+    <Tabs.Panel value="a">Start</Tabs.Panel>
+    <Tabs.Panel value="b"><input ref={draft} aria-label="Draft" defaultValue="Initial" /></Tabs.Panel>
+  </Tabs.Root> : <Accordion.Root onValueChange={restore}>
+    <Section name="Billing"><input ref={draft} aria-label="Draft" defaultValue="Initial" /></Section>
+  </Accordion.Root>)
+  const result = await createAgent().query({ closed: true, kind: "input" })
+  expect(result).toMatchObject([{ label: "Draft", value: "Edited on open" },
+    { component: "closed", note: expect.stringContaining("Billing has unsaved input") }])
+  expect(root.querySelector("input")?.value).toBe("Edited on open")
+  expect(restore).toHaveBeenCalledTimes(kind === "tabs" ? 0 : 1)
+})
+
+test("rechecks for edited input after awaiting permission for a probe", async () => {
+  const change = vi.fn()
+  const root = mount(<Tabs.Root defaultValue="a" onValueChange={change}>
+    <Tabs.List><Tabs.Tab value="a">General</Tabs.Tab><Tabs.Tab value="b">Billing</Tabs.Tab></Tabs.List>
+    <Tabs.Panel value="a"><input defaultValue="Initial" /></Tabs.Panel>
+    <Tabs.Panel value="b"><button>Invoice</button></Tabs.Panel>
+  </Tabs.Root>)
+  const field = root.querySelector("input")!
+  const allow = vi.fn(() => {
+    field.value = "Edited during approval"
+    return true
+  })
+  expect(await createAgent({ allow }).query({ closed: true, kind: "button" })).toMatchObject([
+    { closed: ["Billing"], note: "Not searched: Billing, because General has unsaved input." },
+  ])
+  expect(allow).toHaveBeenCalledTimes(1)
+  expect(change).not.toHaveBeenCalled()
+  expect(field.isConnected).toBe(true)
 })
 
 test("includes only the first eight labels per visited place in a miss outline", async () => {

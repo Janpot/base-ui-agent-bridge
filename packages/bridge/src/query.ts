@@ -36,10 +36,10 @@ export async function query(scanner: Scanner, { text, within, kind, closed, from
     }
   }
   try {
-    let captures: Awaited<ReturnType<typeof walk>>["captures"] = []
+    let walked: Awaited<ReturnType<typeof walk>> | undefined
     if (closed) {
       await quiet()
-      captures = (await walk(new Dispatch(scanner, signal, 0, ask, attribute))).captures
+      walked = await walk(new Dispatch(scanner, signal, 0, ask, attribute))
       if (signal?.aborted) msg.fail(msg.cancelled("closed", "query"))
     }
     const scan = scanner.scan()
@@ -56,7 +56,7 @@ export async function query(scanner: Scanner, { text, within, kind, closed, from
     })
     const seen = new Map<string, Set<Element>>()
     const dropped = new Set<Element>()
-    for (const { entry, path } of captures) {
+    for (const { entry, path } of walked?.captures ?? []) {
       const current = byRef.get(entry.ref)
       if (current?.listed || current?.hidden || !ofKind(entry)) continue
       if (!named(entry)) continue
@@ -74,7 +74,13 @@ export async function query(scanner: Scanner, { text, within, kind, closed, from
       found.push(component)
     }
     const more = dropped.size + Math.max(0, found.length - 100)
-    return [...found.slice(0, 100), ...(more ? [moreOf(more)] : [])]
+    const result = found.slice(0, 100)
+    if (more) result.push(moreOf(more))
+    if (walked?.skips.size) result.push({
+      ref: "closed", component: "closed", closed: [...new Set(walked.skips.values())],
+      note: msg.walkSkipNote(walked.skips).trimStart(), actions: [],
+    })
+    return result
   } catch (error) {
     return { error: msg.unreadClosed(msg.messageOf(error)) }
   }
