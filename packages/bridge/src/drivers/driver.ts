@@ -12,6 +12,7 @@ export interface Found {
   trigger?: HTMLElement
   popup?: HTMLElement
   members?: HTMLElement[]
+  privateParts?: HTMLElement[]
 }
 
 export interface Item {

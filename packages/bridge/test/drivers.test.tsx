@@ -67,6 +67,23 @@ test.each([true, false])("prefers a plain button on a press tie (collapsible fir
   expect(toggled).not.toHaveBeenCalled()
 })
 
+test("pressing a collapsible with its own label toggles it", async () => {
+  const toggled = vi.fn()
+  mount(<Collapsible.Root onOpenChange={toggled}>
+    <Collapsible.Trigger>Comments &amp; Docs 2</Collapsible.Trigger>
+    <Collapsible.Panel>Notes</Collapsible.Panel>
+  </Collapsible.Root>)
+  const agent = createAgent()
+  const ref = agent.snapshot()[0].ref
+  const press = (label: string, target = ref) => agent.act({ steps: [{ ref: target, action: "press", args: [label] }] })
+  await expect(press("Comments & Docs 2")).resolves.toMatchObject({ ok: true })
+  expect(agent.snapshot()[0].open).toBe(true)
+  await expect(press("Comments & Docs", "Comments & Docs")).resolves.toMatchObject({ ok: true })
+  expect(agent.snapshot()[0].open).toBe(false)
+  await expect(press("Different section")).resolves.toMatchObject({ ok: false })
+  expect(toggled.mock.calls.map(([open]) => open)).toEqual([true, false])
+})
+
 test("reads and changes Base UI checkbox, switch, radio, tabs, accordion and collapsible", async () => {
   const calls = vi.fn(capture)
   mount(<>

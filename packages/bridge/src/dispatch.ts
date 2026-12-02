@@ -66,6 +66,7 @@ export class Dispatch {
   postcondition?: () => void | Promise<void>
   writtenValue?: WrittenValue
   settledBeforeVerification = false
+  comboboxQuery?: { input: HTMLInputElement; before: string; typed: string }
   private readonly approvals: Approval[] = []
   private approvedReopen?: Approval
   private preparedCombobox?: Approval
