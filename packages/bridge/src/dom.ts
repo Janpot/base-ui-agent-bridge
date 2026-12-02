@@ -137,7 +137,7 @@ export const frame = () => new Promise<void>(resolve => {
 })
 
 // Give the app a task to commit a dispatched event before the first readiness read.
-const task = () => new Promise<void>(resolve => {
+export const task = () => new Promise<void>(resolve => {
   const { port1, port2 } = new MessageChannel()
   port1.onmessage = () => {
     port1.close()

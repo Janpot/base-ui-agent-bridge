@@ -2,12 +2,12 @@
 import { Dispatch } from "./dispatch"
 import type { Ask, Attribute, WrittenValue } from "./dispatch"
 import { describe, listings } from "./describe"
-import { frames } from "./dom"
+import { frames, task } from "./dom"
 import type { Settling } from "./dom"
 import { actionAlias, find, fromPlace, innermost, openOwner } from "./find"
 import * as msg from "./messages"
 import { Marks } from "./marks"
-import { perform } from "./perform"
+import { expectation, perform } from "./perform"
 import { ApprovalTimeout } from "./permissions"
 import { brief, fold, same } from "./text"
 import type { Entry, Scanner } from "./scan"
@@ -32,11 +32,13 @@ async function resolveTarget(ctx: Dispatch, step: AgentStep, prior: Map<string, 
   let entries = ctx.scanner.scan()
   let target: Entry | undefined
   for (;;) {
+    if (action === "expect" && ctx.signal?.aborted) msg.fail(msg.cancelled(step.ref, action))
     ctx.checkEarlier?.(entries)
     capture(entries, prior)
     capture(entries, firstFound)
     target = find(entries, step.ref, action, text)
-    if (target || performance.now() >= ctx.deadline || ctx.signal?.aborted) break
+    if (performance.now() >= ctx.deadline || ctx.signal?.aborted ||
+        (target && (action !== "expect" || target.secret || !expectation(target, step.args?.[0])))) break
     await frames()
     entries = ctx.scanner.scan()
   }
@@ -117,9 +119,13 @@ export async function act(scanner: Scanner, settling: Settling, input: { steps: 
       target = resolved.entry
       const performed = await perform(ctx, target, resolved.step)
       // Verify again after a settle even if the driver already settled before its initial read.
-      if (ctx.postcondition) settling.touch()
-      await settling.quiet(ctx.postcondition && ctx.settledBeforeVerification ? 2 : 1)
-      if (ctx.postcondition) await ctx.postcondition()
+      if (ctx.postcondition) {
+        settling.touch()
+        await settling.quiet(2)
+        await task()
+        await ctx.postcondition()
+        if (index + 1 < sequence.length) await task()
+      } else await settling.quiet()
       const result = typeof performed === "function" ? performed() : performed
       const after = listed(scanner.scan())
       log.push({

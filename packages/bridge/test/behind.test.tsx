@@ -794,6 +794,24 @@ test("captures revealed controls when the selected tab's linked panel stays hidd
   }
 })
 
+test("captures a control mounted in the second frame of a linked tab transition", async () => {
+  function Example() {
+    const [revealed, setRevealed] = useState(false)
+    return <Tabs.Root defaultValue="home" onValueChange={value => {
+      if (value === "settings") requestAnimationFrame(() => requestAnimationFrame(() => setRevealed(true)))
+      else setRevealed(false)
+    }}>
+      <Tabs.List><Tabs.Tab value="home">Home</Tabs.Tab><Tabs.Tab value="settings">Settings</Tabs.Tab></Tabs.List>
+      <Tabs.Panel value="home">Home panel</Tabs.Panel>
+      <Tabs.Panel value="settings">{revealed && <input aria-label="Theme" />}</Tabs.Panel>
+    </Tabs.Root>
+  }
+  const root = mount(<Example />)
+  const result = await createAgent().query({ closed: true, kind: "input" })
+  expect(result).toEqual(expect.arrayContaining([expect.objectContaining({ label: "Theme", offPage: true })]))
+  expect(get(root, '[aria-selected="true"]').textContent).toBe("Home")
+})
+
 test.each(["query", "missed step"] as const)("bounds frame waits for panel-less tabs during a %s", async mode => {
   const changes = vi.fn()
   function Switcher({ lazy }: { lazy: boolean }) {

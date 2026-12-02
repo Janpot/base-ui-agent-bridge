@@ -15,6 +15,7 @@ export interface Operation {
   gates?: HTMLElement[]
   satisfied?: boolean
   disabledMessage?: string
+  verificationReopen?: boolean
   run(target: HTMLElement): void
 }
 export type Plan = (entry: Entry) => Operation | undefined
@@ -40,6 +41,7 @@ export class Dispatch {
   writtenValue?: WrittenValue
   settledBeforeVerification = false
   private readonly approvals: Approval[] = []
+  private approvedReopen?: Approval
   private resumed?: { entry: Entry; current: Entry }
   constructor(
     readonly scanner: Scanner,
@@ -103,7 +105,8 @@ export class Dispatch {
       const displaced = op.displaced ?? []
       const key: Approval = { ref, anchor: current.found.anchor, action, confirm, args, chosen, displaced }
       const known = (approved && sameApproval(approved, key)) ||
-        (mode === "explicit" && this.approvals.some(each => sameApproval(each, key)))
+        (mode === "explicit" && this.approvals.some(each => sameApproval(each, key))) ||
+        (op.verificationReopen && this.approvedReopen && sameApproval(this.approvedReopen, key))
       if (op.satisfied) return "satisfied"
       if (confirm && (mode === "inverse" || (mode === "cleanup" && confirm !== entry.confirm))) return "skipped"
       const step: AgentAction = {
@@ -144,6 +147,9 @@ export class Dispatch {
         return failOrSkip(hit.cover ? msg.covered(current, cover || undefined) : msg.unavailable(ref))
       }
       this.settling.touch()
+      if (mode === "explicit" && chosen.length) {
+        this.approvedReopen = { ...key, chosen: [], displaced: [], confirm: current.confirm }
+      }
       if (this.attribute) this.attribute(step, () => op.run(op.target))
       else op.run(op.target)
       this.dispatched = true
@@ -160,17 +166,16 @@ export function live(ctx: Dispatch, entry: Entry, followRemount = false) {
 export async function verify(ctx: Dispatch, entry: Entry, action: string, before: unknown, asked: unknown,
   read: () => unknown, changedNothing = false, ready?: () => boolean,
   matches = (now: unknown) => same(now, asked)) {
-  let secret = false
-  const isSecret = () => secret ||= !!live(ctx, entry)?.secret
-  const took = await until(() => ctx.signal?.aborted || isSecret() || (matches(read()) && (!ready || ready())))
+  const took = await until(() => ctx.signal?.aborted || (matches(read()) && (!ready || ready())))
   if (ctx.signal?.aborted) msg.fail(msg.cancelled(entry.ref, action))
   const check = () => {
-    if (isSecret()) return
     const now = read()
     if (matches(now)) return
+    const current = live(ctx, entry)
+    const subject = current?.secret ? current : entry
     msg.fail(same(before, now) || changedNothing
-      ? msg.noTake(entry, action, now, changedNothing)
-      : msg.wrongTake(entry, action, now, asked))
+      ? msg.noTake(subject, action, now, changedNothing)
+      : msg.wrongTake(subject, action, now, asked))
   }
   if (!took) check()
   return check

@@ -168,6 +168,38 @@ test("a check does not extend an earlier press's late-arrival window", async () 
   })
 })
 
+test("retries an expect after a press until an existing field changes", async () => {
+  const root = html('<button>Refresh</button><input aria-label="Status" value="Loading">')
+  const field = root.querySelector("input")!
+  get(root, "button").onclick = () => {
+    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => { field.value = "Ready" })))
+  }
+  const result = await createAgent().act({ steps: [
+    { ref: "Refresh", action: "press" }, { ref: "Status", action: "expect", args: ["Ready"] },
+  ] })
+  expect(field.value).toBe("Ready")
+  expect(result).toMatchObject({ ok: true, steps: [{ step: 0 }, { step: 1 }] })
+})
+
+test("cancels a late expectation while waiting for the field to change", async () => {
+  const root = html('<button>Refresh</button><input aria-label="Status" value="Loading">')
+  const controller = new AbortController()
+  get(root, "button").onclick = () => {
+    let remaining = 6
+    const abort = () => {
+      if (--remaining) requestAnimationFrame(abort)
+      else controller.abort()
+    }
+    requestAnimationFrame(abort)
+  }
+  const result = await createAgent().act({ steps: [
+    { ref: "Refresh", action: "press" }, { ref: "Status", action: "expect", args: ["Ready"] },
+  ] }, { signal: controller.signal })
+  expect(result).toMatchObject({ ok: false, steps: [{ step: 0 }],
+    error: { step: 1, message: "expect on Status was cancelled. The steps before this one stay done." },
+  })
+})
+
 test.each([
   { action: "press", ref: "Start", args: [], expected: true },
   { action: "setChecked", ref: "Enabled", args: [true], expected: false },

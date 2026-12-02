@@ -3,7 +3,7 @@ import { single } from "./driver"
 import type { Driver, Found } from "./driver"
 
 export const buttonSelector = "button,[role=button],input[type=submit],input[type=button]"
-const popupSelector = '[role=menu],[role=dialog],[role=alertdialog],[role=listbox],dialog[open]'
+export const popupSelector = '[role=menu],[role=dialog],[role=alertdialog],[role=listbox],dialog[open]'
 export function popupButtons({ popup }: Found, claimed: ReadonlySet<Element>) {
   return popup ? elements(popup, `${buttonSelector},[role^=menuitem]`).filter(el =>
     !claimed.has(el) && el.closest(popupSelector) === popup &&

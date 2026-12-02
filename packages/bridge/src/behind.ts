@@ -1,6 +1,6 @@
 // Adapted from UI SDK page/agent/agent.ts at b5468c6.
 import type { Dispatch } from "./dispatch"
-import { click, frame, panelOf, panelReady, until } from "./dom"
+import { click, frame, frames, panelOf, panelReady, shown, task, until } from "./dom"
 import { actionAlias, find, fromPlace, holder } from "./find"
 import * as msg from "./messages"
 import type { Entry } from "./scan"
@@ -121,7 +121,13 @@ async function enter(ctx: Dispatch, place: Place, skips: Skips, scope?: string) 
     return !!after.length
   }
   if (!await until(() => panelReady(item, true) && readSelection())) readSelection()
-  if (after.length) await frame()
+  if (after.length) {
+    const panel = panelOf(item)
+    if (status === "done" && panel && shown(panel, true)) {
+      await frames()
+      await task()
+    } else await frame()
+  }
   const ready = !!after.length && item.getAttribute(stateAttr) === "true"
   if (status === "satisfied") return { ready, alreadySelected: true, restore: async () => {} }
   if (!after.length) return
