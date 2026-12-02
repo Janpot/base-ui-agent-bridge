@@ -81,11 +81,10 @@ test("matches contiguous whole words and folds case and accents", async () => {
   expect(called).toHaveBeenCalledTimes(1)
 })
 
-test("reports both refs on a label collision and uses action capability to break a tie", async () => {
+test("an exact label beats row text and action capability breaks an exact tie", async () => {
   const root = html('<button>Admin</button><ul><li>Admin <button>Remove</button></li></ul>')
   const agent = createAgent()
-  expect((await agent.act({ steps: [{ ref: "Admin", action: "press" }] })).error?.message)
-    .toMatch(/"Admin" names 2 components: c1 Admin, c2 Remove \(Admin\)/)
+  expect((await agent.act({ steps: [{ ref: "Admin", action: "press" }] })).steps[0]?.ref).toBe("c1")
   root.innerHTML = '<button>Admin</button><label>Admin<input type="checkbox"></label>'
   expect((await agent.act({ steps: [{ ref: "Admin", action: "setChecked", args: [true] }] })).ok).toBe(true)
   expect((get(root, "input") as HTMLInputElement).checked).toBe(true)
@@ -376,24 +375,21 @@ test.each([
   expect(result.steps).toMatchObject([{ step: 0, ref: winner }])
 })
 
-test("keeps all equally named candidates when none takes the action", async () => {
+test("keeps all exact candidates when none takes the action", async () => {
   html('<section aria-label="Billing"><button>Save</button></section>' +
     '<section aria-label="Account"><button>Save</button></section><button>Save draft</button>')
   const result = await createAgent().act({ steps: [{ ref: "Save", action: "setChecked", args: [true] }] })
   expect(result.error).toEqual({ step: 0, message:
-    '"Save" names 3 components: c1 Billing > Save, c2 Account > Save, c3 Save draft. ' +
+    '"Save" names 2 components: c1 Billing > Save, c2 Account > Save. ' +
     'Use a ref, or put its section first, like "Billing > Save". A page tells them apart with a word in one label the other lacks, like a verb or the row\'s name.',
   })
 })
 
-test("leaves a tie when only one of the open and closed candidates has the exact label", async () => {
+test("an exact closed candidate beats a partial open one", async () => {
   html('<button>Actions</button><button aria-haspopup="menu" aria-controls="actions">More Actions</button>' +
     '<div role="menu" id="actions"><button role="menuitem">Choose</button></div>')
   const result = await createAgent().act({ steps: [{ ref: "Actions", action: "press", args: ["Choose"] }] })
-  expect(result.error).toEqual({ step: 0, message:
-    '"Actions" names 2 components: c1 Actions, c2 More Actions. Use a ref. ' +
-    'A page tells them apart with a word in one label the other lacks, like a verb or the row\'s name.',
-  })
+  expect(result.error).toEqual({ step: 0, message: 'No button "Choose" in c1. Buttons: Actions.' })
 })
 
 test.each([
@@ -459,4 +455,118 @@ test("does not resolve a private item as a public component label", async () => 
   html('<select aria-label="Plan" data-agent-secret><option>CANARY-ITEM</option></select>')
   const result = await createAgent().act({ steps: [{ ref: "CANARY-ITEM", action: "expect", args: [true] }] })
   expect(result.error).toEqual({ step: 0, message: 'No component "CANARY-ITEM" on the page. Its labels: Plan.' })
+})
+
+
+test("an exact menu label beats a longer placeholder with native setValue", async () => {
+  const change = vi.fn()
+  const root = mount(<>
+    <Menu.Root modal={false}>
+      <Menu.Trigger>Filter</Menu.Trigger>
+      <Menu.Portal><Menu.Positioner><Menu.Popup>
+        <Menu.RadioGroup defaultValue="closed" onValueChange={change}>
+          <Menu.RadioItem value="closed">Closed</Menu.RadioItem><Menu.RadioItem value="open">Open</Menu.RadioItem>
+        </Menu.RadioGroup>
+      </Menu.Popup></Menu.Positioner></Menu.Portal>
+    </Menu.Root>
+    <input placeholder="Filter issues…" />
+  </>)
+  const result = await createAgent().act({ steps: [{ ref: "Filter", action: "setValue", args: ["Open"] }] })
+  expect(result.ok).toBe(true)
+  expect(change).toHaveBeenCalledTimes(1)
+  expect(change.mock.calls[0][0]).toBe("open")
+  expect((get(root, "input") as HTMLInputElement).value).toBe("")
+})
+
+test("an exact item in an open menu beats a whole-word accordion item", async () => {
+  const remove = vi.fn()
+  const root = mount(<>
+    <Menu.Root defaultOpen modal={false}>
+      <Menu.Trigger>Actions</Menu.Trigger>
+      <Menu.Portal><Menu.Positioner><Menu.Popup><Menu.Item onClick={remove}>Delete</Menu.Item></Menu.Popup></Menu.Positioner></Menu.Portal>
+    </Menu.Root>
+    <Accordion.Root aria-label="Settings">
+      <Accordion.Item><Accordion.Header><Accordion.Trigger>Delete account</Accordion.Trigger></Accordion.Header>
+        <Accordion.Panel>Account controls</Accordion.Panel>
+      </Accordion.Item>
+    </Accordion.Root>
+  </>)
+  expect(await until(() => !!document.querySelector('[role=menuitem]'))).toBe(true)
+  expect((await createAgent().act({ steps: [{ ref: "Delete", action: "press" }] })).ok).toBe(true)
+  expect(remove).toHaveBeenCalledOnce()
+  expect(get(root, "[data-index][aria-expanded]").getAttribute("aria-expanded")).toBe("false")
+})
+
+test("expect waits for an exact field and prevents saving on a partial item match", async () => {
+  const root = mount(<>
+    <button>Start</button><button>Save</button>
+    <Tabs.Root defaultValue="active"><Tabs.List aria-label="History">
+      <Tabs.Tab value="active">Active</Tabs.Tab><Tabs.Tab value="history">Status history</Tabs.Tab>
+    </Tabs.List></Tabs.Root>
+  </>)
+  const save = vi.fn()
+  get(root, "button:nth-child(2)").onclick = save
+  let arrived: Promise<void> | undefined
+  get(root, "button:first-child").onclick = () => {
+    arrived = (async () => {
+      for (let pair = 0; pair < 6; pair++) await frames()
+      const field = document.createElement("input")
+      field.setAttribute("aria-label", "Status")
+      field.value = "Inactive"
+      root.append(field)
+    })()
+  }
+  const result = await createAgent().act({ steps: [
+    { ref: "Start", action: "press" }, { ref: "Status", action: "expect", args: ["Active"] }, { ref: "Save", action: "press" },
+  ] })
+  await arrived
+  expect(result.error).toMatchObject({ step: 1, message: expect.stringContaining('is "Inactive", not "Active"') })
+  expect(save).not.toHaveBeenCalled()
+})
+
+test("expect rejects a whole-word item even when there is no exact field", async () => {
+  mount(<Tabs.Root defaultValue="active"><Tabs.List aria-label="History">
+    <Tabs.Tab value="active">Active</Tabs.Tab><Tabs.Tab value="history">Status history</Tabs.Tab>
+  </Tabs.List></Tabs.Root>)
+  const result = await createAgent().act({ steps: [{ ref: "Status", action: "expect", args: ["Active"] }] })
+  expect(result.error?.message).toContain('No component "Status"')
+})
+
+
+test("a standalone button with no matching press text leaves setValue to the search field", async () => {
+  const button = vi.fn()
+  mount(<><button aria-label="Search" onClick={button}>Search ⌘ K</button><input placeholder="Search models..." /></>)
+  const result = await createAgent().act({ steps: [{ ref: "Search", action: "setValue", args: ["vision"] }] })
+  expect(result.steps[0]?.ref).toBe("c2")
+  expect(button).not.toHaveBeenCalled()
+})
+
+test("expect resolves whole words of a component label and requires a complete section name", async () => {
+  html('<section aria-label="Account settings"><input aria-label="Work email" value="team@example.com"></section>')
+  const agent = createAgent()
+  for (const ref of ["Account > Work email", "Account Work email"]) {
+    const result = await agent.act({ steps: [{ ref, action: "expect", args: ["team@example.com"] }] })
+    expect(result.ok).toBe(false)
+  }
+  for (const ref of ["Work", "Account settings > Work"]) {
+    expect((await agent.act({ steps: [{ ref, action: "expect", args: ["team@example.com"] }] })).ok).toBe(true)
+  }
+})
+
+
+test("query within retains the exact label when another control shares its row", async () => {
+  html('<ul><li>Remove <button>Archive</button><button>Remove</button></li></ul>')
+  expect(await createAgent().query({ within: "Remove" })).toMatchObject([{ ref: "c2" }])
+})
+
+
+test("scoped lookup uses whole words of a component label inside an exact owner", async () => {
+  html('<div role="dialog" aria-label="Details"><input aria-label="Work email" value="old"></div>')
+  const agent = createAgent()
+  expect(await agent.query({ within: "Details > Work email" })).toMatchObject([{ label: "Work email" }])
+  expect(await agent.query({ within: "Details > Missing" })).toMatchObject({ error: expect.stringContaining("No component") })
+  const check = { action: "expect", args: ["old"] }
+  expect((await agent.act({ steps: [{ ...check, ref: "Details > Email" }] })).ok).toBe(true)
+  expect((await agent.act({ steps: [{ ...check, ref: "Details > Work email" }] })).ok).toBe(true)
+  expect((await agent.act({ steps: [{ ref: "Details > Email", action: "setValue", args: ["new"] }] })).ok).toBe(true)
 })

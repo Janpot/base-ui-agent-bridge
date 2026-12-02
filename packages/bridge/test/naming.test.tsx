@@ -50,13 +50,17 @@ test("names text fields by placeholder last and reports colliding placeholders",
   expect((get(root, "input") as HTMLInputElement).value).toBe("vision")
 })
 
-test("a secret field can use its placeholder as its name without revealing its value", async () => {
-  mount(<Input type="password" placeholder="Access key" defaultValue="CANARY-OLD" />)
+test("a secret field never publishes or resolves its placeholder", async () => {
+  mount(<Input type="password" placeholder="CANARY-PLACEHOLDER" defaultValue="CANARY-OLD" />)
   const agent = createAgent()
-  expect(agent.snapshot()).toMatchObject([{ label: "Access key", value: "[redacted]" }])
-  const result = await agent.act({ steps: [{ ref: "Access key", action: "setValue", args: ["CANARY-NEW"] }] })
+  const snapshot = agent.snapshot()
+  expect(snapshot[0].label).toBeUndefined()
+  expect(snapshot[0].value).toBe("[redacted]")
+  const miss = await agent.act({ steps: [{ ref: "CANARY", action: "setValue", args: ["CANARY-NEW"] }] })
+  expect(miss.ok).toBe(false)
+  const result = await agent.act({ steps: [{ ref: snapshot[0].ref, action: "setValue", args: ["CANARY-NEW"] }] })
   expect(result.ok).toBe(true)
-  expect(JSON.stringify({ result, snapshot: agent.snapshot() })).not.toContain("CANARY")
+  expect(JSON.stringify({ miss, result, snapshot: agent.snapshot() })).not.toContain("CANARY-")
 })
 
 test.each(["switch", "checkbox", "radio"])("uses a wrapping label for an unnamed role %s", role => {

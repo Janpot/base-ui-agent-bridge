@@ -6,7 +6,7 @@ import { popupSelector } from "./drivers/button"
 import { matchPress } from "./find"
 import * as msg from "./messages"
 import type { Entry } from "./scan"
-import { same } from "./text"
+import { fold, same } from "./text"
 import type { AgentStep } from "./types"
 
 const groupOf = (item: HTMLElement, popup?: HTMLElement) => {
@@ -85,7 +85,9 @@ export async function press(ctx: Dispatch, entry: Entry, args: unknown[], scoped
       matching = match(current)
       if (!matching.match) await frames()
     }
-    let button = matching.match ?? msg.fail(msg.noButton(current, args[0], matching.buttons.map(each => each.label)))
+    const missing = (fresh: Entry, arg: unknown, buttons: Entry["buttons"]) =>
+      scoped?.action === "setValue" ? msg.noItem(fresh, arg, buttons) : msg.noButton(fresh, arg, buttons.map(each => each.label))
+    let button = matching.match ?? msg.fail(missing(current, args[0], matching.buttons))
     let wasChecked = false
     let role: string | null = null
     let group: Element | null = null
@@ -96,8 +98,11 @@ export async function press(ctx: Dispatch, entry: Entry, args: unknown[], scoped
     const asked = scoped?.args?.[0]
     const checked = scoped?.action === "setChecked" && typeof asked === "boolean" ? asked : undefined
     const status = await ctx.run(entry, "press", args, fresh => {
-      const item = match(fresh).match
+      const { match: item, buttons } = match(fresh)
       if (!item) return
+      if (scoped?.action === "setValue" && asked !== undefined && (typeof asked !== "string" || fold(asked) !== fold(item.label))) {
+        msg.fail(msg.noItem(fresh, asked, buttons))
+      }
       const chosen = item.el
       const radio = chosen.matches("[role=menuitemradio]")
       const checkbox = chosen.matches("[role=menuitemcheckbox]")

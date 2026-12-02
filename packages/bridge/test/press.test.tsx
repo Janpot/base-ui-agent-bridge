@@ -257,7 +257,7 @@ test.each(["setValue", "setChecked"])("a scoped radio accepts %s and stays open 
     </Menu.Popup></Menu.Positioner></Menu.Portal>
   </Menu.Root>)
   const agent = createAgent()
-  const args = action === "setChecked" ? [true] : ["Red"]
+  const args = action === "setChecked" ? [true] : ["rÉd"]
   expect((await agent.act({ steps: [{ ref: "Colors > Red", action, args }] })).ok).toBe(true)
   expect((await agent.act({ steps: [{ ref: "Colors > Red", action: "setChecked", args: [false] }] })).ok).toBe(false)
   expect(changed).toHaveBeenCalledTimes(1)
@@ -415,3 +415,86 @@ test("reports a remounted radio button as checked and ignores a different group'
   expect(get(popup, "[role=group] button").getAttribute("aria-checked")).toBe("true")
   popup.remove()
 })
+
+
+test("a scoped setValue rejects an argument that differs from the named radio item", async () => {
+  const changed = vi.fn()
+  mount(<Menu.Root>
+    <Menu.Trigger>View</Menu.Trigger>
+    <Menu.Portal><Menu.Positioner><Menu.Popup>
+      <Menu.RadioGroup defaultValue="old" onValueChange={changed}>
+        <Menu.RadioItem value="new">Sort newest first</Menu.RadioItem>
+        <Menu.RadioItem value="old">Oldest first</Menu.RadioItem>
+      </Menu.RadioGroup>
+    </Menu.Popup></Menu.Positioner></Menu.Portal>
+  </Menu.Root>)
+  const agent = createAgent()
+  const result = await agent.act({ steps: [{ ref: "View > Sort", action: "setValue", args: ["Oldest first"] }] })
+  expect(result.error?.message).toBe('No item "Oldest first" in View (c1). Its items: Sort newest first, Oldest first.')
+  const missing = await agent.act({ steps: [{ ref: "View > Random", action: "setValue", args: ["Random"] }] })
+  expect(missing.error?.message).toBe('No item "Random" in View (c1). Its items: Sort newest first, Oldest first.')
+  expect(changed).not.toHaveBeenCalled()
+  expect(agent.snapshot()[0].open).toBe(false)
+})
+
+test("a scoped setValue can select a radio item without an argument", async () => {
+  const changed = vi.fn()
+  mount(<Menu.Root>
+    <Menu.Trigger>View</Menu.Trigger>
+    <Menu.Portal><Menu.Positioner><Menu.Popup>
+      <Menu.RadioGroup defaultValue="old" onValueChange={changed}>
+        <Menu.RadioItem value="new">Newest first</Menu.RadioItem><Menu.RadioItem value="old">Oldest first</Menu.RadioItem>
+      </Menu.RadioGroup>
+    </Menu.Popup></Menu.Positioner></Menu.Portal>
+  </Menu.Root>)
+  expect((await createAgent().act({ steps: [{ ref: "View > Newest first", action: "setValue" }] })).ok).toBe(true)
+  expect(changed).toHaveBeenCalledOnce()
+})
+
+test.each(["setChecked", "setValue", "press", "click"])("tracks earlier writes through a scoped menu %s only when setting an item", async action => {
+  const save = vi.fn()
+  let field: HTMLInputElement
+  const undo = () => {
+    field.value = ""
+  }
+  const root = mount(<>
+    <input aria-label="Display name" /><button onClick={save}>Save</button>
+    <Menu.Root modal={false}>
+      <Menu.Trigger>View</Menu.Trigger>
+      <Menu.Portal><Menu.Positioner><Menu.Popup>
+        <Menu.CheckboxItem onCheckedChange={undo}>Compact</Menu.CheckboxItem>
+        <Menu.RadioGroup defaultValue="grid" onValueChange={undo}>
+          <Menu.RadioItem value="grid">Grid</Menu.RadioItem><Menu.RadioItem value="list">List</Menu.RadioItem>
+        </Menu.RadioGroup>
+      </Menu.Popup></Menu.Positioner></Menu.Portal>
+    </Menu.Root>
+  </>)
+  field = get(root, "input") as HTMLInputElement
+  const set = action === "setChecked" || action === "setValue"
+  const result = await createAgent().act({ steps: [
+    { ref: "Display name", action: "setValue", args: ["Acme"] },
+    { ref: action === "setValue" ? "View > List" : "View > Compact", action,
+      args: action === "setValue" ? ["List"] : action === "setChecked" ? [true] : [] },
+    { ref: "Save", action: "press" },
+  ] })
+  if (set) {
+    expect(result.error).toMatchObject({ step: 0, message: expect.stringContaining("The change to Display name") })
+    expect(save).not.toHaveBeenCalled()
+  } else {
+    expect(result.ok).toBe(true)
+    expect(save).toHaveBeenCalledOnce()
+  }
+})
+
+
+test.each([["View >", "press"], ["> Item", "press"], ["View > Item", "clear"]])(
+  "does not open a scoped owner for %s with %s", async (ref, action) => {
+    const opened = vi.fn()
+    mount(<Menu.Root onOpenChange={opened}>
+      <Menu.Trigger>View</Menu.Trigger>
+      <Menu.Portal><Menu.Positioner><Menu.Popup><Menu.Item>Item</Menu.Item></Menu.Popup></Menu.Positioner></Menu.Portal>
+    </Menu.Root>)
+    expect((await createAgent().act({ steps: [{ ref, action }] })).ok).toBe(false)
+    expect(opened).not.toHaveBeenCalled()
+  },
+)

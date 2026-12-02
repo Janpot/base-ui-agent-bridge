@@ -2,16 +2,16 @@
 import { Dispatch } from "./dispatch"
 import type { Ask, Attribute, WrittenValue } from "./dispatch"
 import { describe, listings } from "./describe"
-import { insideItem } from "./behind"
+import { itemPanel, search } from "./behind"
 import { frames, task } from "./dom"
 import type { Settling } from "./dom"
-import { actionAlias, find, fromPlace, innermost, openOwner, scopedPopup } from "./find"
+import { actionAlias, find, fromPlace, innermost, matchPress, openOwner } from "./find"
 import * as msg from "./messages"
 import { Marks } from "./marks"
 import { expectation, perform } from "./perform"
 import { ApprovalTimeout } from "./permissions"
 import { press } from "./press"
-import { brief, fold, same } from "./text"
+import { brief, compact, fold, same } from "./text"
 import type { Entry, Scanner } from "./scan"
 import type { ActResult, AgentChange, AgentStep, StepResult } from "./types"
 
@@ -20,51 +20,58 @@ const keys = ["value", "checked", "open", "row"] as const
 const indexed = (entries: Entry[]) => new Map(entries.map(entry => [entry.ref, entry]))
 type RecordOfStep = { step: StepResult; changes: { entry: Entry; change: AgentChange }[]; gone: Entry[] }
 type LostChange = { step: number; entry: Entry; now: unknown }
-type Search = (ctx: Dispatch, step: AgentStep, seen: (entries: Entry[]) => void) =>
-  Promise<{ entry?: Entry; button?: string; outline?: string; skipped?: string }>
 
 function capture(entries: Entry[], map: Map<string, Entry>) {
   for (const entry of listed(entries)) if (!map.has(entry.ref)) map.set(entry.ref, entry)
 }
 
 async function resolveTarget(ctx: Dispatch, step: AgentStep, prior: Map<string, Entry>,
-  firstFound: Map<string, Entry>, visited: Map<string, Entry>, search?: Search) {
+  firstFound: Map<string, Entry>, visited: Map<string, Entry>) {
   await ctx.settling.quiet()
   const action = actionAlias(step.action)
   const text = typeof step.args?.[0] === "string" ? step.args[0] : undefined
   let entries = ctx.scanner.scan()
   let target: Entry | undefined
+  let pending: ReturnType<typeof itemPanel> = []
+  let unmatchedAlias = false
   for (;;) {
     if (action === "expect" && ctx.signal?.aborted) msg.fail(msg.cancelled(step.ref, action))
     ctx.checkEarlier?.(entries)
     capture(entries, prior)
     capture(entries, firstFound)
     target = find(entries, step.ref, action, text)
+    pending = target ? itemPanel(target, step) : []
+    // A standalone button cannot take a setValue alias if its press text doesn't match.
+    unmatchedAlias = !!target && target.ref !== compact(step.ref) && action === "setValue" && text !== undefined &&
+      target.found.kind === "button" &&
+      !matchPress(target, text).match
     if (performance.now() >= ctx.deadline || ctx.signal?.aborted ||
-        (target && (action !== "expect" || target.secret || !expectation(target, step.args?.[0])))) break
+        (target && !pending.length && !unmatchedAlias && (action !== "expect" || target.secret || !expectation(target, step.args?.[0])))) break
     await frames()
     entries = ctx.scanner.scan()
   }
   for (const entry of prior.values()) visited.set(entry.ref, entry)
   const seen = (entries: Entry[]) => capture(entries, firstFound)
-  const inside = (entry: Entry) => insideItem(ctx, entry, step, seen)
-  if (target) return { entry: await inside(target) ?? target, step }
+  if (target && !pending.length && !unmatchedAlias) return { entry: target, step }
   if (action === "press" && !step.args?.length) {
     const owner = openOwner(entries, step.ref)
     if (owner) return { entry: owner, step: { ...step, args: [step.ref] } }
   }
   const hidden = entries.find(entry => entry.ref && entry.ref === step.ref && !entry.listed)
   if (hidden) msg.fail(hidden.hidden ? msg.hidden(step.ref) : msg.unavailable(step.ref))
-  const popup = scopedPopup(entries, step)
-  if (popup) return { ...popup, step }
-  const looked = await search?.(ctx, step, seen)
-  if (looked?.entry) return { entry: looked.button ? looked.entry : await inside(looked.entry) ?? looked.entry, button: looked.button, step }
+  const looked = await search(ctx, step, seen, pending.length ? target : undefined, () => {
+    const current = target && ctx.scanner.lookup(target.ref)
+    return (unmatchedAlias ? undefined : current) ?? find(ctx.scanner.scan(), step.ref, action, text, true) ?? current
+  })
+  if (looked.entry) {
+    return { entry: looked.entry, button: looked.button, step, skipped: msg.walkSkipNote(looked.skips) }
+  }
 
   const open = innermost(entries)
   const scope = fromPlace(step.ref)
   const message = scope ? msg.missingIn(scope.name, scope.place) :
-    msg.missing(step.ref, listed(entries), open.length === 1 && entries.some(each => each.covered) ? open[0] : undefined, !!looked?.outline)
-  msg.fail(message + (looked?.outline ?? "") + (looked?.skipped ?? ""))
+    msg.missing(step.ref, listed(entries), open.length === 1 && entries.some(each => each.covered) ? open[0] : undefined, !!looked.outline)
+  msg.fail(message + looked.outline + msg.walkSkipNote(looked.skips))
 }
 
 function stepDiff(after: Entry[], prior: Map<string, Entry>, firstFound: Map<string, Entry>) {
@@ -85,7 +92,7 @@ function stepDiff(after: Entry[], prior: Map<string, Entry>, firstFound: Map<str
 }
 
 export async function act(scanner: Scanner, settling: Settling, input: { steps: AgentStep[] }, signal?: AbortSignal,
-  ask?: Ask, attribute?: Attribute, search?: Search): Promise<ActResult> {
+  ask?: Ask, attribute?: Attribute): Promise<ActResult> {
   const invalid = msg.malformed(input)
   const sequence = invalid ? [] : input.steps
   const start = indexed(listed(scanner.scan()))
@@ -118,12 +125,14 @@ export async function act(scanner: Scanner, settling: Settling, input: { steps: 
   for (const [index, step] of sequence.entries()) {
     const ctx = new Dispatch(scanner, settling, signal, lateArrivalDeadline, ask, attribute, written.size ? checkEarlier : undefined)
     let target: Entry | undefined
+    let skipped = ""
     try {
       if (signal?.aborted) msg.fail(msg.cancelled(step.ref, step.action))
       const prior = indexed(listed(scanner.scan()))
       const firstFound = new Map(prior)
-      const resolved = await resolveTarget(ctx, step, prior, firstFound, visited, search)
+      const resolved = await resolveTarget(ctx, step, prior, firstFound, visited)
       target = resolved.entry
+      skipped = resolved.skipped ?? ""
       const performed = resolved.button
         ? await press(ctx, target, [resolved.button], resolved.step)
         : await perform(ctx, target, resolved.step)
@@ -153,11 +162,11 @@ export async function act(scanner: Scanner, settling: Settling, input: { steps: 
       const message = current?.hidden ? msg.unavailable(current.ref) : msg.messageOf(thrown)
       const timedOut = !current?.hidden && thrown instanceof ApprovalTimeout
       const remaining = signal?.aborted || timedOut ? 0 : input.steps.length - index - 1
-      error = { step: index, message: msg.finishError(message, index, remaining) }
+      error = { step: index, message: msg.finishError(message + skipped, index, remaining) }
       break
     } finally {
       if (ctx.dispatched) lastDispatchPressed = ctx.pressed
-      if (ctx.pressed) written.clear()
+      if (ctx.pressed && actionAlias(step.action) === "press") written.clear()
     }
   }
   if (lastDispatchPressed) for (let i = 0; i < 6; i++) await frames()

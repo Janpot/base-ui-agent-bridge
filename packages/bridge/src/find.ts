@@ -8,6 +8,7 @@ import type { AgentStep } from "./types"
 
 export const kindMatches = (component: string, kind: string) => fold(component) === fold(kind) || fold(component).endsWith(`-${fold(kind)}`)
 const exact = (a: string | undefined, b: string) => !!a && fold(a) === fold(b)
+const exactLabel = (entry: Entry, ref: string) => !entry.placeholderName && exact(entry.label, ref)
 const labelled = (entry: Entry, ref: string) => exact(entry.label, ref) || wordsMatch(`${entry.label ?? ""} ${entry.rowText ?? ""}`, ref)
 export const holder = (entry: Entry) => entry.found.kind === "tabs" || entry.found.kind === "accordion"
 export const accordionAction = (action: string) => action === "open" || action === "close" || action === "toggle"
@@ -65,29 +66,44 @@ function choose(candidates: Entry[], ref: string, action: string, text?: string)
   return unique(meant, ref)
 }
 
-function tiers(entries: Entry[], ref: string, action: string, text?: string) {
-  for (const match of [
-    (entry: Entry) => entry.ref === ref,
-    (entry: Entry) => labelled(entry, ref),
-    (entry: Entry) => itemLabels(entry, ref).length > 0,
-    (entry: Entry) => kindMatches(entry.found.kind, ref),
-  ]) {
-    const found = choose(entries.filter(match), ref, action, text)
-    if (found) return found
-  }
-  if (action) {
-    const near = unique(entries.filter(entry => itemLabels(entry, ref, true).length > 0), ref)
-    if (near) {
-      const items = itemLabels(near, ref, true)
-      if (items.length > 1) msg.fail(msg.ambiguousItem(near, ref, items.map(item => item.label)))
-      return near
+function tiers(entries: Entry[], ref: string, action: string, text: string | undefined, near: boolean) {
+  if (!near) {
+    for (const match of [
+      (entry: Entry) => entry.ref === ref,
+      (entry: Entry) => action ? exactLabel(entry, ref) : labelled(entry, ref),
+      (entry: Entry) => wordsMatch(`${entry.placeholderName ? "" : entry.label ?? ""} ${entry.rowText ?? ""}`, ref),
+      (entry: Entry) => itemLabels(entry, ref).length > 0,
+      (entry: Entry) => kindMatches(entry.found.kind, ref),
+    ]) {
+      const found = choose(entries.filter(match), ref, action, text)
+      if (found) return found
     }
+    return
+  }
+  const label = choose(entries.filter(entry => entry.placeholderName && labelled(entry, ref)), ref, action, text)
+  if (label || !action) return label
+  const candidate = unique(entries.filter(entry => itemLabels(entry, ref, true).length > 0), ref)
+  if (candidate) {
+    const items = itemLabels(candidate, ref, true)
+    if (items.length > 1) msg.fail(msg.ambiguousItem(candidate, ref, items.map(item => item.label)))
+    return candidate
   }
 }
 
-function section(entry: Entry, place: string) {
-  const available = wordsOf(entry.sections.join(" "))
-  return wordsOf(place).trim().split(" ").every(word => available.includes(` ${word} `))
+function section(entry: Entry, place: string, near: boolean) {
+  const words = wordsOf(place).trim().split(" ")
+  const sections = entry.sections
+  if (near) {
+    const available = wordsOf(sections.join(" "))
+    return words.every(word => available.includes(` ${word} `))
+  }
+  const path = place.split(">").map(compact)
+  if (path.length > 1) return sections.some((_, end) => path.every((label, index) =>
+    exact(sections[end - path.length + index + 1], label)))
+  if (sections.some(label => exact(label, place))) return true
+  const whole = sections.filter(label => wordsMatch(place, label))
+  const available = wordsOf(whole.join(" "))
+  return whole.length > 1 && words.every(word => available.includes(` ${word} `))
 }
 
 export function fromPlace(ref: string) {
@@ -102,42 +118,55 @@ export function itemPlace(entry: Entry, ref: string) {
   return namedItems(entry, name)
 }
 
-export function find(entries: Entry[], ref: string, action = "", text?: string) {
+export function find(entries: Entry[], ref: string, action = "", text?: string, near = false) {
   ref = compact(ref)
   const live = entries.filter(entry => entry.listed)
   const scope = fromPlace(ref)
   if (scope) {
-    const literal = choose(live.filter(entry => exact(entry.label, ref)), ref, action, text)
+    const literal = choose(live.filter(entry => near ? exact(entry.label, ref) : exactLabel(entry, ref)), ref, action, text)
     if (literal) return literal
     const { place, name } = scope
-    const scoped = tiers(live.filter(entry => section(entry, place)), name, action, text)
+    const sections = live.filter(entry => section(entry, place, near || !action))
+    const scoped = (near && tiers(sections, name, action, text, false)) || tiers(sections, name, action, text, near)
     if (scoped) return scoped
-    const owners = live.filter(entry => labelled(entry, place) || kindMatches(entry.found.kind, place))
-    const within = (owner: Entry) => live.filter(entry =>
-      entry !== owner && owner.found.parts.some(part => part.contains(entry.found.anchor)))
-    // Closed popup triggers have no live contents. Their labels are resolved separately.
-    const owner = choose(owners.filter(entry => !action || !popupOwner(entry) || within(entry).length), place, action)
-    if (owner) return tiers(within(owner), name, action, text)
+    if (!action) {
+      const owned = findInOwner(live, scope, action, text, true)
+      if (owned) return owned
+    }
   } else {
-    const direct = tiers(live, ref, action, text)
+    const direct = tiers(live, ref, action, text, near)
     if (direct) return direct
     for (let at = ref.indexOf(" "); at > 0; at = ref.indexOf(" ", at + 1)) {
-      const match = choose(live.filter(entry => exact(entry.label, ref.slice(at + 1)) && section(entry, ref.slice(0, at))), ref, action, text)
+      const match = choose(live.filter(entry => exactLabel(entry, ref.slice(at + 1)) && section(entry, ref.slice(0, at), near || !action)), ref, action, text)
       if (match) return match
     }
   }
-  if (entries.some(entry => {
+  if (!near && entries.some(entry => {
     if (!entry.hidden) return false
     const node = entry.found.named
     return entry.ref === ref || (!!node && [
       node.getAttribute("aria-label"), ...byLinks(node, "aria-labelledby").map(label => label.textContent),
       ...labelsOf(node).map(label => label.textContent), node.textContent, node.getAttribute("title"),
-      node.matches("input,textarea") ? node.getAttribute("placeholder") : null,
+      entry.placeholderName,
     ].some(label => exact(compact(label ?? ""), ref)))
   })) msg.fail(msg.hidden(ref))
 }
 
-export function scopedPopup(entries: Entry[], step: AgentStep) {
+export function findInOwner(live: Entry[], { place, name }: { place: string; name: string },
+  action: string, text: string | undefined, near: boolean) {
+  const within = (owner: Entry) => live.filter(entry =>
+    entry !== owner && owner.found.parts.some(part => part.contains(entry.found.anchor)))
+  const owners = live.filter(entry =>
+    ((near ? labelled(entry, place) : exactLabel(entry, place)) || kindMatches(entry.found.kind, place)) &&
+    (!action || !popupOwner(entry) || within(entry).length))
+  const owner = choose(owners, place, action)
+  if (owner) {
+    const inside = within(owner)
+    return tiers(inside, name, action, text, false) ?? (near ? tiers(inside, name, action, text, true) : undefined)
+  }
+}
+
+export function scopedPopup(entries: Entry[], step: AgentStep, near: boolean) {
   const action = actionAlias(step.action)
   const arg = step.args?.[0]
   const scope = fromPlace(compact(step.ref))
@@ -147,9 +176,8 @@ export function scopedPopup(entries: Entry[], step: AgentStep) {
   if (!press && !set) return
   const owners = entries.filter(entry => entry.listed && popupOwner(entry) && (press || entry.found.kind === "menu"))
   const labels = (entry: Entry) => [entry.label, entry.found.trigger && entry.reader.nameOf(entry.found.trigger)]
-  const exactOwners = owners.filter(entry => labels(entry).some(label => exact(label, scope.place)))
-  const owner = unique(exactOwners.length ? exactOwners : owners.filter(entry => labels(entry).some(label =>
-    label && wordsMatch(label, scope.place))), scope.place)
+  const owner = unique(owners.filter(entry => labels(entry).some(label =>
+    near ? label && wordsMatch(label, scope.place) : exact(label, scope.place))), scope.place)
   if (owner) return { entry: owner, button: scope.name }
 }
 
