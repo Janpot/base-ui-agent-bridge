@@ -3,6 +3,7 @@ import { appendFileSync, mkdirSync } from "node:fs"
 import { createServer } from "node:http"
 import path from "node:path"
 import { chromium } from "@playwright/test"
+import { connectPlaywrightMcp, freePort, variants } from "./playwright-mcp.mjs"
 
 // Shaped like the Playwright MCP server's core tools: an accessibility
 // snapshot with refs, and actions on refs that answer with the new snapshot.
@@ -101,7 +102,8 @@ async function serveTools({ available, onDone, record, recordDone = false, token
 /**
  * Opens one screen in its own browser and serves its tools on this machine
  * only, to requests that carry `token`, so an agent's tool call is one short
- * command. `tools` is "browser" or "agent".
+ * command. `tools` is "browser", "agent", or a Playwright MCP variant
+ * ("pw-mcp", "pw-mcp-code").
  */
 async function openScreen({
   app,
@@ -117,12 +119,15 @@ async function openScreen({
   width = 480,
 }) {
   mkdirSync(dir, { recursive: true })
+  const playwrightMcp = Object.hasOwn(variants, tools)
+  const cdpPort = playwrightMcp ? await freePort() : null
   const browser = await chromium.launch({
     headless: !headed,
     executablePath: process.env.CHROMIUM,
-    args: headed
-      ? [`--window-position=${x},0`, `--window-size=${width},960`]
-      : [],
+    args: [
+      ...(headed ? [`--window-position=${x},0`, `--window-size=${width},960`] : []),
+      ...(playwrightMcp ? [`--remote-debugging-port=${cdpPort}`] : []),
+    ],
   })
   const closeOnError = async (error) => {
     await browser.close()
@@ -141,11 +146,19 @@ async function openScreen({
     .waitFor()
     .catch(closeOnError)
 
-  const described =
-    tools === "agent"
+  const mcp = playwrightMcp
+    ? await connectPlaywrightMcp({ variant: tools, cdpPort }).catch(closeOnError)
+    : null
+  const described = mcp
+    ? mcp.described
+    : tools === "agent"
       ? await page.evaluate(() => window.__agentTools).catch(closeOnError)
       : null
-  const available = described ? agentTools(page, described) : browserTools(page)
+  const available = mcp
+    ? mcp.available
+    : described
+      ? agentTools(page, described)
+      : browserTools(page)
   const stats = { calls: 0, chars: 0, done: false, saved: [] }
   const server = await serveTools({
     available,
@@ -166,6 +179,7 @@ async function openScreen({
     tools: described,
     async close() {
       server.close()
+      await mcp?.close()
       await browser.close()
     },
   }

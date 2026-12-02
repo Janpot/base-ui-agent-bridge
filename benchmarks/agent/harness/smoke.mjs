@@ -8,6 +8,43 @@ import { isCorrect } from "./task.mjs"
 
 const golden = JSON.parse(readFileSync(new URL("../../../docs/research/golden-act-call.json", import.meta.url), "utf8")).input
 
+// The settings task through Playwright MCP, one action per call, addressed by
+// role and name as a model could write it from the task without reading the page.
+const playwrightMcpSteps = [
+  ["browser_type", { target: 'role=textbox[name="Project name"]', text: "Atlas" }],
+  ["browser_click", { target: 'role=combobox[name="Visibility"]' }],
+  ["browser_click", { target: 'role=option[name="Internal"]' }],
+  ["browser_click", { target: 'role=tab[name="Members"]' }],
+  ["browser_click", { target: 'role=button[name="Actions for Priya Shah"]' }],
+  ["browser_click", { target: 'role=menuitem[name="Make admin"]' }],
+  ["browser_click", { target: 'role=button[name="Actions for Tom Becker"]' }],
+  ["browser_click", { target: 'role=menuitem[name="Remove"]' }],
+  ["browser_click", { target: 'role=alertdialog >> role=button[name="Remove"]' }],
+  ["browser_click", { target: 'role=tab[name="Notifications"]' }],
+  ["browser_click", { target: 'role=button[name="Email"]' }],
+  ["browser_click", { target: 'role=switch[name="Deploy failures"]' }],
+  ["browser_click", { target: 'role=switch[name="Weekly digest"]' }],
+  ["browser_click", { target: 'role=button[name="Save settings"]' }],
+]
+
+// The same task as one Playwright script.
+const playwrightMcpCode = `async (page) => {
+  await page.getByRole("textbox", { name: "Project name" }).fill("Atlas")
+  await page.getByRole("combobox", { name: "Visibility" }).click()
+  await page.getByRole("option", { name: "Internal" }).click()
+  await page.getByRole("tab", { name: "Members" }).click()
+  await page.getByRole("button", { name: "Actions for Priya Shah" }).click()
+  await page.getByRole("menuitem", { name: "Make admin" }).click()
+  await page.getByRole("button", { name: "Actions for Tom Becker" }).click()
+  await page.getByRole("menuitem", { name: "Remove" }).click()
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click()
+  await page.getByRole("tab", { name: "Notifications" }).click()
+  await page.getByRole("button", { name: "Email" }).click()
+  await page.getByRole("switch", { name: "Deploy failures" }).setChecked(true)
+  await page.getByRole("switch", { name: "Weekly digest" }).setChecked(false)
+  await page.getByRole("button", { name: "Save settings" }).click()
+}`
+
 const token = randomUUID()
 const temp = path.join(import.meta.dirname, "../results/tmp")
 mkdirSync(temp, { recursive: true })
@@ -41,7 +78,8 @@ try {
       label,
     })
     try {
-      const snapshot = await call(screen.port, "snapshot")
+      const playwrightMcp = arm.tools.startsWith("pw-mcp")
+      const snapshot = await call(screen.port, playwrightMcp ? "browser_snapshot" : "snapshot")
       if (arm.tools === "agent") {
         assert.ok(screen.tools?.some((tool) => tool.name === "snapshot"), label)
       }
@@ -55,9 +93,19 @@ try {
         assert.equal(result.ok, true, JSON.stringify(result.error))
         assert.deepEqual(result.steps.map(({ step }) => step), golden.steps.map((_, index) => index), label)
       }
+      if (arm.tools === "pw-mcp") {
+        for (const [tool, input] of playwrightMcpSteps) {
+          const result = await call(screen.port, tool, [JSON.stringify(input)])
+          assert.doesNotMatch(result, /^### Error/m, `${label}: ${tool} ${input.target}: ${result}`)
+        }
+      }
+      if (arm.tools === "pw-mcp-code") {
+        const result = await call(screen.port, "browser_run_code_unsafe", [JSON.stringify({ code: playwrightMcpCode })])
+        assert.doesNotMatch(result, /^### Error/m, `${label}: ${result}`)
+      }
       const done = await call(screen.port, "done")
       assert.equal(done, "Done.", label)
-      if (arm.bridge === "base-ui") {
+      if (arm.bridge === "base-ui" || playwrightMcp) {
         assert.equal(screen.stats.saved.length, 1, label)
         assert.ok(isCorrect(screen.stats.saved), label)
       }
