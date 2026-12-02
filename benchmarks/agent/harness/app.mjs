@@ -11,6 +11,8 @@ const frameworks = {
     { screen: "react-base-ui", tools: "agent", library: "Base UI", bridge: "base-ui" },
     { screen: "react-base-ui", tools: "pw-mcp", library: "Base UI" },
     { screen: "react-base-ui", tools: "pw-mcp-code", library: "Base UI" },
+    { screen: "react-base-ui", tools: "aria-batch", library: "Base UI" },
+    { screen: "react-base-ui", tools: "aria-batch-reveal", library: "Base UI" },
   ],
 }
 

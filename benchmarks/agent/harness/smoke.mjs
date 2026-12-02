@@ -45,6 +45,35 @@ const playwrightMcpCode = `async (page) => {
   await page.getByRole("button", { name: "Save settings" }).click()
 }`
 
+// The settings task as one aria-batch call, written from the task's words.
+const step = (action, role, name, value) => ({ action, target: { role, name }, ...(value !== undefined && { value }) })
+const ariaBatchSteps = [
+  step("fill", "textbox", "Project name", "Atlas"),
+  step("select", "combobox", "Visibility", "Internal"),
+  step("click", "tab", "Members"),
+  step("click", "button", "Priya Shah"),
+  step("click", "menuitem", "Make admin"),
+  step("click", "button", "Tom Becker"),
+  step("click", "menuitem", "Remove"),
+  step("click", "button", "Remove"),
+  step("click", "tab", "Notifications"),
+  step("click", "button", "Email"),
+  step("check", "switch", "Deploy failures", true),
+  step("check", "switch", "Weekly digest", false),
+  step("click", "button", "Save settings"),
+]
+// The same without opening tabs or sections: the reveal arm finds them. The
+// switches name their section, and Slack's Deploy failures must not be taken
+// for Email's, nor Email's for Slack's.
+const within = (stepped, text) => ({ ...stepped, target: { ...stepped.target, within: text } })
+const ariaBatchRevealSteps = [
+  ...ariaBatchSteps.slice(0, 8).filter(({ target }) => target.role !== "tab"),
+  within(step("check", "switch", "Deploy failures", true), "Email notifications"),
+  within(step("check", "switch", "Weekly digest", false), "Email notifications"),
+  within(step("check", "switch", "Deploy failures", true), "Slack"),
+  step("click", "button", "Save settings"),
+]
+
 const token = randomUUID()
 const temp = path.join(import.meta.dirname, "../results/tmp")
 mkdirSync(temp, { recursive: true })
@@ -79,6 +108,7 @@ try {
     })
     try {
       const playwrightMcp = arm.tools.startsWith("pw-mcp")
+      const ariaBatch = arm.tools.startsWith("aria-batch")
       const snapshot = await call(screen.port, playwrightMcp ? "browser_snapshot" : "snapshot")
       if (arm.tools === "agent") {
         assert.ok(screen.tools?.some((tool) => tool.name === "snapshot"), label)
@@ -103,9 +133,26 @@ try {
         const result = await call(screen.port, "browser_run_code_unsafe", [JSON.stringify({ code: playwrightMcpCode })])
         assert.doesNotMatch(result, /^### Error/m, `${label}: ${result}`)
       }
+      if (arm.tools === "aria-batch") {
+        const stopped = await call(screen.port, "batch", [JSON.stringify({ steps: [
+          step("fill", "textbox", "Project name", "Atlas"),
+          step("click", "menuitem", "Not on the page"),
+          step("click", "button", "Save settings"),
+        ] })])
+        assert.match(stopped, /2\. click menuitem "Not on the page": failed/, stopped)
+        assert.match(stopped, /Steps 3 to 3 were not run\.[\s\S]*The page now:[\s\S]*Project name/, stopped)
+      }
+      if (ariaBatch) {
+        const steps = arm.tools === "aria-batch" ? ariaBatchSteps : ariaBatchRevealSteps
+        const result = await call(screen.port, "batch", [JSON.stringify({ steps })])
+        assert.match(result, new RegExp(`All ${steps.length} steps done`), `${label}:\n${result}`)
+        if (process.env.SMOKE_VERBOSE) {
+          console.log(result)
+        }
+      }
       const done = await call(screen.port, "done")
       assert.equal(done, "Done.", label)
-      if (arm.bridge === "base-ui" || playwrightMcp) {
+      if (arm.bridge === "base-ui" || playwrightMcp || ariaBatch) {
         assert.equal(screen.stats.saved.length, 1, label)
         assert.ok(isCorrect(screen.stats.saved), label)
       }

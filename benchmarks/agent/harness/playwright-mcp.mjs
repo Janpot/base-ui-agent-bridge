@@ -68,7 +68,13 @@ async function connectPlaywrightMcp({ variant, cdpPort }) {
     if (!tool) {
       throw new Error(`Playwright MCP has no tool ${name}.`)
     }
-    return { name, description: tool.description, inputSchema: tool.inputSchema }
+    return {
+      name,
+      description: tool.description,
+      inputSchema: tool.inputSchema,
+      source: "Playwright MCP browser tools",
+      example: `browser_click '{"target":"e10"}'`,
+    }
   })
   const available = Object.fromEntries(
     names.map((name) => [

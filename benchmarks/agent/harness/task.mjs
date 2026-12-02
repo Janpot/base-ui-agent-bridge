@@ -23,13 +23,10 @@ const browserTools = (port) => `Tools (browser tools):
 
 Example: node ${toolPath} ${port} click e10`
 
-// Playwright MCP's tools are named browser_*; the bridges' are not.
-const isPlaywrightMcp = (tools) => tools.every((tool) => tool.name.startsWith("browser_"))
-
 const agentTools = (
   port,
   tools
-) => `Tools (${isPlaywrightMcp(tools) ? "Playwright MCP browser tools" : "the page's own tools"}). Each takes its input as one JSON argument:
+) => `Tools (${tools[0].source ?? "the page's own tools"}). Each takes its input as one JSON argument:
 ${tools
   .map(
     (tool) =>
@@ -38,7 +35,7 @@ ${tools
   .join("\n")}
 - done: finish.
 
-Example: node ${toolPath} ${port} ${isPlaywrightMcp(tools) ? `browser_click '{"target":"e10"}'` : `query '{"text":"Jane"}'`}`
+Example: node ${toolPath} ${port} ${tools[0].example ?? `query '{"text":"Jane"}'`}`
 
 // Claude Code cuts a Bash output over about 30 KB to a 2 KB preview. Real pages'
 // accessibility snapshots are larger, so site runs let either arm filter output.

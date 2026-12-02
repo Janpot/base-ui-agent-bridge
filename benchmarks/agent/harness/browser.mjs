@@ -3,6 +3,7 @@ import { appendFileSync, mkdirSync } from "node:fs"
 import { createServer } from "node:http"
 import path from "node:path"
 import { chromium } from "@playwright/test"
+import { ariaBatchTools, ariaBatchVariants } from "./aria-batch.mjs"
 import { connectPlaywrightMcp, freePort, variants } from "./playwright-mcp.mjs"
 
 // Shaped like the Playwright MCP server's core tools: an accessibility
@@ -103,7 +104,8 @@ async function serveTools({ available, onDone, record, recordDone = false, token
  * Opens one screen in its own browser and serves its tools on this machine
  * only, to requests that carry `token`, so an agent's tool call is one short
  * command. `tools` is "browser", "agent", or a Playwright MCP variant
- * ("pw-mcp", "pw-mcp-code").
+ * ("pw-mcp", "pw-mcp-code"), or an aria-batch variant ("aria-batch",
+ * "aria-batch-reveal").
  */
 async function openScreen({
   app,
@@ -149,13 +151,18 @@ async function openScreen({
   const mcp = playwrightMcp
     ? await connectPlaywrightMcp({ variant: tools, cdpPort }).catch(closeOnError)
     : null
-  const described = mcp
-    ? mcp.described
+  const ariaBatch = Object.hasOwn(ariaBatchVariants, tools)
+    ? ariaBatchTools(page, ariaBatchVariants[tools])
+    : null
+  // Tool sets that run in this process rather than in the page.
+  const harnessTools = mcp ?? ariaBatch
+  const described = harnessTools
+    ? harnessTools.described
     : tools === "agent"
       ? await page.evaluate(() => window.__agentTools).catch(closeOnError)
       : null
-  const available = mcp
-    ? mcp.available
+  const available = harnessTools
+    ? harnessTools.available
     : described
       ? agentTools(page, described)
       : browserTools(page)
