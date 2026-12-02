@@ -29,6 +29,8 @@ const chipsOf = ({ anchor }: Found) => {
 
 const emptySelection = ({ anchor }: Found) =>
   (anchor.matches(inputSelector) ? anchor.closest("[role=group]") ?? anchor : anchor).hasAttribute("data-placeholder")
+const bareMultiple = (anchor: HTMLElement) =>
+  multiple.has(anchor) && anchor.matches(inputSelector) && !toolbars.has(anchor) && !anchor.closest("[role=group]")
 
 function chipLabel(chip: HTMLElement, reader: Reader) {
   return reader.textOf(chip, { own: true, skip: new Set(elements(chip, chipButton)) })
@@ -65,6 +67,7 @@ const sameLabels = (now: unknown, labels: string[]) =>
 async function popupOpen(ctx: Dispatch, entry: Entry, action: string, args: unknown[], open: boolean, cleanup = false) {
   const status = await ctx.run(entry, action, args, fresh => {
     const input = inputOf(fresh.found)
+    const multi = multiple.has(fresh.found.anchor) || fresh.found.anchor.matches(triggerSelector)
     const target = open ? fresh.found.trigger! : input ?? fresh.found.popup ?? fresh.found.anchor
     const candidate = input?.previousElementSibling?.matches(dismiss) ? input.previousElementSibling
       : fresh.found.popup?.parentElement?.querySelector(dismiss)
@@ -72,7 +75,8 @@ async function popupOpen(ctx: Dispatch, entry: Entry, action: string, args: unkn
       candidate.style.width === "1px" ? candidate : undefined
     return {
       target, satisfied: fresh.state.open === open,
-      combobox: open && action === "setValue" ? "prepare" : undefined,
+      combobox: !open ? undefined : multi && (action === "setValue" || action === "clear") ? "multiple"
+        : action === "setValue" ? "prepare" : undefined,
       affected: internal ? [internal] : [],
       run(el) {
         if (open && el === input) {
@@ -115,24 +119,29 @@ function live(ctx: Dispatch, entry: Entry) {
 
 async function typeQuery(ctx: Dispatch, entry: Entry, action: string, args: unknown[], value: string) {
   return ctx.run(entry, action, args, fresh => ({
-    target: fresh.found.anchor, combobox: "prepare", run: el => type(el, value),
+    target: fresh.found.anchor, combobox: multiple.has(fresh.found.anchor) ? "multiple" : "prepare", run: el => type(el, value),
   }))
 }
 
 async function clickOption(ctx: Dispatch, entry: Entry, action: string, args: unknown[], label: string, selected: boolean) {
-  return ctx.run(entry, action, args, fresh => {
+  let target: HTMLElement | undefined
+  await ctx.run(entry, action, args, fresh => {
     const choice = optionOf(fresh, label) ?? msg.fail(msg.noItem(fresh, label))
     const { el } = choice
     if (el.closest("a[href]")) msg.fail(msg.unavailable(fresh.ref))
     const named = [args[0]].flat().some(arg => equalLabel(arg, choice.label))
-    const displaced = multiple.has(fresh.found.anchor) ? (selected ? [] : [el])
+    const multi = multiple.has(fresh.found.anchor)
+    if (multi && !el.matches('[aria-selected="true"],[aria-selected="false"]')) return
+    const displaced = multi ? (selected ? [] : [el])
       : fresh.rawItems?.filter(each => each.selected && each.el !== el).map(each => each.el)
+    target = el
     return {
-      target: el, args: named ? args : [choice.label], chosen: [el], displaced, combobox: named ? "choose" : undefined,
+      target: el, chosen: [el], displaced, combobox: multi ? "multiple" : named ? "choose" : undefined,
       satisfied: el.hasAttribute("aria-selected") && choice.selected === selected,
       disabledMessage: msg.itemDisabled(fresh, choice.label), run: click,
     }
   })
+  return target
 }
 
 async function setSingle(ctx: Dispatch, entry: Entry, action: string, args: unknown[], value: string) {
@@ -185,53 +194,68 @@ async function setSingle(ctx: Dispatch, entry: Entry, action: string, args: unkn
 
 async function setMultiple(ctx: Dispatch, entry: Entry, action: string, args: unknown[], labels: string[], replace: boolean) {
   let current = live(ctx, entry)
-  const insidePopup = entry.found.anchor.matches(triggerSelector)
-  if (insidePopup && replace && labels.length) msg.fail(msg.onlyItem(current, action))
+  const { anchor } = current.found
+  const usesChips = toolbars.has(anchor)
+  if (!usesChips && replace && (labels.length || bareMultiple(anchor))) msg.fail(msg.onlyItem(current, action))
   if (Array.isArray(current.state.value) && (replace ? sameLabels(current.state.value, labels)
     : labels.every(label => (current.state.value as string[]).some(value => equalLabel(value, label))))) {
     ctx.writtenValue = { key: "value", expected: current.state.value }
     return
   }
-  const usesChips = () => toolbars.has(entry.found.anchor)
-  if (!usesChips() && !current.found.popup) {
-    await popupOpen(ctx, entry, action, args, true)
-    current = live(ctx, entry)
+  if (!usesChips) {
+    if (!current.found.popup) {
+      await popupOpen(ctx, entry, action, args, true)
+      current = live(ctx, entry)
+    }
+    if (!replace) {
+      const [label] = labels
+      await until(() => !!optionOf(live(ctx, entry), label), { pairs: 60, watchFirstPair: true })
+      const target = await clickOption(ctx, entry, action, args, label, true)
+      const read = () => {
+        const fresh = live(ctx, entry)
+        // A filtered outside input closes on selection, leaving the clicked item's last ARIA state.
+        return (fresh.state.open ? optionOf(fresh, label)?.el : target)?.getAttribute("aria-selected")
+      }
+      ctx.postcondition = await ctx.verify(entry, action, { before: "false", want: "true", read })
+      const value = live(ctx, entry).state.value
+      if (Array.isArray(value)) ctx.writtenValue = { key: "value", expected: value }
+      return
+    }
   }
   const before = current.state.value
   if (!Array.isArray(before)) msg.fail(msg.unavailable(current.ref))
   let expected = before as string[]
   const read = () => ctx.live(entry)?.state.value
-  const verify = async (changed: string[], label: string, remove: boolean) => {
+  const verify = async (changed: string[]) => {
     const previous = expected
     expected = changed
-    const matches = (now: unknown) => (insidePopup || usesChips()) &&
-      (replace || usesChips() ? sameLabels(now, changed) : Array.isArray(now) && now.some(each => equalLabel(each, label)) !== remove)
+    const matches = (now: unknown) => sameLabels(now, changed)
     ctx.postcondition = await ctx.verify(entry, action, { before: previous, want: changed, read, matches })
   }
   for (const label of replace ? expected.filter(value => !labels.some(label => equalLabel(value, label))) : []) {
-    if (usesChips()) {
+    if (usesChips) {
       await ctx.run(entry, action, args, fresh => {
         if (!sameLabels(fresh.state.value, expected)) msg.fail(msg.wrongTake(fresh, action, fresh.state.value, expected))
         const chips = chipsOf(fresh.found).filter(chip => equalLabel(chipLabel(chip, fresh.reader), label))
         const target = chips.length === 1 && chips[0].querySelector<HTMLElement>(chipButton)
         if (!target) return
-        return { target, args: [label], chosen: [target], displaced: chips, run: click }
+        return { target, chosen: [target], displaced: chips, combobox: "multiple", run: click }
       })
     } else await clickOption(ctx, entry, action, args, label, false)
-    await verify(expected.filter(value => !equalLabel(value, label)), label, true)
+    await verify(expected.filter(value => !equalLabel(value, label)))
   }
   for (const label of labels.filter(label => !expected.some(value => equalLabel(value, label)))) {
-    if (usesChips()) await typeQuery(ctx, entry, action, args, label)
+    await typeQuery(ctx, entry, action, args, label)
     await until(() => !!optionOf(live(ctx, entry), label), { pairs: 60, watchFirstPair: true })
     const choice = optionOf(live(ctx, entry), label)
     if (!choice) msg.fail(msg.noItem(live(ctx, entry), label))
     await clickOption(ctx, entry, action, args, label, true)
-    await verify([...expected, choice.label], label, false)
+    await verify([...expected, choice.label])
   }
-  if (!usesChips() && replace && !labels.length && !emptySelection(entry.found)) {
+  if (!usesChips && replace && !labels.length && !emptySelection(entry.found)) {
     msg.fail(msg.wrongTake(live(ctx, entry), action, read(), []))
   }
-  if (usesChips() && !entry.state.open && live(ctx, entry).state.open) await popupOpen(ctx, entry, action, args, false, true)
+  if (usesChips && !entry.state.open && live(ctx, entry).state.open) await popupOpen(ctx, entry, action, args, false, true)
   const value = live(ctx, entry).state.value
   ctx.writtenValue = { key: "value", expected: value }
 }
@@ -331,5 +355,6 @@ export const combobox: Driver = {
     const form = formInput(found.anchor)
     return [found.anchor, ...input && input !== found.anchor ? [input] : [], ...form ? [form] : []]
   },
+  restrictActions: ({ anchor }) => bareMultiple(anchor) ? ["setValue", "setOpen"] : undefined,
   actions: { setValue, setOpen, clear: setValue },
 }
