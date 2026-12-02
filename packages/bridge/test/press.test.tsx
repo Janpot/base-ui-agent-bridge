@@ -1,6 +1,7 @@
 import { Accordion } from "@base-ui/react/accordion"
 import { Dialog } from "@base-ui/react/dialog"
 import { Menu } from "@base-ui/react/menu"
+import { NavigationMenu } from "@base-ui/react/navigation-menu"
 import { useState } from "react"
 import { expect, test, vi } from "vitest"
 import { createAgent } from "../src"
@@ -498,3 +499,320 @@ test.each([["View >", "press"], ["> Item", "press"], ["View > Item", "clear"]])(
     expect(opened).not.toHaveBeenCalled()
   },
 )
+
+test.each([
+  "plain link", "current URL", "location.assign in a handler", "location.replace in a handler",
+  "location.assign from a 50 ms timer", "async preventDefault", "stopPropagation", "stopImmediatePropagation",
+])("cancels cross-document navigation from a %s", async kind => {
+  const before = location.href
+  const root = html('<form><a>Read guide</a></form>')
+  const link = get(root, "a") as HTMLAnchorElement
+  const elsewhere = new URL("/bridge-link-canary", before).href
+  link.href = kind === "current URL" ? before : elsewhere
+  const stop = (event: Event) => event.stopImmediatePropagation()
+  if (kind === "stopImmediatePropagation") window.addEventListener("click", stop)
+  const listen = vi.fn<(event: NavigateEvent) => void>()
+  navigation.addEventListener("navigate", listen)
+  switch (kind) {
+    case "location.assign in a handler":
+      link.onclick = event => { event.preventDefault(); location.assign(elsewhere) }
+      break
+    case "location.replace in a handler":
+      link.onclick = event => { event.preventDefault(); location.replace(elsewhere) }
+      break
+    case "location.assign from a 50 ms timer":
+      link.onclick = event => { event.preventDefault(); setTimeout(() => location.assign(elsewhere), 50) }
+      break
+    case "async preventDefault":
+      link.onclick = event => { setTimeout(() => event.preventDefault(), 0) }
+      break
+    case "stopPropagation":
+      link.onclick = event => event.stopPropagation()
+      break
+  }
+  try {
+    const agent = createAgent()
+    const result = await agent.act({ steps: [{ ref: "Read guide", action: "press" }] })
+    expect(result).toMatchObject({
+      ok: false, error: { step: 0, message: '"Read guide" leaves this page. Ask the person to open it.' }, steps: [],
+    })
+    expect(location.href).toBe(before)
+    expect(root.isConnected).toBe(true)
+    expect(listen).toHaveBeenCalledTimes(1)
+    expect(listen.mock.calls[0][0]).toMatchObject({ destination: { sameDocument: false }, cancelable: true, defaultPrevented: true })
+    expect(JSON.stringify([agent.snapshot(), await agent.query({ kind: "link" }), await agent.query({ text: "guide" }),
+      await agent.query({ closed: true }), result])).not.toContain("bridge-link-canary")
+  } finally {
+    navigation.removeEventListener("navigate", listen)
+    window.removeEventListener("click", stop)
+  }
+})
+
+test.each([
+  'href="#guide" target="_blank"', 'href="#guide" target="_top"', 'href="#guide" download',
+  'href="javascript:void(0)"', 'href="mailto:help@example.test"', 'href="tel:123"',
+])("refuses a link before its click for %s", async attributes => {
+  const root = html(`<a ${attributes}>Read guide</a>`)
+  const click = vi.fn((event: Event) => event.preventDefault())
+  get(root, "a").addEventListener("click", click)
+  const result = await createAgent().act({ steps: [{ ref: "Read guide", action: "press" }] })
+  expect(result.error?.message).toBe('"Read guide" leaves this page. Ask the person to open it.')
+  expect(click).not.toHaveBeenCalled()
+})
+
+test("refuses an inherited base target before clicking a link", async () => {
+  const base = document.createElement("base")
+  base.target = "_blank"
+  document.head.append(base)
+  const root = html('<a href="#guide">Read guide</a> <a href="#guide" target="_self">Open guide here</a>')
+  const click = vi.fn((event: Event) => event.preventDefault())
+  root.addEventListener("click", click)
+  const agent = createAgent()
+  try {
+    expect(await agent.act({ steps: [{ ref: "Read guide", action: "press" }] })).toMatchObject({ ok: false })
+    expect(click).not.toHaveBeenCalled()
+    expect(await agent.act({ steps: [{ ref: "Open guide here", action: "press" }] })).toMatchObject({ ok: true })
+    expect(click).toHaveBeenCalledTimes(1)
+  } finally {
+    base.remove()
+  }
+})
+
+test("allows a bare fragment inside a form without submitting or firing beforeunload", async () => {
+  const root = html('<form><a href="#">Read guide</a></form>')
+  const submit = vi.fn((event: Event) => event.preventDefault())
+  const unload = vi.fn((event: Event) => event.preventDefault())
+  const listened = vi.fn<(event: NavigateEvent) => void>()
+  const clicked = vi.fn()
+  get(root, "form").addEventListener("submit", submit)
+  get(root, "a").addEventListener("click", clicked)
+  window.addEventListener("beforeunload", unload)
+  navigation.addEventListener("navigate", listened)
+  const before = location.href
+  try {
+    await expect(createAgent().act({ steps: [{ ref: "Read guide", action: "press" }] })).resolves.toMatchObject({ ok: true })
+    expect(location.href).toBe(before.split("#")[0] + "#")
+    expect(listened.mock.calls[0][0]).toMatchObject({ destination: { sameDocument: true }, cancelable: true, defaultPrevented: false })
+    expect(clicked).toHaveBeenCalledTimes(1)
+    expect(submit).not.toHaveBeenCalled()
+    expect(unload).not.toHaveBeenCalled()
+  } finally {
+    navigation.removeEventListener("navigate", listened)
+    window.removeEventListener("beforeunload", unload)
+    history.replaceState(null, "", before)
+  }
+})
+
+test("follows a pushState router link then presses a control mounted by that route", async () => {
+  const before = location.href
+  const saved = vi.fn()
+  const listen = vi.fn<(event: NavigateEvent) => void>()
+  mount(<a href="#billing" onClick={event => {
+    event.preventDefault()
+    history.pushState(null, "", "#billing")
+    setTimeout(() => get(document, "#new-route").append(Object.assign(document.createElement("button"), {
+      textContent: "Save billing", onclick: saved,
+    })), 550)
+  }}>Billing</a>)
+  html('<div id="new-route"></div>')
+  navigation.addEventListener("navigate", listen)
+  try {
+    await expect(createAgent().act({ steps: [{ ref: "Billing", action: "press" }, { ref: "Save billing", action: "press" }] }))
+      .resolves.toMatchObject({ ok: true })
+    expect(saved).toHaveBeenCalledTimes(1)
+    expect(location.hash).toBe("#billing")
+    expect(listen.mock.calls[0][0]).toMatchObject({ destination: { sameDocument: true }, cancelable: true, defaultPrevented: false })
+  } finally {
+    navigation.removeEventListener("navigate", listen)
+    history.replaceState(null, "", before)
+  }
+})
+
+test("allows a same-document history traversal from a link handler", async () => {
+  const before = location.href
+  const root = html('<a href="#ignored">Previous section</a>')
+  history.pushState(null, "", "#old-section")
+  history.pushState(null, "", "#new-section")
+  get(root, "a").onclick = event => { event.preventDefault(); history.back() }
+  const listen = vi.fn<(event: NavigateEvent) => void>()
+  navigation.addEventListener("navigate", listen)
+  try {
+    await expect(createAgent().act({ steps: [{ ref: "Previous section", action: "press" }] })).resolves.toMatchObject({ ok: true })
+    expect(location.hash).toBe("#old-section")
+    expect(listen.mock.calls[0][0]).toMatchObject({ navigationType: "traverse", destination: { sameDocument: true }, defaultPrevented: false })
+  } finally {
+    navigation.removeEventListener("navigate", listen)
+    history.replaceState(null, "", before)
+  }
+})
+
+test("presses only hash-only links when the Navigation API is unavailable", async () => {
+  const before = location.href
+  const root = html('<a href="/bridge-other">Other page</a> <a href="#local-guide">Local guide</a>')
+  const click = vi.fn()
+  get(root, "a").onclick = event => { event.preventDefault(); click() }
+  vi.stubGlobal("navigation", undefined)
+  try {
+    const agent = createAgent()
+    await expect(agent.act({ steps: [{ ref: "Other page", action: "press" }] })).resolves.toMatchObject({
+      ok: false, error: { message: '"Other page" leaves this page. Ask the person to open it.' },
+    })
+    expect(click).not.toHaveBeenCalled()
+    await expect(agent.act({ steps: [{ ref: "Local guide", action: "press" }] })).resolves.toMatchObject({ ok: true })
+    expect(location.hash).toBe("#local-guide")
+  } finally {
+    vi.unstubAllGlobals()
+    history.replaceState(null, "", before)
+  }
+})
+
+test.each(["throwing", "dispatching no event"])("removes the link navigation listener after a click %s", async outcome => {
+  html('<a href="#local-guide">Local guide</a>')
+  const add = vi.spyOn(navigation, "addEventListener")
+  const remove = vi.spyOn(navigation, "removeEventListener")
+  const click = vi.spyOn(HTMLElement.prototype, "click").mockImplementation(() => {
+    if (outcome === "throwing") throw new Error("Click failed")
+  })
+  try {
+    const result = await createAgent().act({ steps: [{ ref: "Local guide", action: "press" }] })
+    if (outcome === "throwing") expect(result.error?.message).toBe("Click failed")
+    else expect(result.ok).toBe(true)
+    expect(click).toHaveBeenCalledTimes(1)
+    const listener = add.mock.calls.find(([type]) => type === "navigate")
+    expect(listener).toBeDefined()
+    expect(remove).toHaveBeenCalledWith(...listener!)
+  } finally {
+    click.mockRestore()
+    add.mockRestore()
+    remove.mockRestore()
+  }
+})
+
+test("tries every live control tier before links and prefers exact link names", async () => {
+  const root = html('<a href="#one">Apply</a> <button>Apply changes</button> <a href="#two">Guide index</a> <span role="link">Guide</span>')
+  const clicked = vi.fn((event: Event) => event.preventDefault())
+  root.addEventListener("click", clicked)
+  const agent = createAgent()
+  await expect(agent.act({ steps: [{ ref: "Apply", action: "press" }, { ref: "Guide", action: "press" },
+    { ref: "index", action: "press" }] })).resolves.toMatchObject({ ok: true })
+  expect(clicked.mock.calls.map(([event]) => (event.target as Element).textContent)).toEqual(["Apply changes", "Guide", "Guide index"])
+  get(root, '[role="link"]').textContent = "Guide index"
+  await expect(agent.act({ steps: [{ ref: "Guide index", action: "press" }] })).resolves.toMatchObject({
+    ok: false, error: { message: expect.stringMatching(/names 2 components: .*l2.*l3/) },
+  })
+})
+
+test("guards links pressed through an open popup's buttons", async () => {
+  const root = html('<div role="dialog" aria-label="Help"><a href="/bridge-link-canary">Read guide</a></div>')
+  const linkPress = vi.fn()
+  get(root, "a").addEventListener("click", linkPress)
+  const agent = createAgent()
+  expect(agent.snapshot()).toMatchObject([{ component: "dialog", buttons: ["Read guide"] }, { component: "links", more: 1 }])
+  await expect(agent.act({ steps: [{ ref: "Help", action: "press", args: ["Read guide"] }] })).resolves.toMatchObject({
+    ok: false, error: { message: '"Read guide" leaves this page. Ask the person to open it.' },
+  })
+  expect(linkPress).toHaveBeenCalledTimes(1)
+  expect(root.isConnected).toBe(true)
+})
+
+test("keeps an existing popup button ahead of a same-name link", async () => {
+  const root = html('<div role="dialog" aria-label="Help"><button>Read guide</button> <a href="#guide">Read guide</a></div>')
+  const pressed = vi.fn()
+  const followed = vi.fn((event: Event) => event.preventDefault())
+  get(root, "button").addEventListener("click", pressed)
+  get(root, "a").addEventListener("click", followed)
+  const agent = createAgent()
+  await expect(agent.act({ steps: [{ ref: "Read guide", action: "press" }] })).resolves.toMatchObject({ ok: true })
+  expect(pressed).toHaveBeenCalledOnce()
+  expect(followed).not.toHaveBeenCalled()
+})
+
+test("presses a link named exactly ahead of a popup button that only contains the words", async () => {
+  const root = html('<div role="dialog" aria-label="Help"><button>Read guide</button> <a href="#guide">Guide</a></div>')
+  const pressed = vi.fn()
+  const followed = vi.fn((event: Event) => event.preventDefault())
+  get(root, "button").addEventListener("click", pressed)
+  get(root, "a").addEventListener("click", followed)
+  await expect(createAgent().act({ steps: [{ ref: "Help", action: "press", args: ["Guide"] }] })).resolves.toMatchObject({ ok: true })
+  expect(followed).toHaveBeenCalledOnce()
+  expect(pressed).not.toHaveBeenCalled()
+})
+
+// Reports, for each navigation that would leave the document, whether it ended up cancelled.
+async function leaving(run: () => Promise<unknown>) {
+  const before = location.href
+  const events: NavigateEvent[] = []
+  const listen = (event: NavigateEvent) => {
+    if (!event.destination.sameDocument) events.push(event)
+  }
+  navigation.addEventListener("navigate", listen)
+  try {
+    const result = await run()
+    return { result, cancelled: events.map(event => event.defaultPrevented) }
+  } finally {
+    navigation.removeEventListener("navigate", listen)
+    history.replaceState(null, "", before)
+  }
+}
+
+test.each([
+  { ref: "Rankings", action: "press", args: [] },
+  { ref: "Site navigation", action: "setValue", args: ["Rankings"] },
+])("cancels the navigation of a NavigationMenu trigger rendered as a link for $action", async step => {
+  mount(<NavigationMenu.Root aria-label="Site navigation">
+    <NavigationMenu.List>
+      <NavigationMenu.Item value="rankings">
+        <NavigationMenu.Trigger nativeButton={false} render={<a href="/bridge-link-canary" />}>Rankings</NavigationMenu.Trigger>
+        <NavigationMenu.Content>Ranking links</NavigationMenu.Content>
+      </NavigationMenu.Item>
+    </NavigationMenu.List>
+    <NavigationMenu.Portal><NavigationMenu.Positioner><NavigationMenu.Popup>
+      <NavigationMenu.Viewport />
+    </NavigationMenu.Popup></NavigationMenu.Positioner></NavigationMenu.Portal>
+  </NavigationMenu.Root>)
+  const { result, cancelled } = await leaving(() => createAgent().act({ steps: [step] }))
+  expect(result).toMatchObject({ ok: false, error: { message: '"Rankings" leaves this page. Ask the person to open it.' } })
+  expect(cancelled).toEqual([true])
+  expect(JSON.stringify(result)).not.toContain("bridge-link-canary")
+})
+
+test.each([
+  ["a button rendered as a link", '<a href="/bridge-link-canary" role="button">Open billing</a>', { ref: "Open billing", action: "press" }],
+  ["a tab rendered as a link that never selects",
+    '<div role="tablist" aria-label="Sections"><a role="tab" href="/bridge-link-canary" aria-selected="false">Billing</a></div>',
+    { ref: "Sections", action: "setValue", args: ["Billing"] }],
+])("cancels the navigation of %s and names it", async (_, markup, step) => {
+  html(markup)
+  const { result, cancelled } = await leaving(() => createAgent().act({ steps: [step] }))
+  expect(result).toMatchObject({ ok: false, error: { message: expect.stringMatching(/^"(Open billing|Billing)" leaves this page\. Ask the person to open it\.$/) } })
+  expect(cancelled).toEqual([true])
+})
+
+test("presses a button on a link that stays in the document, whatever its URL scheme", async () => {
+  const root = html('<a href="javascript:void(0)" role="button">Expand</a> <a href="#details" role="button">Details</a>')
+  const clicked = vi.fn()
+  root.addEventListener("click", clicked)
+  const { result, cancelled } = await leaving(() => createAgent().act({
+    steps: [{ ref: "Expand", action: "press" }, { ref: "Details", action: "press" }],
+  }))
+  expect(result).toMatchObject({ ok: true })
+  expect(clicked).toHaveBeenCalledTimes(2)
+  expect(cancelled).toEqual([])
+})
+
+test("currently cancels a link that a Navigation API router would have handled in place", async () => {
+  html('<a href="/bridge-app-route">Billing</a>')
+  const handled = vi.fn()
+  const route = (event: NavigateEvent) => {
+    if (!event.destination.sameDocument) event.intercept({ handler: async () => handled() })
+  }
+  navigation.addEventListener("navigate", route)
+  try {
+    const { result, cancelled } = await leaving(() => createAgent().act({ steps: [{ ref: "Billing", action: "press" }] }))
+    expect(result).toMatchObject({ ok: false, error: { message: '"Billing" leaves this page. Ask the person to open it.' } })
+    expect(cancelled).toEqual([true])
+    expect(handled).not.toHaveBeenCalled()
+  } finally {
+    navigation.removeEventListener("navigate", route)
+  }
+})

@@ -52,11 +52,15 @@ test("keeps the SDK descriptions with the documented changes for this bridge", (
       "It finds the component wherever it is, on another tab or in a closed section, and opens what it is behind.",
       "It can look behind closed tabs and sections. When an open popup dismisses on outside interaction, it searches only inside the frontmost such popup. It may skip a place to preserve unsaved input.",
     ),
-    sdkQuery.replace("from its data or the page", "from the page").replace(
+    sdkQuery.replace("from its data or the page", "from the page")
+    .replace('kind keeps one kind, like "select".', 'kind keeps one kind, like "select". Use kind: "link" or matching text to list links by name.').replace(
       'closed: true reads other tabs and closed sections too, and alone, as { "closed": true }, it lists the whole page in one call, every tab and section, each component with its section: use it once when your task depends on what is there now.',
       "closed: true can read other tabs and closed sections, gives each off-page component's section, and reports what it skipped to keep a popup open or preserve unsaved input: use it once when your task depends on what is there now.",
     ),
     sdkSnapshot.replace(" What left the page follows with offPage: true and the state it had.", "").replace(
+      "act needs no snapshot first.",
+      "act needs no snapshot first. Links are counted here and can be pressed by name with act or listed with query.",
+    ).replace(
       "What a closed tab or section holds isn't listed: query with closed: true reads those too.",
       "What a closed tab or section holds isn't listed: query with closed: true can look behind it and reports what it skips.",
     ).replace(

@@ -1,6 +1,6 @@
 // Adapted from UI SDK page/agent/agent.ts at b5468c6.
 import { walk } from "./behind"
-import { describe, listings, moreOf } from "./describe"
+import { describe, linkTrailer, listings, moreOf } from "./describe"
 import { Dispatch } from "./dispatch"
 import type { Ask, Attribute } from "./dispatch"
 import type { Settling } from "./dom"
@@ -45,7 +45,9 @@ export async function query(scanner: Scanner, settling: Settling, { text, within
       if (signal?.aborted) msg.fail(msg.cancelled("closed", "query"))
     }
     const scan = scanner.scan()
-    const live = scan.filter(entry => entry.listed)
+    const links = kind ? kindMatches("link", kind) : !!text
+    const included = (entry: Entry) => links || entry.found.kind !== "link"
+    const live = scan.filter(entry => entry.listed && included(entry))
     const byRef = new Map(scan.filter(entry => entry.ref).map(entry => [entry.ref, entry]))
     const listing = listings(live)
     const named = (entry: Entry) => !text || wordsMatch(`${entry.label ?? ""} ${entry.rowText ?? ""}`, text)
@@ -60,7 +62,7 @@ export async function query(scanner: Scanner, settling: Settling, { text, within
     const dropped = new Set<Element>()
     for (const { entry, path } of walked?.captures ?? []) {
       const current = byRef.get(entry.ref)
-      if (current?.listed || current?.hidden || !ofKind(entry)) continue
+      if (current?.listed || current?.hidden || !included(entry) || !ofKind(entry)) continue
       if (!named(entry)) continue
       const section = (entry.sections.length ? entry.sections : path).join(" > ")
       if (!text && !kind && entry.row) {
@@ -82,6 +84,7 @@ export async function query(scanner: Scanner, settling: Settling, { text, within
       ref: "closed", component: "closed", closed: [...new Set(walked.skips.values())],
       note: msg.walkSkipNote(walked.skips).trimStart(), actions: [],
     })
+    if (!text && !kind) result.push(...linkTrailer(scan))
     return result
   } catch (error) {
     return { error: msg.unreadClosed(msg.messageOf(error)) }

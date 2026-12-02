@@ -62,6 +62,7 @@ type Verification = {
 export class Dispatch {
   dispatched = false
   pressed = false
+  linkNavigation?: { cancelled(): boolean; dispose(): void; message: string; window?: Promise<void> }
   postcondition?: () => void | Promise<void>
   writtenValue?: WrittenValue
   settledBeforeVerification = false

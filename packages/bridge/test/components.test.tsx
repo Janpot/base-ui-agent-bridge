@@ -26,6 +26,7 @@ const input = (label: string, value: string, ref = "c1"): AgentComponent => ({ r
 const popupEntry = (component: string, label: string, open = false): AgentComponent => ({ ref: "c1", component, label, open, actions: ["press", "setOpen"] })
 const item = (label: string, value = label) => ({ label, value })
 const emptyQuery = { error: "query takes text, within, kind or closed. snapshot lists what is on the page." }
+const linkCount = (count: number): AgentComponent => ({ ref: "links", component: "links", more: count, use: "query", actions: [] })
 const miss = (ref: string, labels = "none") => `No component "${ref}" on the page. Its labels: ${labels}.`
 const outline = (...closed: string[]): AgentComponent => ({ ref: "closed", component: "closed", closed, actions: [],
   note: "act finds a component in these by its label and opens the tab or section itself, so one act can hold every step. query with closed: true lists what they hold." })
@@ -337,31 +338,67 @@ test("lists Menubar triggers as menus and presses a command", async () => {
   expect(opened.mock.calls.map(([state]) => state)).toEqual([true, false, true, false])
 })
 
-test("currently opens a NavigationMenu as a collapsible and omits the visible link", async () => {
+test("lists a NavigationMenu and opens a closed item to press its link", async () => {
   const changed = vi.fn()
-  const root = mount(components.navigationMenu(changed))
+  mount(components.navigationMenu(changed))
   const agent = createAgent()
-  const entry = { ref: "c1", component: "collapsible", label: "Documentation", open: false, actions: ["setOpen", "press"] }
-  await read(agent, [entry])
-  await expect(act(agent, "Documentation", "setOpen", true)).resolves.toMatchObject({ ok: true })
-  expect(changed).toHaveBeenCalledExactlyOnceWith("docs", expect.any(Object))
+  const items = [item("Documentation"), item("Products")]
+  const entry = { ref: "c1", component: "navigation-menu", label: "Site navigation", value: null, open: false,
+    items, actions: ["setValue", "close", "press"] }
+  expect(agent.snapshot()).toEqual([entry, outline("Documentation", "Products")])
+  await expect(act(agent, "Site navigation", "setValue", "Documentation")).resolves.toMatchObject({ ok: true })
   await waitForPopup("#nav-content")
-  await expect(act(agent, "Documentation", "setOpen", false)).resolves.toMatchObject({ ok: true })
+  expect(agent.snapshot()).toEqual([
+    { ...entry, value: "Documentation", open: true, buttons: ["API reference"] },
+    input("Search docs", "", "c2"), outline("Products"), linkCount(1),
+  ])
+  await expect(act(agent, "Site navigation", "close")).resolves.toMatchObject({ ok: true })
   await waitForClose("#nav-content")
-
   changed.mockClear()
-  get(root, "button").click()
-  const content = await waitForPopup("#nav-content")
-  const clicked = vi.fn()
-  get(content, "a").addEventListener("click", clicked)
-  await read(agent, [{ ...entry, open: true }])
-  await rejectStep(agent, miss("API reference", "Documentation"), "API reference", "press")
-  expect(clicked).not.toHaveBeenCalled()
-  expect(changed.mock.calls.map(([value]) => value)).toEqual(["docs"])
-  expect(live("#nav-content")).toBe(content)
-  await expect(act(agent, "Documentation", "setOpen", false)).resolves.toMatchObject({ ok: true })
-  expect(changed.mock.calls.map(([value]) => value)).toEqual(["docs", null])
-  await waitForClose("#nav-content")
+  const before = location.href
+  try {
+    await expect(act(agent, "API reference", "press")).resolves.toMatchObject({ ok: true })
+    expect(location.hash).toBe("#reference")
+    expect(changed.mock.calls.map(([value]) => value)).toEqual(["docs", null, "products", null, "docs"])
+    expect(live("#nav-content")).toBeDefined()
+  } finally {
+    history.replaceState(null, "", before)
+  }
+})
+
+test("restores a NavigationMenu on a miss and preserves edited input when skipping another item", async () => {
+  const changed = vi.fn()
+  mount(components.navigationMenu(changed))
+  const agent = createAgent()
+  await expect(act(agent, "Missing section", "press")).resolves.toMatchObject({ ok: false })
+  expect(changed.mock.calls.map(([value]) => value)).toEqual(["docs", null, "products", null])
+  await expect(act(agent, "Documentation", "press")).resolves.toMatchObject({ ok: true })
+  await waitForPopup("#nav-content")
+  changed.mockClear()
+  const links = await agent.query({ kind: "link", closed: true })
+  expect({ links, changes: changed.mock.calls.map(([value]) => value) }).toEqual({ links: [
+    expect.objectContaining({ label: "API reference", actions: ["press"] }),
+    expect.objectContaining({ label: "Product guide", offPage: true, section: "Products" }),
+  ], changes: ["products", null, "docs"] })
+  const field = get(document, "#nav-content input") as HTMLInputElement
+  field.value = "draft"
+  changed.mockClear()
+  await expect(act(agent, "Product guide", "press")).resolves.toMatchObject({
+    ok: false, error: { message: expect.stringContaining("Documentation has unsaved input") },
+  })
+  expect(field.value).toBe("draft")
+  expect(changed).not.toHaveBeenCalled()
+})
+
+test("keeps a NavigationMenu closed while another popup is open", async () => {
+  const changed = vi.fn()
+  mount(components.navigationMenu(changed))
+  html('<div role="menu" aria-label="Open actions"><button role="menuitem">Done</button></div>')
+  const agent = createAgent()
+  await expect(act(agent, "API reference", "press")).resolves.toMatchObject({
+    ok: false, error: { message: expect.stringContaining("Not searched while Open actions is open: Documentation") },
+  })
+  expect(changed).not.toHaveBeenCalled()
 })
 
 test("sets a NumberField and preserves its stepper buttons", async () => {
@@ -469,19 +506,19 @@ test("lists a person-opened Popover's close button under its dialog, not as a se
   expect([snapshot, queried]).toEqual([[open], [open]])
 })
 
-test("currently omits a PreviewCard link and its hover popup", async () => {
+test("counts a PreviewCard link and omits its hover popup", async () => {
   const opened = vi.fn()
   const root = mount(components.previewCard(opened))
   const agent = createAgent()
-  await read(agent, [])
-  await rejectStep(agent, miss("Ada profile"), "Ada profile", "setOpen", true)
+  await read(agent, [linkCount(1)])
+  await expect(agent.query({ kind: "link" })).resolves.toMatchObject([{ component: "link", label: "Ada profile" }])
+  await rejectStep(agent, "link l1 takes no setOpen now. It takes: press.", "l1", "setOpen", true)
   expect(opened).not.toHaveBeenCalled()
   const trigger = get(root, "a")
   hover(trigger)
   const card = await waitForPopup("#profile-preview")
   expect(card.textContent).toBe("Designer at Acme")
-  await read(agent, [])
-  await rejectStep(agent, miss("Ada profile"), "Ada profile", "setOpen", false)
+  await read(agent, [linkCount(1)])
   expect(opened.mock.calls.map(([state]) => state)).toEqual([true])
   expect(live("#profile-preview")).toBe(card)
   escape(trigger)

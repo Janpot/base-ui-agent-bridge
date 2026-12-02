@@ -1,7 +1,8 @@
 // Adapted from UI SDK page/observe/marks.ts and page/observe/registry.ts at b5468c6.
 const portalSelector = "[data-base-ui-portal]"
 export const menuTrigger = '[aria-haspopup=menu]:not([role^=menuitem]),[role=menubar] > [role=menuitem][aria-haspopup=menu]'
-const ownerSelector = `${menuTrigger},[aria-haspopup=dialog],[role=combobox][aria-haspopup=listbox]`
+export const navigationTrigger = "[data-base-ui-navigation-menu-trigger]"
+const ownerSelector = `${menuTrigger},${navigationTrigger},[aria-haspopup=dialog],[role=combobox][aria-haspopup=listbox]`
 // The hidden companion follows the rendered OTPField root, which can wrap the group.
 const otpRoot = ':has(+ input[type=text][aria-hidden=true][tabindex="-1"][minlength][maxlength])'
 export const portalOf = (el: Element) => el.closest(portalSelector)
@@ -21,7 +22,8 @@ export class Marks {
       }
       for (const popup of links) {
         const portal = portalOf(popup)
-        if (!portal || portal.contains(trigger) || !popup.closest('[role=menu],[role=listbox],[role=dialog],[role=alertdialog],dialog[open]')) continue
+        if (!portal || portal.contains(trigger) || (!trigger.matches(navigationTrigger) &&
+          !popup.closest('[role=menu],[role=listbox],[role=dialog],[role=alertdialog],dialog[open]'))) continue
         this.owners.set(portal, this.owners.has(portal) && this.owners.get(portal) !== trigger ? null : trigger)
       }
     }

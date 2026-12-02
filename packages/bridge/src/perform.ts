@@ -2,7 +2,7 @@
 import { click, isMultipleSelect, panelOf, panelReady, setNativeValue, shown, task, until } from "./dom"
 import type { Dispatch } from "./dispatch"
 import { accordionAction, actionAlias, availableAlias, fromPlace, itemMatches, itemPlace } from "./find"
-import { changePopup, closeOpenedPopup } from "./press"
+import { changePopup, closeOpenedPopup, guardNavigation } from "./press"
 import * as msg from "./messages"
 import { compact, fold, same, wordsMatch } from "./text"
 import type { Entry } from "./scan"
@@ -160,7 +160,7 @@ function normalizeAction(entry: Entry, step: AgentStep) {
   let action = actionAlias(step.action)
   // §6.3 lets press-only controls take setValue(text) as a press.
   if (action === "setValue" && typeof args[0] === "string" &&
-    !entry.driver.actions.setValue && entry.driver.actions.press) action = "press"
+    !entry.driver.actions.setValue && entry.driver.actions.press && entry.found.kind !== "link") action = "press"
   const { panels } = entry.driver
   // §6.3 lets a named accordion item supply the argument for a bare item action.
   if (panels && (action === "press" || (panels.exit && accordionAction(action) && !args.length))) {
@@ -281,7 +281,11 @@ export async function setItem(ctx: Dispatch, entry: Entry, action: string, args:
         priorPanel = panels?.find(choice.el)
         if (action === "toggle") want = !choice.selected
         if (nativeOption) setNativeValue(el, nativeOption.value)
-        else click(el)
+        else {
+          // A tab or menu trigger rendered as a link navigates when clicked.
+          if (el.closest("a[href]")) guardNavigation(ctx, fresh, choice.label)
+          click(el)
+        }
       },
     }
   })

@@ -6,7 +6,7 @@ import { comboboxValue } from "./drivers/combobox"
 import { itemPanel, search } from "./behind"
 import { frames, task } from "./dom"
 import type { Settling } from "./dom"
-import { actionAlias, find, fromPlace, innermost, matchPress, openOwner, standalonePress } from "./find"
+import { actionAlias, find, findLink, fromPlace, innermost, matchPress, openOwner, standalonePress } from "./find"
 import * as msg from "./messages"
 import { expectation, perform } from "./perform"
 import { ApprovalTimeout } from "./permissions"
@@ -14,7 +14,17 @@ import { brief, compact, fold, same } from "./text"
 import type { Entry, Scanner } from "./scan"
 import type { ActInput, ActResult, AgentChange, AgentStep, StepResult } from "./types"
 
-const listed = (entries: Entry[]) => entries.filter(entry => entry.listed)
+const listed = (entries: Entry[]) => entries.filter(entry => entry.listed && entry.found.kind !== "link")
+async function afterPress() {
+  for (let i = 0; i < 6; i++) await frames()
+}
+// Keeps a link's guard through the result window, then gives its error if a navigation was cancelled.
+async function leftPage(ctx: Dispatch) {
+  const guard = ctx.linkNavigation
+  if (!guard) return
+  await (guard.window ??= afterPress().then(() => ctx.settling.quiet()))
+  if (guard.cancelled()) return guard.message
+}
 const keys = ["value", "checked", "open", "row"] as const
 const indexed = (entries: Entry[]) => new Map(entries.map(entry => [entry.ref, entry]))
 type RecordOfStep = { step: StepResult; changes: { entry: Entry; change: AgentChange }[]; gone: Entry[] }
@@ -39,6 +49,7 @@ async function resolveTarget(ctx: Dispatch, step: AgentStep, prior: Map<string, 
     capture(entries, prior)
     capture(entries, firstFound)
     target = find(entries, step.ref, action, { text })
+    target ??= entries.find(entry => entry.listed && entry.found.kind === "link" && entry.ref === compact(step.ref))
     pending = target ? itemPanel(target, step) : []
     // A standalone button cannot take a setValue alias if its press text doesn't match.
     unmatchedAlias = !!target && target.ref !== compact(step.ref) && action === "setValue" && text !== undefined &&
@@ -55,6 +66,10 @@ async function resolveTarget(ctx: Dispatch, step: AgentStep, prior: Map<string, 
   if (action === "press" && !step.args?.length) {
     const owner = openOwner(entries, step.ref)
     if (owner) return { entry: owner, step: { ...step, args: [step.ref] } }
+  }
+  if (action === "press") {
+    const link = findLink(entries, step.ref)
+    if (link) return { entry: link, step }
   }
   const hidden = entries.find(entry => entry.ref && entry.ref === step.ref && !entry.listed)
   if (hidden) msg.fail(msg.unavailable(step.ref))
@@ -143,6 +158,8 @@ export async function act(scanner: Scanner, settling: Settling, input: ActInput,
         await ctx.postcondition()
         if (index + 1 < sequence.length) await task()
       } else await settling.quiet()
+      const left = await leftPage(ctx)
+      if (left) msg.fail(left)
       const result = typeof performed === "function" ? performed() : performed
       const after = listed(scanner.scan())
       log.push({
@@ -157,18 +174,21 @@ export async function act(scanner: Scanner, settling: Settling, input: ActInput,
       lateArrivalDeadline = ctx.pressed ? performance.now() + 500 : 0
     } catch (thrown) {
       if (lost) break
+      // A failed step waits too: a handler's timer can still navigate after the click.
+      const left = await leftPage(ctx)
       const current = target && scanner.lookup(target.ref)
-      const message = current?.hidden ? msg.unavailable(current.ref) : msg.messageOf(thrown)
+      const message = current?.hidden ? msg.unavailable(current.ref) : left ?? msg.messageOf(thrown)
       const timedOut = !current?.hidden && thrown instanceof ApprovalTimeout
       const remaining = signal?.aborted || timedOut ? 0 : input.steps.length - index - 1
       error = { step: index, message: msg.finishError(message + skipped, index, remaining) }
       break
     } finally {
-      if (ctx.dispatched) lastDispatchPressed = ctx.pressed
+      ctx.linkNavigation?.dispose()
+      if (ctx.dispatched) lastDispatchPressed = ctx.pressed && !ctx.linkNavigation
       if (ctx.pressed && actionAlias(step.action) === "press") written.clear()
     }
   }
-  if (lastDispatchPressed) for (let i = 0; i < 6; i++) await frames()
+  if (lastDispatchPressed) await afterPress()
   await settling.quiet()
   const final = scanner.scan()
   if (!error && written.size) lost ??= findLostChange(final)
