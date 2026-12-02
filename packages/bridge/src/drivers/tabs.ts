@@ -1,10 +1,11 @@
-import { elements } from "../dom"
+import { elements, panelOf } from "../dom"
+import { setItem } from "../perform"
 import { item, single } from "./driver"
 import type { Driver, Found } from "./driver"
 import type { Reader } from "../dom"
 
 function items({ members }: Found, reader: Reader) {
-  return (members ?? []).map(el => item(el, reader, el.getAttribute("aria-selected") === "true"))
+  return members!.map(el => item(el, reader, el.getAttribute("aria-selected") === "true"))
 }
 export const tabs: Driver = {
   selector: "[role=tablist]",
@@ -14,5 +15,6 @@ export const tabs: Driver = {
   },
   read: (found, reader) => ({ value: items(found, reader).find(each => each.selected)?.value ?? null }),
   items,
-  actions: ["setValue"],
+  actions: { setValue: setItem },
+  panels: { find: panelOf, state: "aria-selected", enter: "setValue" },
 }

@@ -1,5 +1,6 @@
 export { createAgent } from "./agent"
+export type { Agent } from "./agent"
 export { currentAgentStep } from "./permissions"
 export { agentTools } from "./tools"
 export { registerTools } from "./webmcp"
-export type { ActResult, AgentAction, AgentChange, AgentComponent, AgentStep, Allow } from "./types"
+export type { ActInput, ActResult, AgentAction, AgentChange, AgentComponent, AgentStep, Allow, Kind, Query, StepResult } from "./types"

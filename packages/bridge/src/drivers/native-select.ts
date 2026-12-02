@@ -1,9 +1,10 @@
+import { setItem } from "../perform"
 import type { Reader } from "../dom"
 import { item, required, single } from "./driver"
 import type { Driver } from "./driver"
 
 const labelOf = (option: HTMLOptionElement, reader: Reader) =>
-  option.getAttribute("label") ?? reader.textOf(option, undefined, true)
+  option.getAttribute("label") ?? reader.textOf(option, { own: true })
 
 export const nativeSelect: Driver = {
   selector: "select:not([multiple])",
@@ -19,11 +20,11 @@ export const nativeSelect: Driver = {
       const markedText = !option.hasAttribute("value") && [...option.querySelectorAll("*")]
         .some(el => reader.marks.hidden(el) || reader.marks.privateText(el))
       return {
-        ...item(option, reader, option.selected, markedText ? reader.textOf(option, undefined, true) : option.value),
+        ...item(option, reader, option.selected, markedText ? reader.textOf(option, { own: true }) : option.value),
         label: labelOf(option, reader).trim().slice(0, 80),
         disabled: option.disabled || (option.parentElement instanceof HTMLOptGroupElement && option.parentElement.disabled),
       }
     })
   },
-  actions: ["setValue"],
+  actions: { setValue: setItem },
 }

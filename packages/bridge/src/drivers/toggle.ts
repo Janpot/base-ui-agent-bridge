@@ -1,3 +1,4 @@
+import { setFlag } from "../perform"
 import { companion } from "../dom"
 import { checked, required, single } from "./driver"
 import type { Driver } from "./driver"
@@ -12,5 +13,5 @@ export const toggle: Driver = {
   },
   read: ({ anchor }) => ({ checked: checked(anchor), required: required(anchor) }),
   gates: found => found.parts,
-  actions: ["setChecked"],
+  actions: { setChecked: setFlag },
 }

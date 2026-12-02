@@ -11,7 +11,7 @@ import type { Entry, Scanner } from "./scan"
 import type { AgentComponent, Query } from "./types"
 
 export async function query(scanner: Scanner, settling: Settling, { text, within, kind, closed, from }: Query,
-  signal?: AbortSignal, ask?: Ask, attribute?: Attribute): Promise<AgentComponent[] | { error: string }> {
+  signal: AbortSignal | undefined, ask: Ask, attribute: Attribute): Promise<AgentComponent[] | { error: string }> {
   if (!text && !within && !kind && !closed) return { error: msg.queryShape }
   if (from !== undefined && (!within || !Number.isInteger(from) || from < 0)) return { error: msg.queryFrom }
   const matches = (entry: Entry) => text && !entry.secret

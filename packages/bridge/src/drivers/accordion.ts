@@ -1,5 +1,6 @@
 import { elements } from "../dom"
-import { expanded, item, single } from "./driver"
+import { openItems, setItem } from "../perform"
+import { expanded, expandingPanels, item, single } from "./driver"
 import type { Driver, Found } from "./driver"
 import type { Reader } from "../dom"
 
@@ -13,7 +14,7 @@ function rootOf(trigger: HTMLElement) {
   return item.parentElement
 }
 function items({ members }: Found, reader: Reader) {
-  return (members ?? []).map(el => item(el, reader, expanded(el)))
+  return members!.map(el => item(el, reader, expanded(el)))
 }
 export const accordion: Driver = {
   selector,
@@ -25,5 +26,7 @@ export const accordion: Driver = {
   },
   read: (found, reader) => ({ value: items(found, reader).filter(each => each.selected).map(each => each.value) }),
   items,
-  actions: ["open", "close", "toggle"],
+  actions: { open: setItem, close: setItem, toggle: setItem },
+  aliases: { setValue: { requires: "open", perform: openItems } },
+  panels: expandingPanels,
 }

@@ -1,8 +1,6 @@
 // Adapted from UI SDK page/agent/agent.ts at b5468c6.
-import { live, verify } from "./dispatch"
 import type { Dispatch } from "./dispatch"
-import { aria, click, escape, frames, task, until, visible } from "./dom"
-import { popupSelector } from "./drivers/button"
+import { aria, click, escape, frames, popupSelector, task, until, visible } from "./dom"
 import { matchPress } from "./find"
 import * as msg from "./messages"
 import type { Entry } from "./scan"
@@ -16,8 +14,10 @@ const groupOf = (item: HTMLElement, popup?: HTMLElement) => {
 const groupsOf = (popup: HTMLElement) => [...popup.querySelectorAll('[role=group]')]
   .filter(group => group.closest(popupSelector) === popup)
 
-export async function changePopup(ctx: Dispatch, entry: Entry, action: string, args: unknown[], open: boolean,
-  mode: "explicit" | "verification" | "cleanup" = "explicit", what?: string) {
+type PopupOptions = { open: boolean; mode?: "explicit" | "verification" | "cleanup"; what?: string }
+
+export async function changePopup(ctx: Dispatch, entry: Entry, action: string, args: unknown[],
+  { open, mode = "explicit", what }: PopupOptions) {
   let opened: Entry | undefined
   let closing: HTMLElement | undefined
   const status = await ctx.run(entry, action, args, current => {
@@ -36,7 +36,7 @@ export async function changePopup(ctx: Dispatch, entry: Entry, action: string, a
         } else escape(el)
       }
     } }
-  }, mode === "cleanup" ? mode : "explicit", what)
+  }, { mode: mode === "cleanup" ? mode : "explicit", what })
   if (status === "done") {
     const holds = () => {
       if (open) {
@@ -46,20 +46,20 @@ export async function changePopup(ctx: Dispatch, entry: Entry, action: string, a
         const popup = entry.driver.group(trigger, new Set())?.popup
         if (!popup?.checkVisibility({ opacityProperty: true })) return false
       }
-      const current = live(ctx, entry)
+      const current = ctx.live(entry)
       if (open) return current?.found.popup !== undefined
       return !current?.found.popup && (!closing || (closing instanceof HTMLDialogElement
         ? !closing.isConnected || !closing.open : !visible(closing)))
     }
-    const ready = await until(holds, 60, open)
+    const ready = await until(holds, { pairs: 60, watchFirstPair: open })
     const fail = () => {
-      const current = live(ctx, entry)
+      const current = ctx.live(entry)
       const subject = current?.secret && !entry.secret ? { ...current, label: undefined } : entry
       msg.fail(msg.noTake(subject, action, !open))
     }
     if (ready && opened) ctx.deadline = Math.max(ctx.deadline, performance.now() + 500)
     if (!ready && mode !== "cleanup") {
-      if (opened) await changePopup(ctx, opened, action, args, false, "cleanup")
+      if (opened) await closeOpenedPopup(ctx, opened, action, args)
       fail()
     }
     if (action === "setOpen" && mode === "explicit") ctx.postcondition = () => {
@@ -69,19 +69,30 @@ export async function changePopup(ctx: Dispatch, entry: Entry, action: string, a
   return opened
 }
 
-export async function press(ctx: Dispatch, entry: Entry, args: unknown[], scoped?: AgentStep) {
+export function closeOpenedPopup(ctx: Dispatch, opened: Entry, action: string, args: unknown[]) {
+  return changePopup(ctx, opened, action, args, { open: false, mode: "cleanup" })
+}
+
+export async function setPopupOpen(ctx: Dispatch, entry: Entry, action: string, args: unknown[]) {
+  const open = args[0]
+  if (typeof open !== "boolean") return msg.fail(msg.boolType(entry, action, open))
+  await changePopup(ctx, entry, action, args, { open })
+}
+
+export async function press(ctx: Dispatch, entry: Entry, action: string, args: unknown[],
+  { scoped }: { scoped?: AgentStep } = {}) {
   let opened: Entry | undefined
   const what = args.length && !entry.secret ? `press "${String(args[0])}"` : "make this change"
   try {
     let current = entry
-    const match = (fresh: Entry) => matchPress(fresh, args[0], !!scoped)
+    const match = (fresh: Entry) => matchPress(fresh, args[0], { scoped: !!scoped })
     let matching = match(current)
-    const opensPopup = scoped || entry.found.kind === "menu" || entry.found.kind === "dialog"
+    const opensPopup = scoped || entry.driver.popupPress
     if (!matching.match && args.length && !entry.state.open && entry.found.trigger && opensPopup) {
-      opened = await changePopup(ctx, entry, "press", args, true, "explicit", what)
+      opened = await changePopup(ctx, entry, action, args, { open: true, what })
     }
     for (let tries = 0; tries < 60 && !matching.match && (opened || performance.now() < ctx.deadline); tries++) {
-      current = live(ctx, entry) ?? msg.fail(msg.unavailable(entry.ref))
+      current = ctx.live(entry) ?? msg.fail(msg.unavailable(entry.ref))
       matching = match(current)
       if (!matching.match) await frames()
     }
@@ -97,7 +108,7 @@ export async function press(ctx: Dispatch, entry: Entry, args: unknown[], scoped
     let buttonArgs = args
     const asked = scoped?.args?.[0]
     const checked = scoped?.action === "setChecked" && typeof asked === "boolean" ? asked : undefined
-    const status = await ctx.run(entry, "press", args, fresh => {
+    const status = await ctx.run(entry, action, args, fresh => {
       const { match: item, buttons } = match(fresh)
       if (!item) return
       if (scoped?.action === "setValue" && asked !== undefined && (typeof asked !== "string" || fold(asked) !== fold(item.label))) {
@@ -112,7 +123,7 @@ export async function press(ctx: Dispatch, entry: Entry, args: unknown[], scoped
       }
       const popup = fresh.found.popup
       const chosenGroup = groupOf(chosen, popup)
-      const displaced = radio ? fresh.allButtons.filter(el =>
+      const displaced = radio ? fresh.rawButtons.filter(el =>
         el !== chosen && groupOf(el, popup) === chosenGroup &&
         el.matches('[role=menuitemradio][aria-checked=true]')) : []
       const actual = scoped ? [item.label] : args
@@ -126,8 +137,8 @@ export async function press(ctx: Dispatch, entry: Entry, args: unknown[], scoped
           if (popup && (role === "menuitemradio" || role === "menuitemcheckbox")) {
             group = chosenGroup
             groupIndex = group ? groupsOf(popup).indexOf(group) : -1
-            groupName = group ? fresh.reader.nameOf(group, false) : ""
-            itemIndex = fresh.allButtons.filter(each => groupOf(each, popup) === group).indexOf(el)
+            groupName = group ? fresh.reader.nameOf(group, { useContent: false }) : ""
+            itemIndex = fresh.rawButtons.filter(each => groupOf(each, popup) === group).indexOf(el)
           }
           ctx.pressed = true
           click(el)
@@ -136,35 +147,35 @@ export async function press(ctx: Dispatch, entry: Entry, args: unknown[], scoped
           chosen.getAttribute("aria-checked") === String(radio || checked),
         disabledMessage: msg.disabled(fresh, fresh.secret ? undefined : item.label),
       }
-    }, "explicit", what)
+    }, { what })
     if (status === "satisfied") {
-      if (opened) await changePopup(ctx, opened, "press", args, false, "cleanup")
+      if (opened) await closeOpenedPopup(ctx, opened, action, args)
       return
     }
     const radio = role === "menuitemradio"
     const checkbox = role === "menuitemcheckbox"
     const desired = checked ?? (radio || !wasChecked)
     const result = () => {
-      const after = live(ctx, entry)
+      const after = ctx.live(entry)
       const label = entry.secret || current.secret || after?.secret ? "[redacted]" : button.label
       return msg.pressed(entry.ref, label, !!opened, current.state.open !== undefined && !after?.state.open)
     }
     if (radio || checkbox) {
       const read = () => {
-        const owner = live(ctx, entry)
+        const owner = ctx.live(entry)
         const popup = owner?.found.popup
         if (!owner || !popup) return
         const correctRole = (el: HTMLElement) => el.getAttribute("role") === role
         if (button.el.isConnected) {
-          if (owner.allButtons.includes(button.el) && correctRole(button.el) && !owner.reader.marks.hidden(button.el)) {
+          if (owner.rawButtons.includes(button.el) && correctRole(button.el) && !owner.reader.marks.hidden(button.el)) {
             return aria(button.el, "aria-checked")
           }
           return
         }
         const groups = groupsOf(popup)
         const currentGroup = group && (groups.includes(group) ? group : groups[groupIndex])
-        if (group && (!currentGroup || owner.reader.nameOf(currentGroup, false) !== groupName)) return
-        const atPosition = owner.allButtons.filter(each => groupOf(each, popup) === currentGroup)[itemIndex]
+        if (group && (!currentGroup || owner.reader.nameOf(currentGroup, { useContent: false }) !== groupName)) return
+        const atPosition = owner.rawButtons.filter(each => groupOf(each, popup) === currentGroup)[itemIndex]
         const matches = owner.buttons.filter(each => each.label === button.label && correctRole(each.el) &&
           groupOf(each.el, popup) === currentGroup)
         if (matches.length === 1 && matches[0].el === atPosition) return aria(atPosition, "aria-checked")
@@ -175,19 +186,18 @@ export async function press(ctx: Dispatch, entry: Entry, args: unknown[], scoped
       let reopened: Entry | undefined
       let beforeReopen: ReturnType<typeof evidence> | undefined
       const reopen = async () => {
-        const owner = live(ctx, entry)
+        const owner = ctx.live(entry)
         if (owner?.state.open === false && !owner.secret) {
           beforeReopen = evidence(owner)
-          reopened = await changePopup(ctx, entry, "press", buttonArgs, true, "verification", what)
+          reopened = await changePopup(ctx, entry, action, buttonArgs, { open: true, mode: "verification", what })
         }
       }
-      const close = (popup: Entry) => changePopup(ctx, popup, "press", args, false, "cleanup")
       let check: () => void
       try {
         await reopen()
-        check = await verify(ctx, entry, "press", wasChecked, desired, read, checkbox)
+        check = await ctx.verify(entry, action, { before: wasChecked, want: desired, read, changedNothing: checkbox })
       } catch (error) {
-        if (reopened) await close(reopened)
+        if (reopened) await closeOpenedPopup(ctx, reopened, action, args)
         throw error
       }
       ctx.postcondition = async () => {
@@ -198,12 +208,12 @@ export async function press(ctx: Dispatch, entry: Entry, args: unknown[], scoped
           holds = true
         } finally {
           const cleanup = reopened ?? (!holds ? opened : undefined)
-          if (cleanup) await close(cleanup)
+          if (cleanup) await closeOpenedPopup(ctx, cleanup, action, args)
         }
         if (reopened && beforeReopen) {
           await ctx.settling.quiet(2)
           await task()
-          if (!same(beforeReopen, evidence(live(ctx, entry)))) msg.fail(msg.cleanupChanged(entry.ref, "press"))
+          if (!same(beforeReopen, evidence(ctx.live(entry)))) msg.fail(msg.cleanupChanged(entry.ref, action))
         }
       }
     }
@@ -211,7 +221,7 @@ export async function press(ctx: Dispatch, entry: Entry, args: unknown[], scoped
     else await ctx.settling.quiet()
     return radio || checkbox ? result : result()
   } catch (error) {
-    if (opened) await changePopup(ctx, opened, "press", args, false, "cleanup")
+    if (opened) await closeOpenedPopup(ctx, opened, action, args)
     throw error
   }
 }
