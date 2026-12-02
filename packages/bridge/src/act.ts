@@ -6,7 +6,7 @@ import { comboboxValue } from "./drivers/combobox"
 import { itemPanel, search } from "./behind"
 import { frames, task } from "./dom"
 import type { Settling } from "./dom"
-import { actionAlias, find, findLink, fromPlace, innermost, matchPress, openOwner, standalonePress } from "./find"
+import { actionAlias, find, fromPlace, innermost, matchingLinks, matchPress, openOwner, standalonePress, uniqueLink } from "./find"
 import * as msg from "./messages"
 import { expectation, perform } from "./perform"
 import { ApprovalTimeout } from "./permissions"
@@ -43,16 +43,16 @@ async function resolveTarget(ctx: Dispatch, step: AgentStep, prior: Map<string, 
   let target: Entry | undefined
   let pending: ReturnType<typeof itemPanel> = []
   let unmatchedAlias = false
+  const ref = compact(step.ref)
   for (;;) {
     if (action === "expect" && ctx.signal?.aborted) msg.fail(msg.cancelled(step.ref, action))
     ctx.checkEarlier?.(entries)
     capture(entries, prior)
     capture(entries, firstFound)
-    target = find(entries, step.ref, action, { text })
-    target ??= entries.find(entry => entry.listed && entry.found.kind === "link" && entry.ref === compact(step.ref))
+    target = entries.find(entry => entry.listed && entry.ref === ref) ?? find(entries, ref, action, { text })
     pending = target ? itemPanel(target, step) : []
     // A standalone button cannot take a setValue alias if its press text doesn't match.
-    unmatchedAlias = !!target && target.ref !== compact(step.ref) && action === "setValue" && text !== undefined &&
+    unmatchedAlias = !!target && target.ref !== ref && action === "setValue" && text !== undefined &&
       standalonePress(target) &&
       !matchPress(target, text).match
     if (performance.now() >= ctx.deadline || ctx.signal?.aborted ||
@@ -63,13 +63,13 @@ async function resolveTarget(ctx: Dispatch, step: AgentStep, prior: Map<string, 
   for (const entry of prior.values()) visited.set(entry.ref, entry)
   const seen = (entries: Entry[]) => capture(entries, firstFound)
   if (target && !pending.length && !unmatchedAlias) return { entry: target, step }
-  if (action === "press" && !step.args?.length) {
+  if (!target && action === "press" && !step.args?.length) {
     const owner = openOwner(entries, step.ref)
     if (owner) return { entry: owner, step: { ...step, args: [step.ref] } }
   }
-  if (action === "press") {
-    const link = findLink(entries, step.ref)
-    if (link) return { entry: link, step }
+  if (!target && action === "press") {
+    const link = uniqueLink(matchingLinks(entries, ref, { popupButtons: !step.args?.length }), ref)
+    if (link) return { ...link, step }
   }
   const hidden = entries.find(entry => entry.ref && entry.ref === step.ref && !entry.listed)
   if (hidden) msg.fail(msg.unavailable(step.ref))

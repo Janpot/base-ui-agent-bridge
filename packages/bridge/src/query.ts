@@ -78,7 +78,8 @@ export async function query(scanner: Scanner, settling: Settling, { text, within
       found.push(component)
     }
     const more = dropped.size + Math.max(0, found.length - 100)
-    const result = found.slice(0, 100)
+    const result = [...found.filter(entry => entry.component !== "link"),
+      ...found.filter(entry => entry.component === "link")].slice(0, 100)
     if (more) result.push(moreOf(more))
     if (walked?.skips.size) result.push({
       ref: "closed", component: "closed", closed: [...new Set(walked.skips.values())],

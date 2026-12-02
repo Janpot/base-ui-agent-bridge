@@ -63,14 +63,14 @@ export class Scanner {
       for (const member of group.members ?? []) claimed.add(member)
       found.push({ driver, found: group, buttons: [] })
     }
-    const pass = (driver: Driver) => {
+    const pass = (driver: Driver, skip?: (el: HTMLElement) => boolean) => {
       for (const el of elements(doc, driver.selector)) {
-        if (claimed.has(el) || el.matches('[aria-hidden=true]')) continue
+        if (claimed.has(el) || el.matches('[aria-hidden=true]') || skip?.(el)) continue
         const group = driver.group(el, claimed)
         if (group) claim(driver, group)
       }
     }
-    controls.forEach(pass)
+    controls.forEach(driver => pass(driver))
     for (const popup of elements(doc, dialogPopup)) {
       if (shown(popup, { seen: true })) claim(dialog, {
         ...single(popup.matches('[role=alertdialog]') ? "alert-dialog" : "dialog", popup), popup,
@@ -84,10 +84,27 @@ export class Scanner {
     }
     for (const group of found) {
       group.buttons = group.driver.buttons?.(group.found, claimed) ?? []
-      for (const el of group.buttons) if (!popupLink(el)) claimed.add(el)
+      for (const el of group.buttons) claimed.add(el)
     }
     pass(button)
-    pass(link)
+    const linkOwners = new Set<Element>()
+    for (const { found: { anchor, parts, popup } } of found) {
+      if (popup) linkOwners.add(popup)
+      for (const part of parts) if (part.matches("[role=listbox]")) linkOwners.add(part)
+      if (parts.some(el => marks.secret(el))) this.secrets.add(anchor)
+      if (this.secrets.has(anchor)) {
+        for (const part of parts) {
+          linkOwners.add(part)
+          for (const el of elements(part, "a[href],[role=link]")) marks.protectText(el)
+        }
+      }
+    }
+    pass(link, el => {
+      for (let parent = el.parentElement; parent; parent = parent.parentElement) {
+        if (linkOwners.has(parent)) return true
+      }
+      return false
+    })
 
     for (const { found: group } of found) {
       if (group.parts.some(el => marks.secret(el))) this.secrets.add(group.anchor)

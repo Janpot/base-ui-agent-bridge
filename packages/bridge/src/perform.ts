@@ -1,8 +1,8 @@
 // Adapted from UI SDK page/agent/agent.ts at b5468c6.
-import { click, isMultipleSelect, panelOf, panelReady, setNativeValue, shown, task, until } from "./dom"
+import { isMultipleSelect, panelOf, panelReady, setNativeValue, shown, task, until } from "./dom"
 import type { Dispatch } from "./dispatch"
 import { accordionAction, actionAlias, availableAlias, fromPlace, itemMatches, itemPlace } from "./find"
-import { changePopup, closeOpenedPopup, guardNavigation } from "./press"
+import { changePopup, clickExplicit, closeOpenedPopup } from "./press"
 import * as msg from "./messages"
 import { compact, fold, same, wordsMatch } from "./text"
 import type { Entry } from "./scan"
@@ -65,7 +65,7 @@ export async function selectValue(ctx: Dispatch, entry: Entry, action: string, a
           selected = fresh.items?.find(each => each.selected)
           display = fresh.state.value
           textBeforeChoice = fresh.found.anchor.textContent
-          click(el)
+          clickExplicit(ctx, fresh, el, choice.label)
         },
       }
     })
@@ -162,6 +162,12 @@ function normalizeAction(entry: Entry, step: AgentStep) {
   if (action === "setValue" && typeof args[0] === "string" &&
     !entry.driver.actions.setValue && entry.driver.actions.press && entry.found.kind !== "link") action = "press"
   const { panels } = entry.driver
+  if (entry.found.kind === "navigation-menu" && action === "setOpen") {
+    const ref = compact(step.ref)
+    const label = fromPlace(ref)?.name ?? ref
+    args = itemMatches(entry, label, { exactOnly: true }).length || itemPlace(entry, ref).length
+      ? [args[0], label] : [args[0]]
+  }
   // §6.3 lets a named accordion item supply the argument for a bare item action.
   if (panels && (action === "press" || (panels.exit && accordionAction(action) && !args.length))) {
     const ref = compact(step.ref)
@@ -201,7 +207,7 @@ export async function setFlag(ctx: Dispatch, entry: Entry, action: string, args:
         arg = !fresh.state.open
         ctx.pressed = true
       }
-      click(el)
+      clickExplicit(ctx, fresh, el)
     } }
   })
   if (key === "checked") ctx.writtenValue = { key, expected: arg }
@@ -243,7 +249,8 @@ export async function setText(ctx: Dispatch, entry: Entry, action: string, args:
 }
 
 export async function setItem(ctx: Dispatch, entry: Entry, action: string, args: unknown[]) {
-  const arg = args[0]
+  const index = action === "setOpen" ? 1 : 0
+  const arg = args[index]
   if (Array.isArray(arg)) return msg.fail(msg.onlyItem(entry, action))
   const resolve = (current: Entry) => {
     if (!current.driver.panels?.exit || arg !== undefined) return itemOf(ctx, current, arg)
@@ -253,7 +260,7 @@ export async function setItem(ctx: Dispatch, entry: Entry, action: string, args:
   const { panels } = entry.driver
   const followRemount = !!panels || entry.found.anchor instanceof HTMLSelectElement
   let { item } = resolve(entry)
-  let want = action === "toggle" ? !item.selected : action !== "close"
+  let want = action === "toggle" ? !item.selected : action === "setOpen" ? args[0] === true : action !== "close"
   let priorPanel: HTMLElement | undefined
   const status = await ctx.run(entry, action, args, fresh => {
     const { item: choice, exact } = resolve(fresh)
@@ -269,7 +276,7 @@ export async function setItem(ctx: Dispatch, entry: Entry, action: string, args:
     const displaced = fresh.rawItems!.filter(each => each.selected && (fresh.driver.panels?.exit || each.el !== choice.el))
     return {
       target: nativeOption ? fresh.found.anchor : choice.el,
-      args: exact ? args : [choice.value, ...args.slice(1)],
+      args: exact ? args : [...args.slice(0, index), choice.value, ...args.slice(index + 1)],
       chosen: [choice.el],
       displaced: displaced.map(each => each.el),
       affected: [choice.el, ...displaced.map(each => each.el)],
@@ -281,11 +288,7 @@ export async function setItem(ctx: Dispatch, entry: Entry, action: string, args:
         priorPanel = panels?.find(choice.el)
         if (action === "toggle") want = !choice.selected
         if (nativeOption) setNativeValue(el, nativeOption.value)
-        else {
-          // A tab or menu trigger rendered as a link navigates when clicked.
-          if (el.closest("a[href]")) guardNavigation(ctx, fresh, choice.label)
-          click(el)
-        }
+        else clickExplicit(ctx, fresh, el, choice.label)
       },
     }
   })

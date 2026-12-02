@@ -1,6 +1,7 @@
 import { elements, linked, shown } from "../dom"
 import type { Reader } from "../dom"
 import { navigationTrigger } from "../marks"
+import * as msg from "../messages"
 import { setItem } from "../perform"
 import { press } from "../press"
 import { popupButtons } from "./button"
@@ -35,6 +36,12 @@ export const navigationMenu: Driver = {
     close: (ctx, entry, action, args) => !args.length && !entry.state.open ? Promise.resolve()
       : setItem(ctx, entry, action, args.length ? args : [entry.state.value]),
     press,
+    setOpen: (ctx, entry, action, args) => {
+      const [open, label] = args
+      if (typeof open !== "boolean") msg.fail(msg.boolType(entry, action, open))
+      if (label === undefined) msg.fail(msg.itemRequired(entry, action))
+      return setItem(ctx, entry, action, args)
+    },
   },
   panels: { ...expandingPanels, enter: "setValue" },
   popupPress: "buttons",

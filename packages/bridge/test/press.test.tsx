@@ -2,6 +2,8 @@ import { Accordion } from "@base-ui/react/accordion"
 import { Dialog } from "@base-ui/react/dialog"
 import { Menu } from "@base-ui/react/menu"
 import { NavigationMenu } from "@base-ui/react/navigation-menu"
+import { Select } from "@base-ui/react/select"
+import { Tabs } from "@base-ui/react/tabs"
 import { useState } from "react"
 import { expect, test, vi } from "vitest"
 import { createAgent } from "../src"
@@ -550,7 +552,7 @@ test.each([
 
 test.each([
   'href="#guide" target="_blank"', 'href="#guide" target="_top"', 'href="#guide" download',
-  'href="javascript:void(0)"', 'href="mailto:help@example.test"', 'href="tel:123"',
+  'href="javascript:void(0)"', 'href="mailto:help@example.test"', 'href="tel:123"', 'href="https://["',
 ])("refuses a link before its click for %s", async attributes => {
   const root = html(`<a ${attributes}>Read guide</a>`)
   const click = vi.fn((event: Event) => event.preventDefault())
@@ -702,12 +704,24 @@ test("tries every live control tier before links and prefers exact link names", 
   })
 })
 
+test("retires prior writes after pressing a link", async () => {
+  const root = html('<input aria-label="Draft"><a href="#review">Review</a>')
+  const field = get(root, "input") as HTMLInputElement
+  get(root, "a").onclick = event => {
+    event.preventDefault()
+    field.value = ""
+  }
+  await expect(createAgent().act({ steps: [
+    { ref: "Draft", action: "setValue", args: ["Text"] }, { ref: "Review", action: "press" },
+  ] })).resolves.toMatchObject({ ok: true, values: { "c1 Draft": "" } })
+})
+
 test("guards links pressed through an open popup's buttons", async () => {
   const root = html('<div role="dialog" aria-label="Help"><a href="/bridge-link-canary">Read guide</a></div>')
   const linkPress = vi.fn()
   get(root, "a").addEventListener("click", linkPress)
   const agent = createAgent()
-  expect(agent.snapshot()).toMatchObject([{ component: "dialog", buttons: ["Read guide"] }, { component: "links", more: 1 }])
+  expect(agent.snapshot()).toMatchObject([{ component: "dialog", buttons: ["Read guide"] }])
   await expect(agent.act({ steps: [{ ref: "Help", action: "press", args: ["Read guide"] }] })).resolves.toMatchObject({
     ok: false, error: { message: '"Read guide" leaves this page. Ask the person to open it.' },
   })
@@ -738,18 +752,25 @@ test("presses a link named exactly ahead of a popup button that only contains th
   expect(pressed).not.toHaveBeenCalled()
 })
 
-// Reports, for each navigation that would leave the document, whether it ended up cancelled.
+// Records whether the bridge cancelled the navigation before the test prevents it.
 async function leaving(run: () => Promise<unknown>) {
   const before = location.href
-  const events: NavigateEvent[] = []
+  const cancelled: boolean[] = []
   const listen = (event: NavigateEvent) => {
-    if (!event.destination.sameDocument) events.push(event)
+    if (event.destination.sameDocument) return
+    cancelled.push(event.defaultPrevented)
+    if (event.cancelable) event.preventDefault()
   }
-  navigation.addEventListener("navigate", listen)
+  const watch = () => {
+    navigation.removeEventListener("navigate", listen)
+    navigation.addEventListener("navigate", listen)
+  }
+  document.addEventListener("click", watch, true)
   try {
     const result = await run()
-    return { result, cancelled: events.map(event => event.defaultPrevented) }
+    return { result, cancelled }
   } finally {
+    document.removeEventListener("click", watch, true)
     navigation.removeEventListener("navigate", listen)
     history.replaceState(null, "", before)
   }
@@ -815,4 +836,139 @@ test("currently cancels a link that a Navigation API router would have handled i
   } finally {
     navigation.removeEventListener("navigate", route)
   }
+})
+
+test("guards the link trigger while opening a NavigationMenu to press a content link", async () => {
+  mount(<NavigationMenu.Root aria-label="Site navigation">
+    <NavigationMenu.List><NavigationMenu.Item value="rankings">
+      <NavigationMenu.Trigger nativeButton={false} render={<a href="/bridge-link-canary" />}>Rankings</NavigationMenu.Trigger>
+      <NavigationMenu.Content><a href="#pricing">Pricing</a></NavigationMenu.Content>
+    </NavigationMenu.Item></NavigationMenu.List>
+    <NavigationMenu.Portal><NavigationMenu.Positioner><NavigationMenu.Popup>
+      <NavigationMenu.Viewport />
+    </NavigationMenu.Popup></NavigationMenu.Positioner></NavigationMenu.Portal>
+  </NavigationMenu.Root>)
+  const { result, cancelled } = await leaving(() =>
+    createAgent().act({ steps: [{ ref: "Site navigation", action: "press", args: ["Pricing"] }] }))
+  expect(result).toMatchObject({ ok: false, error: { message: '"Rankings" leaves this page. Ask the person to open it.' } })
+  expect(cancelled).toEqual([true])
+})
+
+test.each([
+  { ref: "Account", action: "press", args: ["Sign out"] },
+  { ref: "Account", action: "setOpen", args: [true] },
+  { ref: "Account > Sign out", action: "press" },
+])("guards a popup trigger rendered as a link for $action on $ref", async step => {
+  mount(<Menu.Root><Menu.Trigger nativeButton={false} render={<a href="/bridge-link-canary" />}>Account</Menu.Trigger>
+    <Menu.Portal><Menu.Positioner><Menu.Popup><Menu.Item>Sign out</Menu.Item></Menu.Popup></Menu.Positioner></Menu.Portal>
+  </Menu.Root>)
+  const { result, cancelled } = await leaving(() => createAgent().act({ steps: [step] }))
+  expect(result).toMatchObject({ ok: false, error: { message: '"Account" leaves this page. Ask the person to open it.' } })
+  expect(cancelled).toEqual([true])
+})
+
+test("guards a link used as a Select option", async () => {
+  mount(<Select.Root items={[{ value: "Pear", label: "Pear" }]}>
+    <Select.Trigger aria-label="Fruit"><Select.Value /></Select.Trigger>
+    <Select.Portal><Select.Positioner><Select.Popup><Select.List>
+      <Select.Item value="Pear" render={<a href="/bridge-link-canary" />}>Pear</Select.Item>
+    </Select.List></Select.Popup></Select.Positioner></Select.Portal>
+  </Select.Root>)
+  const { result, cancelled } = await leaving(() =>
+    createAgent().act({ steps: [{ ref: "Fruit", action: "setValue", args: ["Pear"] }] }))
+  expect(result).toMatchObject({ ok: false, error: { message: '"Pear" leaves this page. Ask the person to open it.' } })
+  expect(cancelled).toEqual([true])
+})
+
+test.each([
+  ['<span role="checkbox" aria-checked="false" aria-label="Setting">Setting</span>', "setChecked", "aria-checked"],
+  ['<button aria-expanded="false">Setting</button>', "setOpen", "aria-expanded"],
+])("guards a control inside an anchor for %s", async (markup, action, state) => {
+  const root = html(`<a href="/bridge-link-canary">${markup}</a>`)
+  const target = get(root, "span,button")
+  target.onclick = event => {
+    event.preventDefault()
+    target.setAttribute(state, "true")
+    location.assign("/bridge-link-canary")
+  }
+  const { result, cancelled } = await leaving(() => createAgent().act({ steps: [{ ref: "Setting", action, args: [true] }] }))
+  expect(result).toMatchObject({ ok: false, error: { message: '"Setting" leaves this page. Ask the person to open it.' } })
+  expect(cancelled).toEqual([true])
+})
+
+test("reuses and removes the guard when opening two linked accordion items", async () => {
+  mount(<Accordion.Root multiple aria-label="Sections">
+    {["Alpha", "Beta"].map(name => <Accordion.Item key={name} value={name}>
+      <Accordion.Header><a href="#section"><Accordion.Trigger>{name}</Accordion.Trigger></a></Accordion.Header>
+      <Accordion.Panel>{name} panel</Accordion.Panel>
+    </Accordion.Item>)}
+  </Accordion.Root>)
+  const add = vi.spyOn(navigation, "addEventListener")
+  const remove = vi.spyOn(navigation, "removeEventListener")
+  try {
+    const agent = createAgent()
+    await expect(agent.act({ steps: [{ ref: "Sections", action: "setValue", args: [["Alpha", "Beta"]] }] }))
+      .resolves.toMatchObject({ ok: true })
+    expect(agent.snapshot()[0].value).toEqual(["Alpha", "Beta"])
+    const listeners = add.mock.calls.filter(([type]) => type === "navigate")
+    const removed = remove.mock.calls.filter(([type]) => type === "navigate")
+    expect(removed).toEqual(listeners)
+    expect(listeners).toHaveLength(1)
+  } finally {
+    for (const [type, listener, options] of add.mock.calls) navigation.removeEventListener(type, listener, options)
+    add.mockRestore()
+    remove.mockRestore()
+  }
+})
+
+test.each(["/bridge-link-canary", "#billing"])("walks a link-backed tab only for a same-document fragment (%s)", async href => {
+  const changed = vi.fn()
+  mount(<Tabs.Root defaultValue="general" onValueChange={changed}>
+    <Tabs.List aria-label="Sections">
+      <Tabs.Tab value="general">General</Tabs.Tab>
+      <Tabs.Tab value="billing" nativeButton={false} render={<a href={href} />}>Billing</Tabs.Tab>
+    </Tabs.List>
+    <Tabs.Panel value="general">General panel</Tabs.Panel>
+    <Tabs.Panel value="billing">Billing panel</Tabs.Panel>
+  </Tabs.Root>)
+  const { result, cancelled } = await leaving(() => createAgent().act({ steps: [{ ref: "Export", action: "press" }] }))
+  expect(cancelled).toEqual([])
+  if (href.startsWith("#")) expect(changed.mock.calls.map(([value]) => value)).toEqual(["billing", "general"])
+  else {
+    expect(changed).not.toHaveBeenCalled()
+    expect(result).toMatchObject({ ok: false, error: { message: expect.stringContaining("Billing") } })
+  }
+})
+
+test("does not enter another tab if restoring the current selection would click a link", async () => {
+  const changed = vi.fn()
+  mount(<Tabs.Root defaultValue="billing" onValueChange={changed}>
+    <Tabs.List aria-label="Sections">
+      <Tabs.Tab value="billing" nativeButton={false} render={<a href="/bridge-link-canary" />}>Billing</Tabs.Tab>
+      <Tabs.Tab value="general">General</Tabs.Tab>
+    </Tabs.List>
+    <Tabs.Panel value="general"><button>Export</button></Tabs.Panel>
+    <Tabs.Panel value="billing">Billing panel</Tabs.Panel>
+  </Tabs.Root>)
+  const { result, cancelled } = await leaving(() => createAgent().act({ steps: [{ ref: "Export", action: "press" }] }))
+  expect(cancelled).toEqual([])
+  expect(changed).not.toHaveBeenCalled()
+  expect(result).toMatchObject({ ok: false, error: { message: expect.stringMatching(/General.*Billing/) } })
+})
+
+test("skips a restore when a tab's fragment link changes during look-behind", async () => {
+  const root = mount(<Tabs.Root defaultValue="general" onValueChange={value => {
+    if (value === "billing") get(document, 'a[href="#general"]').setAttribute("href", "/bridge-link-canary")
+  }}>
+    <Tabs.List aria-label="Sections">
+      <Tabs.Tab value="general" nativeButton={false} render={<a href="#general" />}>General</Tabs.Tab>
+      <Tabs.Tab value="billing">Billing</Tabs.Tab>
+    </Tabs.List>
+    <Tabs.Panel value="general">General panel</Tabs.Panel>
+    <Tabs.Panel value="billing">Billing panel</Tabs.Panel>
+  </Tabs.Root>)
+  const { result, cancelled } = await leaving(() => createAgent().act({ steps: [{ ref: "Export", action: "press" }] }))
+  expect(cancelled).toEqual([])
+  expect(get(root, "a").getAttribute("aria-selected")).toBe("false")
+  expect(result).toMatchObject({ ok: false, error: { message: expect.stringContaining("Not restored: General") } })
 })

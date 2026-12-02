@@ -179,6 +179,9 @@ export const queryShape = "query takes text, within, kind or closed. snapshot li
 export function skippedForPopup(place: string, popup: string, restoring: boolean) {
   return `Not ${restoring ? "restored" : "searched"} while ${popup} is open: ${place}`
 }
+export function skippedForLink(place: string, link: string, restoring: boolean) {
+  return `Not ${restoring ? "restored" : "searched"}: ${place} (${link} is a link)`
+}
 export function skippedForDraft(place: string, panel: string, restoring: boolean) {
   const prefix = `Not ${restoring ? "restored" : "searched"}: ${place}`
   const reason = `${panel} has unsaved input`

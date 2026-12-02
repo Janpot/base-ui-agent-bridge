@@ -22,6 +22,14 @@ export const buttonSelector = "button,[role=button],input[type=submit],input[typ
 export const popupLink = (el: HTMLElement) => el.matches(linkSelector) && !el.matches(`${buttonSelector},[role^=menuitem]`)
 export const popupSelector = '[role=menu],[role=dialog],[role=alertdialog],[role=listbox],dialog[open]'
 
+export const otherLinkTarget = (el: Element) => {
+  const target = el.getAttribute("target") || el.ownerDocument.querySelector("base[target]")?.getAttribute("target")
+  return target && target.toLowerCase() !== "_self" || el.hasAttribute("download")
+}
+
+export const sameDocumentFragment = (href: string, doc: Document) =>
+  href.includes("#") && href.split("#")[0] === doc.URL.split("#")[0]
+
 export const aria = (el: Element, attr: string) => el.getAttribute(attr) === "true"
 
 export const isMultipleSelect = (el?: Element) => !!el && aria(el, "aria-multiselectable")

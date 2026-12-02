@@ -1,6 +1,7 @@
 // Adapted from UI SDK page/agent/agent.ts at b5468c6.
 import type { Dispatch } from "./dispatch"
-import { aria, buttonSelector, click, escape, frames, linkSelector, popupSelector, task, until, visible } from "./dom"
+import { aria, buttonSelector, click, escape, frames, linkSelector, otherLinkTarget, popupSelector,
+  sameDocumentFragment, task, until, visible } from "./dom"
 import { matchPress } from "./find"
 import * as msg from "./messages"
 import type { Entry } from "./scan"
@@ -28,7 +29,7 @@ export async function changePopup(ctx: Dispatch, entry: Entry, action: string, a
     return { target: target ?? current.found.anchor, satisfied, affected, verificationReopen: mode === "verification", run(el) {
       if (open) {
         opened = current
-        click(el)
+        clickExplicit(ctx, current, el)
       } else {
         closing = el
         if (el instanceof HTMLDialogElement) {
@@ -80,7 +81,11 @@ export async function setPopupOpen(ctx: Dispatch, entry: Entry, action: string, 
 }
 
 // Cancels a navigation that would leave the document until the step's result window ends.
-export function guardNavigation(ctx: Dispatch, entry: Entry, name: string) {
+function guardNavigation(ctx: Dispatch, message: string) {
+  if (ctx.linkNavigation) {
+    if (!ctx.linkNavigation.cancelled()) ctx.linkNavigation.message = message
+    return true
+  }
   const navigation = window.navigation
   if (!navigation) return false
   let cancelled = false
@@ -93,29 +98,31 @@ export function guardNavigation(ctx: Dispatch, entry: Entry, name: string) {
   navigation.addEventListener("navigate", cancel, true)
   ctx.linkNavigation = {
     cancelled: () => cancelled, dispose: () => navigation.removeEventListener("navigate", cancel, true),
-    message: msg.leavesPage(entry, name),
+    message,
   }
   return true
 }
 
-function clickLink(ctx: Dispatch, entry: Entry, el: HTMLElement, name: string) {
-  const leaves = msg.leavesPage(entry, name)
+export function clickExplicit(ctx: Dispatch, entry: Entry, el: HTMLElement, name?: string, link = false) {
   const anchor = el.closest("a[href]")
-  const href = anchor?.getAttribute("href")
-  const target = el.getAttribute("target") || anchor?.getAttribute("target") ||
-    el.ownerDocument.querySelector("base[target]")?.getAttribute("target")
-  let url: URL | undefined
-  try {
-    if (href != null) url = new URL(href, el.baseURI)
-  } catch {
-    return msg.fail(leaves)
+  if (link || anchor) {
+    const leaves = msg.leavesPage(entry, name ?? (entry.reader.nameOf(el) || entry.label || ""))
+    let url: URL | undefined
+    if (link) {
+      if (otherLinkTarget(anchor ?? el)) msg.fail(leaves)
+      const href = anchor?.getAttribute("href")
+      try {
+        if (href != null) url = new URL(href, el.baseURI)
+      } catch {
+        return msg.fail(leaves)
+      }
+      if (url && ["javascript:", "mailto:", "tel:"].includes(url.protocol)) msg.fail(leaves)
+    }
+    // Without the Navigation API only a same-document fragment can be pressed as a link.
+    if (!guardNavigation(ctx, leaves) && link && !sameDocumentFragment(url?.href ?? "", el.ownerDocument)) {
+      msg.fail(leaves)
+    }
   }
-  const elsewhere = (target && target.toLowerCase() !== "_self") || el.hasAttribute("download") ||
-    anchor?.hasAttribute("download") || (url && ["javascript:", "mailto:", "tel:"].includes(url.protocol))
-  const hashOnly = url?.href.includes("#") && url.href.split("#")[0] === location.href.split("#")[0]
-  // Without the Navigation API nothing can be cancelled, so only a fragment of this document is pressed.
-  if (elsewhere || (!guardNavigation(ctx, entry, name) && !hashOnly)) msg.fail(leaves)
-  ctx.pressed = true
   click(el)
 }
 
@@ -180,14 +187,9 @@ export async function press(ctx: Dispatch, entry: Entry, action: string, args: u
             groupName = group ? fresh.reader.nameOf(group, { useContent: false }) : ""
             itemIndex = fresh.rawButtons.filter(each => groupOf(each, popup) === group).indexOf(el)
           }
-          if (el.matches(linkSelector) && (fresh.found.kind === "link" || popup && !el.matches(buttonSelector))) {
-            clickLink(ctx, fresh, el, item.label)
-          } else {
-            // Base UI gives a button rendered as a link role=button. Its click still navigates.
-            if (el.closest("a[href]")) guardNavigation(ctx, fresh, item.label)
-            ctx.pressed = true
-            click(el)
-          }
+          const link = el.matches(linkSelector) && (fresh.found.kind === "link" || !!popup && !el.matches(buttonSelector))
+          clickExplicit(ctx, fresh, el, item.label, link)
+          ctx.pressed = true
         },
         satisfied: (radio || (checkbox && checked !== undefined)) &&
           chosen.getAttribute("aria-checked") === String(radio || checked),
