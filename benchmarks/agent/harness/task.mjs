@@ -37,10 +37,10 @@ ${tools
 
 Example: node ${toolPath} ${port} query '{"text":"Jane"}'`
 
-function prompt({ port, tools }) {
+function prompt({ port, tools, task: instruction = task }) {
   return `You are an agent operating a web app that is already open in a browser. Your job is a normal user task in that app.
 
-${task}
+${instruction}
 
 Rules:
 - Your only way to see or act on the app is this command, run with Bash: node ${toolPath} ${port} <tool> [args...]
