@@ -46,12 +46,12 @@ One `act` call carries the task:
 A step names its control by ref or by label. For each step the bridge does five things.
 
 1. **Finds the target.** It looks on screen first: an exact ref, an exact label, the whole words of a label and its row, an item's label, the kind. If the previous step pressed something, it waits up to half a second for the target to appear. Then it looks in an open popup, and behind closed tabs and accordion items. Only when all of that finds nothing does it accept a nearly right name, such as `"Euro"` for an option called "EUR — Euro", and only when exactly one thing fits. Two fits fail and name both.
-2. **Asks permission.** If the app passed an `allow` callback, it is called with the control, the action and the item chosen, before anything is dispatched.
+2. **Asks permission.** If the app passed an `allow` callback, it is called with the control, the action and its arguments before anything is dispatched, and the step runs only if it says yes.
 3. **Guards.** The target must be on screen and reachable (a hit test), not disabled or read-only, and not under a modal.
 4. **Dispatches scripted events.** A click, the native value setter followed by an `input` event, or Escape. The component's own handlers run, as they would for a person.
 5. **Verifies.** The control's own state must show the change. It is checked again after the page settles, and the values earlier steps set are read again before any press, so a Save does not run on a value the app has reverted.
 
-The call stops at the first step that fails. Nothing is rolled back, and the error says which steps ran and which did not. The result lists, per step, what changed, what appeared and what went away, and the current values.
+The call stops at the first step that fails. Nothing is rolled back, and the error says which steps ran and which did not. The result lists what each step changed and what went away, what appeared on the page, and the current values.
 
 ## Finding things
 
@@ -70,7 +70,7 @@ The bridge works with no marks at all. An app that wants control adds attributes
 | --- | --- |
 | `data-agent-hidden` | The region is absent from all three tools. |
 | `data-agent-secret` | Values and private text in the region are redacted. Password, card and one-time-code fields are redacted without it. |
-| `data-agent-confirm` | A step on it needs a person's approval through `allow`. |
+| `data-agent-confirm` | A step on it runs only if the app's `allow` callback approves it. With no `allow` it is refused, and the agent is told to ask the person. |
 
 Inside an event handler, `currentAgentStep()` tells the app whether the event came from an agent step.
 
