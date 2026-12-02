@@ -44,6 +44,7 @@ async function selectValue(ctx: Dispatch, entry: Entry, args: unknown[]) {
     let choices = current
     let selected = current.items?.find(each => each.selected)
     let display = current.state.value
+    let textBeforeChoice: string | null = null
     const status = await ctx.run(entry, action, args, fresh => {
       const choice = itemOf(fresh, args[0])
       if (choice.selected) rememberDisplay(fresh, choice.label)
@@ -56,6 +57,7 @@ async function selectValue(ctx: Dispatch, entry: Entry, args: unknown[]) {
           option = choice
           selected = fresh.items?.find(each => each.selected)
           display = fresh.state.value
+          textBeforeChoice = fresh.found.anchor.textContent
           click(el)
         },
       }
@@ -76,11 +78,12 @@ async function selectValue(ctx: Dispatch, entry: Entry, args: unknown[]) {
     const unchanged = selected && fold(selected.label) === fold(String(display)) && same(display, after?.state.value)
     if (after && (after.state.open || !unchanged)) {
       const inputValue = (now?: Entry) => now && selectInput(now.found.anchor)?.value
-      let displayBeforeReopen: string | null | undefined
-      if (!after.state.open) {
-        displayBeforeReopen = after.found.anchor.textContent
-        opened = await changePopup(ctx, after, action, args, true, "verification")
+      let beforeReopen: { text: string | null; input: string | undefined } | undefined
+      const reopen = (closed: Entry) => {
+        beforeReopen = { text: closed.found.anchor.textContent, input: inputValue(closed) }
+        return changePopup(ctx, closed, action, args, true, "verification")
       }
+      if (!after.state.open) opened = await reopen(after)
       const optionState = () => {
         const items = read()?.items
         const original = items?.find(each => each.el === option.el)
@@ -93,23 +96,30 @@ async function selectValue(ctx: Dispatch, entry: Entry, args: unknown[]) {
       let verificationPopup = opened
       opened = undefined
       ctx.postcondition = async () => {
-        let inputBeforeCleanup: string | undefined
+        let beforeCleanup: { text: string | null | undefined; input: string | undefined } | undefined
         try {
           const now = read()
-          if (now?.state.open === false) {
-            displayBeforeReopen = now.found.anchor.textContent
-            verificationPopup = await changePopup(ctx, now, action, args, true, "verification")
-          }
+          if (now?.state.open === false) verificationPopup = await reopen(now)
           check()
-          if (verificationPopup && displayBeforeReopen !== undefined) inputBeforeCleanup = inputValue(read())
+          if (verificationPopup && beforeReopen) {
+            const verified = read()
+            const input = inputValue(verified)
+            const comparableText = beforeReopen.text === textBeforeChoice
+            const staleText = beforeReopen.input === undefined ? comparableText : beforeReopen.input !== input
+            // A late choice can leave stale closed text; the open text may use a different format.
+            let text: string | null | undefined = beforeReopen.text
+            if (staleText) text = comparableText ? verified?.found.anchor.textContent : undefined
+            beforeCleanup = { text, input }
+          }
         } finally {
           if (verificationPopup) await changePopup(ctx, verificationPopup, action, args, false, "cleanup")
         }
-        if (verificationPopup && displayBeforeReopen !== undefined) {
+        if (beforeCleanup) {
           await ctx.settling.quiet(2)
           await task()
           const afterCleanup = read()
-          if (inputBeforeCleanup !== inputValue(afterCleanup) || displayBeforeReopen !== afterCleanup?.found.anchor.textContent) {
+          if (beforeCleanup.input !== inputValue(afterCleanup) ||
+            (beforeCleanup.text !== undefined && beforeCleanup.text !== afterCleanup?.found.anchor.textContent)) {
             msg.fail(msg.cleanupChanged(entry.ref, action))
           }
         }

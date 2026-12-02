@@ -579,6 +579,25 @@ test("walks away from an edited controlled text input whose default follows its 
   expect((await agent.act({ steps: [{ ref: "Invoice", action: "press" }] })).ok).toBe(true)
 })
 
+test.each(["in the same call", "in a second call"])("finds General after toggling two notification switches %s", async mode => {
+  await benchmark()
+  const agent = createAgent()
+  const switches = [
+    { ref: "Email notifications > Deploy failures", action: "setChecked", args: [true] },
+    { ref: "Email notifications > Weekly digest", action: "setChecked", args: [false] },
+  ]
+  const check = { ref: "Project name", action: "expect", args: ["Apollo"] }
+  const separate = mode === "in a second call"
+  if (separate) expect((await agent.act({ steps: switches })).ok).toBe(true)
+  const result = await agent.act({ steps: separate ? [check] : [...switches, check] })
+  expect(result).toMatchObject({ ok: true, steps: Array.from({ length: separate ? 1 : 3 }, (_, step) => ({ step })) })
+  expect(JSON.stringify(result)).not.toContain("Not searched")
+  expect(agent.snapshot()).toEqual(expect.arrayContaining([
+    expect.objectContaining({ component: "tabs", value: "General" }),
+    expect.objectContaining({ label: "Project name", value: "Apollo" }),
+  ]))
+})
+
 test.each([
   ["implicit range", 'type="range" min="10" max="30" step="5"', "20", "25"],
   ["clamped range", 'type="range" min="10" max="30" step="5" value="44"', "30", "25"],
@@ -689,8 +708,13 @@ test.each(["tabs", "accordion", "scoped"] as const)("allows an explicit %s actio
   expect(unrelated).not.toHaveBeenCalled()
 })
 
-test.each(["checkbox", "radio", "select", "textarea"] as const)("protects an edited native %s and still enters an additive accordion", async type => {
-  const blocked = vi.fn()
+test.each([
+  { type: "checkbox", skipsBilling: false },
+  { type: "radio", skipsBilling: false },
+  { type: "select", skipsBilling: false },
+  { type: "textarea", skipsBilling: true },
+] as const)("skips Billing for an edited native $type only when it's text", async ({ type, skipsBilling }) => {
+  const entered = vi.fn()
   const root = mount(<>
     <Accordion.Root defaultValue={["General"]}>
       <Section name="General">
@@ -698,7 +722,7 @@ test.each(["checkbox", "radio", "select", "textarea"] as const)("protects an edi
           <option value="new">New</option></select> : type === "textarea" ? <textarea defaultValue="Initial" /> :
           <input type={type} aria-label="Private draft" data-agent-secret="" />}
       </Section>
-      <Section name="Billing" onClick={blocked}><button>Invoice</button></Section>
+      <Section name="Billing" onClick={entered}><button>Invoice</button></Section>
     </Accordion.Root>
     <Accordion.Root><Section name="Extra"><button>Extra action</button></Section></Accordion.Root>
   </>)
@@ -707,13 +731,16 @@ test.each(["checkbox", "radio", "select", "textarea"] as const)("protects an edi
   else if (field instanceof HTMLTextAreaElement) field.value = "Edited"
   else if (field instanceof HTMLInputElement) field.checked = true
   const result = await createAgent().query({ closed: true, kind: "button" })
-  expect(result).toMatchObject([
+  expect(result).toMatchObject(skipsBilling ? [
     { label: "Extra action", offPage: true },
     { closed: ["Billing"], note: "Not searched: Billing, because General has unsaved input." },
+  ] : [
+    { label: "Extra action", offPage: true },
+    { label: "Invoice", offPage: true },
   ])
   expect(JSON.stringify(result)).not.toContain("Private draft")
-  expect(blocked).not.toHaveBeenCalled()
-  expect(field?.isConnected).toBe(true)
+  expect(entered).toHaveBeenCalledTimes(skipsBilling ? 0 : 2)
+  expect(field?.isConnected).toBe(skipsBilling)
 })
 
 test.each(["tabs", "accordion"] as const)("keeps a field edited during a %s probe when restoring would lose it", async kind => {
