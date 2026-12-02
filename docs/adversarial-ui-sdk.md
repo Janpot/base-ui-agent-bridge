@@ -15,7 +15,7 @@ Run from `a1ac85c` with a clean tree, `claude-sonnet-5-5`, five rounds, three sc
 | `popover-confirm` | 11 / 100.0k / 37 s / 5 of 5 | 7.5 / 67.7k / 28 s / **4 of 5** | 12 / 96.4k / 32 s / 5 of 5 |
 | `paginated` | 8 / 55.9k / 26 s / 5 of 5 | 8 / 59.8k / 30 s / 5 of 5 | 12 / 80.6k / 33 s / 5 of 5 |
 | `mix` | 12 / 96.4k / 42 s / 5 of 5 | **0 of 5** | 12 / 75.6k / 31 s / 5 of 5 |
-| **Correct** | **44 of 45** | **22 of 45** | **45 of 45** |
+| **Correct** | **44 of 45** | **27 of 45** | **45 of 45** |
 
 - **UI SDK's bridge models these parts.** Its snapshot lists the submenu, the multi-select combobox, the toggle group, the collapsibles and the popover as components with their state and actions, and it does the task on `submenu`, `combobox`, `collapsible` and `toggle-group` in 3 or 4 calls.
 - **Where it costs more, the cost is naming.** On `popover-confirm` and `mix` a row holds both a menu and a popover, so the row's name matches two components, and `"dialog"` does not name a popover; each run recovered, in 11 or 12 calls. Rows on another page (`paginated`) take a search first.
