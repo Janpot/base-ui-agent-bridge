@@ -1,0 +1,44 @@
+
+Run 1, react, sonnet
+
+Library           Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI combobox  browser     19          54.7k      40 s  324.9k  $0.163  yes    
+Base UI combobox  agent       10          12.9k      31 s  98.0k   $0.069  no     
+Base UI combobox  aria-batch  11          16.8k      30 s  100.3k  $0.071  yes    
+
+Run 2, react, sonnet
+
+Library           Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI combobox  browser     19          54.7k      42 s  325.3k  $0.164  yes    
+Base UI combobox  agent       9           8.9k       29 s  79.1k   $0.058  no     
+Base UI combobox  aria-batch  10          17.8k      32 s  93.8k   $0.071  yes    
+
+Run 3, react, sonnet
+
+Library           Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI combobox  browser     19          54.7k      40 s  325.0k  $0.163  yes    
+Base UI combobox  agent       10          9.1k       31 s  81.7k   $0.060  no     
+Base UI combobox  aria-batch  8           14.4k      28 s  79.2k   $0.062  yes    
+
+Run 4, react, sonnet
+
+Library           Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI combobox  browser     19          54.7k      41 s  325.2k  $0.164  yes    
+Base UI combobox  agent       8           8.8k       29 s  72.3k   $0.055  no     
+Base UI combobox  aria-batch  10          17.8k      33 s  82.0k   $0.070  yes    
+
+Run 5, react, sonnet
+
+Library           Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI combobox  browser     19          59.7k      48 s  293.7k  $0.142  yes    
+Base UI combobox  agent       12          13.2k      35 s  112.0k  $0.078  no     
+Base UI combobox  aria-batch  10          17.8k      29 s  94.0k   $0.072  yes    
+
+Median of 5 runs
+
+Library           Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI combobox  browser     19          54.7k      41 s  325.0k  $0.163  5/5    
+Base UI combobox  agent       10          9.1k       31 s  81.7k   $0.060  0/5    
+Base UI combobox  aria-batch  10          17.8k      30 s  93.8k   $0.071  5/5    
+
+Results and every tool call: /Users/janpotoms/Projects/bab-final/2026-12-02-adversarial/combobox

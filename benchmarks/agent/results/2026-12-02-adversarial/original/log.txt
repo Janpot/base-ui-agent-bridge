@@ -1,0 +1,44 @@
+
+Run 1, react, sonnet
+
+Library  Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI  browser     17          41.0k      37 s  255.9k  $0.129  yes    
+Base UI  agent       2           2.1k       12 s  16.3k   $0.023  yes    
+Base UI  aria-batch  7           12.8k      28 s  54.6k   $0.053  yes    
+
+Run 2, react, sonnet
+
+Library  Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI  browser     16          40.7k      38 s  232.4k  $0.125  yes    
+Base UI  agent       2           2.1k       12 s  16.3k   $0.023  yes    
+Base UI  aria-batch  10          12.2k      30 s  83.1k   $0.058  yes    
+
+Run 3, react, sonnet
+
+Library  Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI  browser     17          41.0k      43 s  255.7k  $0.129  yes    
+Base UI  agent       2           2.1k       12 s  16.3k   $0.023  yes    
+Base UI  aria-batch  9           9.2k       27 s  70.6k   $0.051  yes    
+
+Run 4, react, sonnet
+
+Library  Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI  browser     17          41.0k      39 s  256.0k  $0.130  yes    
+Base UI  agent       2           2.1k       13 s  16.3k   $0.023  yes    
+Base UI  aria-batch  9           11.9k      30 s  71.1k   $0.055  yes    
+
+Run 5, react, sonnet
+
+Library  Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI  browser     17          41.0k      41 s  175.4k  $0.093  yes    
+Base UI  agent       2           2.1k       12 s  16.3k   $0.023  yes    
+Base UI  aria-batch  11          11.9k      32 s  91.7k   $0.060  yes    
+
+Median of 5 runs
+
+Library  Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI  browser     17          41.0k      39 s  255.7k  $0.129  5/5    
+Base UI  agent       2           2.1k       12 s  16.3k   $0.023  5/5    
+Base UI  aria-batch  9           11.9k      30 s  71.1k   $0.055  5/5    
+
+Results and every tool call: /Users/janpotoms/Projects/bab-final/2026-12-02-adversarial/original

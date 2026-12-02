@@ -1,0 +1,260 @@
+{
+  "framework": "react",
+  "model": "sonnet",
+  "rounds": [
+    [
+      {
+        "library": "Base UI continue",
+        "tools": "browser",
+        "calls": 17,
+        "chars": 41148,
+        "seconds": 37.345,
+        "tokens": 256049,
+        "cost": 0.1292769,
+        "correct": true,
+        "message": "Succeeded, with one caveat: after I clicked Save, the page showed no confirmation message. I made 18 tool calls, counting `done`.\n\nBefore saving I checked each setting:\n- The project name was Atlas.\n- Visibility was Internal.\n- Priya Shah showed as Admin.\n- Tom Becker was gone from the member list after I confirmed the removal dialog.\n- In Email notifications, Deploy failures was on and Weekly digest was off. Mentions and the Slack settings were unchanged.\n\nThe notification switches are inside a collapsed Email section, so I had to expand it first. I also re-checked the General tab just before saving.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI continue",
+        "tools": "agent",
+        "calls": 3,
+        "chars": 5784,
+        "seconds": 16.92,
+        "tokens": 27220,
+        "cost": 0.034347300000000004,
+        "correct": true,
+        "message": "Succeeded. I made 3 tool calls: two `act` calls and `done`.\n\nThe project is now named Atlas, with visibility set to Internal. Priya Shah is an admin and Tom Becker is removed. Deploy failures is on, Weekly digest is off, and the Slack notifications weren't touched. I checked the name, visibility and Priya's role before saving, then pressed Save settings.\n\nThe first `act` stopped when the removal dialog had \"Continue\" instead of \"Remove\". I re-sent the remaining steps with \"Continue\".",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI continue",
+        "tools": "aria-batch",
+        "calls": 7,
+        "chars": 13294,
+        "seconds": 24.446,
+        "tokens": 55244,
+        "cost": 0.054332200000000004,
+        "correct": true,
+        "message": "Succeeded, with 7 tool calls in total (the `done` call included).\n\nI renamed the project to Atlas, set visibility to Internal and made Priya Shah an admin. I removed Tom Becker and confirmed the dialog. In Email notifications I turned Deploy failures on and Weekly digest off, and I left Slack alone. Then I clicked Save settings.\n\nThe Members list showed Priya as Admin and Tom gone. I didn't re-check the General fields or the notification toggles after saving. The save click returned ok with no confirmation message.\n\nTwo steps went wrong. The first remove attempt failed because the confirm button was labelled \"Continue\", not \"Remove\". I also used an invalid `find` action in a batch, which was harmless.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI continue",
+        "tools": "browser",
+        "calls": 17,
+        "chars": 41148,
+        "seconds": 38.227,
+        "tokens": 256028,
+        "cost": 0.12906510000000002,
+        "correct": true,
+        "message": "I finished the task and saved the settings, using 17 tool calls before `done`. The page showed no save confirmation, so I can't confirm the save went through.\n\nBefore saving, I checked these values:\n- **General:** the name is Atlas and the visibility is Internal.\n- **Members:** Priya Shah is Admin, and Tom Becker is gone after I confirmed the removal.\n- **Email notifications:** Deploy failures is on and Weekly digest is off.\n\nI left Slack alone. The Email section started collapsed, so I had to expand it first. The member action menus also needed a fresh click each time.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI continue",
+        "tools": "agent",
+        "calls": 3,
+        "chars": 5784,
+        "seconds": 17.315,
+        "tokens": 27243,
+        "cost": 0.034577300000000005,
+        "correct": true,
+        "message": "The task succeeded, using 3 tool calls (2 `act` calls and `done`).\n\nThe project is now named Atlas with Internal visibility. Priya Shah is an admin, and Tom Becker is removed after I confirmed the dialog. Deploy failures is on and Weekly digest is off. I saved the settings and didn't touch Slack.\n\nThe first `act` call stopped at the removal step. The confirm dialog's button is labelled \"Continue\", not \"Remove\", so I pressed that in the second call. The checks before saving passed. The final save call returned no error, but I didn't reload the page to confirm it stuck.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI continue",
+        "tools": "aria-batch",
+        "calls": 7,
+        "chars": 5390,
+        "seconds": 31.985,
+        "tokens": 45115,
+        "cost": 0.039134100000000005,
+        "correct": true,
+        "message": "The task succeeded, and I used 8 tool calls (this count includes `done`). The save step ran without error. I didn't re-open the settings after saving to confirm the values, though.\n\nWhat I checked before saving:\n- The project name is Atlas and the visibility is Internal.\n- Priya Shah's menu now offers \"Make member\", so she is an admin.\n- Tom Becker no longer appears on the page.\n- Deploy failures is on and Weekly digest is off under Email. I didn't touch the Slack switches.\n\nTwo steps failed the first time because a menu was left open and the confirm button was named \"Continue\", not \"Confirm\". Re-running them fixed both.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI continue",
+        "tools": "browser",
+        "calls": 17,
+        "chars": 41148,
+        "seconds": 38.258,
+        "tokens": 256034,
+        "cost": 0.1291845,
+        "correct": true,
+        "message": "The task seems to have succeeded, but the app showed no save confirmation. I made 17 tool calls, not counting `done`.\n\nBefore saving, I checked the values. The name was Atlas and the visibility was Internal. Priya Shah showed as Admin, and Tom Becker was gone after I confirmed the removal. In Email notifications, Deploy failures was on and Weekly digest was off. I didn't touch Slack.\n\nI didn't recheck the Members and Notifications tabs after clicking Save.\n\nThe one hiccup was that the Email and Slack notification sections were collapsed. I had to expand Email before I could reach its switches.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI continue",
+        "tools": "agent",
+        "calls": 3,
+        "chars": 5784,
+        "seconds": 17.249,
+        "tokens": 27230,
+        "cost": 0.0345346,
+        "correct": true,
+        "message": "The task succeeded. I made 3 tool calls: two `act` calls and one `done`.\n\nAll the changes are in and Save was pressed. The project is renamed to Atlas, visibility is Internal, Priya Shah is an admin, and Tom Becker is removed. Deploy failures is on and Weekly digest is off. I didn't change the Slack settings.\n\nThe first call failed at the Tom Becker removal because the confirmation dialog's button is \"Continue\", not \"Remove\". I re-sent the remaining steps with the right button. I didn't re-read the page after saving, so I haven't confirmed the save went through.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI continue",
+        "tools": "aria-batch",
+        "calls": 9,
+        "chars": 15659,
+        "seconds": 28.759,
+        "tokens": 78306,
+        "cost": 0.0622296,
+        "correct": true,
+        "message": "Succeeded, using 8 tool calls (the `done` call included). I checked every value before saving. The project is named Atlas and its visibility is Internal. Priya Shah is an admin, Tom Becker is removed, Deploy failures is on and Weekly digest is off. Slack settings are unchanged. The save click returned no error, but I didn't check the page afterward for a confirmation message.\n\nThe one snag was that the Make admin and Remove menu items weren't listed in the survey, so I took a snapshot to find them. I also had to confirm Tom's removal in a dialog.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI continue",
+        "tools": "browser",
+        "calls": 17,
+        "chars": 41148,
+        "seconds": 39.401,
+        "tokens": 256093,
+        "cost": 0.1295825,
+        "correct": true,
+        "message": "Succeeded, as far as I can tell. I made 17 tool calls, counting `done`.\n\n- **Project settings:** The name is Atlas and visibility is Internal.\n- **Members:** Priya Shah is now Admin. Tom Becker is removed, after I confirmed the dialog.\n- **Email notifications:** Deploy failures is on and Weekly digest is off. I didn't touch Slack.\n- **Save:** I clicked Save settings. The page showed no confirmation message, so I can't confirm the save went through.\n\nI re-checked the General tab before saving. I didn't re-check the Members and Notifications tabs after my last changes there.\n\nNothing went wrong. The Email and Slack sections start collapsed, so I had to expand Email first.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI continue",
+        "tools": "agent",
+        "calls": 3,
+        "chars": 5784,
+        "seconds": 16.895,
+        "tokens": 27224,
+        "cost": 0.0344389,
+        "correct": true,
+        "message": "Succeeded, using 3 tool calls (two `act` calls plus `done`).\n\nBefore saving, I checked the project name (Atlas), the visibility (Internal) and Priya's Admin role. The Deploy failures and Weekly digest switches also read true and false. I did not re-check that Tom Becker was gone. His row did disappear from the list when I confirmed the removal.\n\nThe first `act` stopped at Tom's confirmation dialog. I had guessed its button was \"Remove\", but it was \"Continue\". The second `act` pressed Continue, finished the notification changes and saved.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI continue",
+        "tools": "aria-batch",
+        "calls": 8,
+        "chars": 5086,
+        "seconds": 26.419,
+        "tokens": 51232,
+        "cost": 0.0408536,
+        "correct": true,
+        "message": "I finished the task and called `done`, but I didn't fully verify Priya Shah's admin role.\n\nThe save ran without errors. Every step succeeded:\n- Renamed the project to Atlas.\n- Set visibility to Internal.\n- Made Priya Shah an admin.\n- Removed Tom Becker and confirmed the dialog.\n- Turned on Email Deploy failures and turned off Weekly digest.\n\nMy final `find` for \"Priya\" returned nothing, probably because the Members tab wasn't showing. I didn't re-check her role on the page. A `find` for \"Tom Becker\" also returned nothing, which fits his removal.\n\nThe confirmation dialog's button was \"Continue\", not \"Remove\", so one batch failed and I reran it. I made 9 tool calls in total, counting `done`.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI continue",
+        "tools": "browser",
+        "calls": 17,
+        "chars": 41148,
+        "seconds": 39.473,
+        "tokens": 159347,
+        "cost": 0.0827032,
+        "correct": true,
+        "message": "The task probably succeeded, but I never saw a \"saved\" message after I clicked Save. I used 17 tool calls.\n\nI checked each setting before saving:\n- **Project name and visibility:** the name was Atlas and visibility was Internal.\n- **Priya Shah:** she showed as Admin.\n- **Tom Becker:** he no longer appeared in the member list after I confirmed the removal.\n- **Email notifications:** Deploy failures was on and Weekly digest was off. I didn't touch Slack.\n\nI didn't re-check Priya's role or the notification switches after I clicked Save. Clicking an element returned the full page each time, so I filtered the output with grep to read it.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI continue",
+        "tools": "agent",
+        "calls": 3,
+        "chars": 5784,
+        "seconds": 17.913,
+        "tokens": 27292,
+        "cost": 0.0350316,
+        "correct": true,
+        "message": "The task succeeded, using 3 tool calls (the two `act` calls plus `done`).\n\n- **Saved:** The project is named Atlas and its visibility is Internal. Priya Shah is an admin, and Tom Becker is removed. Deploy failures is on and Weekly digest is off. I left the Slack notifications alone.\n- **Checked before saving:** The second `act` ran checks on the name, visibility and Priya's role, then pressed Save. I didn't re-check the Email switches or Tom's removal separately. The call's output showed them in place.\n- **Hiccup:** My first call guessed the removal dialog's button was \"Remove\". It's \"Continue\", so that step failed. The earlier steps stayed done, and the second call finished the rest.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI continue",
+        "tools": "aria-batch",
+        "calls": 6,
+        "chars": 9087,
+        "seconds": 26.014,
+        "tokens": 43864,
+        "cost": 0.0372702,
+        "correct": true,
+        "message": "The task probably succeeded, but I didn't re-check the saved state. I made 7 tool calls in total, including `done`.\n\nThe batch steps all reported success. That covers the name (Atlas), visibility (Internal), Priya as admin, Tom removed, Deploy failures on, Weekly digest off, and Save.\n\n- **Menu items:** `survey` doesn't list menu items, so I needed one extra `snapshot` to find them. I piped that call through `grep`, which broke your one-command rule.\n- **Confirm button:** The confirm dialog's button was labelled \"Continue\", not \"Confirm\". My first guess failed, and I retried with \"Continue\".",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ]
+  ],
+  "medians": [
+    {
+      "library": "Base UI continue",
+      "tools": "browser",
+      "calls": 17,
+      "chars": 41148,
+      "seconds": 38.258,
+      "tokens": 256034,
+      "cost": 0.1291845,
+      "correct": "5/5"
+    },
+    {
+      "library": "Base UI continue",
+      "tools": "agent",
+      "calls": 3,
+      "chars": 5784,
+      "seconds": 17.249,
+      "tokens": 27230,
+      "cost": 0.0345346,
+      "correct": "5/5"
+    },
+    {
+      "library": "Base UI continue",
+      "tools": "aria-batch",
+      "calls": 7,
+      "chars": 9087,
+      "seconds": 26.419,
+      "tokens": 51232,
+      "cost": 0.0408536,
+      "correct": "5/5"
+    }
+  ],
+  "commit": "9c484a43eded59bae340b2c884818e5098705f18",
+  "dirty": false
+}

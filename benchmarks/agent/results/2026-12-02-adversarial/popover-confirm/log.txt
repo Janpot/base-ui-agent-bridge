@@ -1,0 +1,44 @@
+
+Run 1, react, sonnet
+
+Library                  Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI popover-confirm  browser     15          42.5k      42 s  219.8k  $0.130  yes    
+Base UI popover-confirm  agent       9           12.7k      32 s  84.0k   $0.068  yes    
+Base UI popover-confirm  aria-batch  8           10.4k      27 s  63.8k   $0.052  yes    
+
+Run 2, react, sonnet
+
+Library                  Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI popover-confirm  browser     15          42.5k      32 s  188.7k  $0.122  yes    
+Base UI popover-confirm  agent       5           3.6k       18 s  35.1k   $0.035  yes    
+Base UI popover-confirm  aria-batch  12          11.2k      37 s  96.9k   $0.063  yes    
+
+Run 3, react, sonnet
+
+Library                  Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI popover-confirm  browser     16          42.8k      37 s  249.1k  $0.130  yes    
+Base UI popover-confirm  agent       10          18.9k      39 s  95.4k   $0.085  no     
+Base UI popover-confirm  aria-batch  7           9.5k       23 s  48.2k   $0.045  yes    
+
+Run 4, react, sonnet
+
+Library                  Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI popover-confirm  browser     15          43.1k      36 s  226.9k  $0.126  yes    
+Base UI popover-confirm  agent       6           10.2k      25 s  51.4k   $0.054  yes    
+Base UI popover-confirm  aria-batch  12          15.0k      35 s  99.6k   $0.070  yes    
+
+Run 5, react, sonnet
+
+Library                  Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI popover-confirm  browser     15          43.1k      38 s  227.0k  $0.127  yes    
+Base UI popover-confirm  agent       9           12.7k      33 s  85.2k   $0.070  yes    
+Base UI popover-confirm  aria-batch  12          11.1k      32 s  96.4k   $0.063  yes    
+
+Median of 5 runs
+
+Library                  Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI popover-confirm  browser     15          42.8k      37 s  226.9k  $0.127  5/5    
+Base UI popover-confirm  agent       9           12.7k      32 s  84.0k   $0.068  4/5    
+Base UI popover-confirm  aria-batch  12          11.1k      32 s  96.4k   $0.063  5/5    
+
+Results and every tool call: /Users/janpotoms/Projects/bab-final/2026-12-02-adversarial/popover-confirm

@@ -1,0 +1,44 @@
+
+Run 1, react, sonnet
+
+Library          Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI submenu  browser     23          63.2k      56 s  382.1k  $0.173  yes    
+Base UI submenu  agent       11          9.0k       33 s  91.8k   $0.067  no     
+Base UI submenu  aria-batch  12          17.1k      34 s  107.8k  $0.074  yes    
+
+Run 2, react, sonnet
+
+Library          Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI submenu  browser     20          57.8k      44 s  358.7k  $0.173  yes    
+Base UI submenu  agent       11          12.4k      32 s  97.5k   $0.073  no     
+Base UI submenu  aria-batch  9           10.0k      29 s  79.0k   $0.055  yes    
+
+Run 3, react, sonnet
+
+Library          Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI submenu  browser     20          57.8k      48 s  361.8k  $0.166  yes    
+Base UI submenu  agent       11          12.7k      34 s  106.1k  $0.073  no     
+Base UI submenu  aria-batch  12          17.1k      34 s  108.0k  $0.075  yes    
+
+Run 4, react, sonnet
+
+Library          Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI submenu  browser     21          57.8k      56 s  407.7k  $0.180  yes    
+Base UI submenu  agent       11          9.0k       30 s  93.9k   $0.064  no     
+Base UI submenu  aria-batch  12          13.0k      39 s  102.3k  $0.067  yes    
+
+Run 5, react, sonnet
+
+Library          Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI submenu  browser     21          57.8k      54 s  294.1k  $0.133  yes    
+Base UI submenu  agent       9           9.1k       29 s  82.6k   $0.059  no     
+Base UI submenu  aria-batch  12          17.3k      33 s  108.4k  $0.075  yes    
+
+Median of 5 runs
+
+Library          Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI submenu  browser     21          57.8k      54 s  361.8k  $0.173  5/5    
+Base UI submenu  agent       11          9.1k       32 s  93.9k   $0.067  0/5    
+Base UI submenu  aria-batch  12          17.1k      34 s  107.8k  $0.074  5/5    
+
+Results and every tool call: /Users/janpotoms/Projects/bab-final/2026-12-02-adversarial/submenu

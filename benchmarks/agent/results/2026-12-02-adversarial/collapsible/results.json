@@ -1,0 +1,260 @@
+{
+  "framework": "react",
+  "model": "sonnet",
+  "rounds": [
+    [
+      {
+        "library": "Base UI collapsible",
+        "tools": "browser",
+        "calls": 17,
+        "chars": 40937,
+        "seconds": 39.831,
+        "tokens": 256022,
+        "cost": 0.1292307,
+        "correct": true,
+        "message": "Succeeded, as far as I can tell, but the app showed no save confirmation. I made 17 tool calls, not counting `done`.\n\nI renamed the project to Atlas and set visibility to Internal. Priya Shah is now an admin, and Tom Becker is removed after I confirmed the dialog. In Email notifications, Deploy failures is on and Weekly digest is off. I didn't touch Slack. Before saving, I checked the General tab, the members list and the email switches. After I clicked Save, the page looked the same, so I couldn't confirm the save from the page.\n\nNothing else went wrong. Menus and dialogs changed the element refs, so I took them from each new snapshot.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI collapsible",
+        "tools": "agent",
+        "calls": 8,
+        "chars": 10905,
+        "seconds": 25.24,
+        "tokens": 63303,
+        "cost": 0.057697000000000005,
+        "correct": true,
+        "message": "The task probably succeeded, but I didn't get a confirmation of the save. I made 7 tool calls, including `done`.\n\nBefore saving, I confirmed these values: project name Atlas, visibility Internal, Deploy failures on, Weekly digest off. Priya Shah showed as Admin and Tom Becker was gone from the member list. I pressed Save settings and it reported success, but I didn't check the saved state afterward.\n\nMy first batch failed because Email notifications sits inside the Notifications tab, in a collapsible section. A later check batch also failed partway, because switching tabs hid the switches. I saved without a final all-in-one check.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI collapsible",
+        "tools": "aria-batch",
+        "calls": 9,
+        "chars": 13579,
+        "seconds": 31.625,
+        "tokens": 90510,
+        "cost": 0.0646565,
+        "correct": true,
+        "message": "The task probably succeeded, but I didn't confirm the save. After clicking Save settings I didn't check for a confirmation message or reload the page. I made 10 tool calls, including `done`.\n\nI renamed the project to Atlas and set visibility to Internal. Priya Shah is now an admin, and Tom Becker is removed. In Email notifications, Deploy failures is on and Weekly digest is off. I didn't touch Slack.\n\nTwo things were harder than expected:\n- **Tom's removal:** the confirmation dialog's button was labelled \"Remove\", not \"Confirm\", so my first attempt failed and I retried.\n- **Email section:** it was collapsed, so I had to open it first.\n\nI checked the Email Deploy failures switch afterward. The Slack section was collapsed, so I couldn't see its switches.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI collapsible",
+        "tools": "browser",
+        "calls": 17,
+        "chars": 40937,
+        "seconds": 43.465,
+        "tokens": 256138,
+        "cost": 0.1293071,
+        "correct": true,
+        "message": "I think the task succeeded, but the app never confirmed the save. After I clicked Save settings, the page showed no message.\n\nI made 17 tool calls, not counting `done`. Before saving, I checked these values:\n- The project name is Atlas.\n- Visibility is Internal.\n- Priya Shah is an admin.\n- Tom Becker is gone from the member list, after I confirmed the removal dialog.\n- Deploy failures is on, Weekly digest is off, and Mentions is unchanged.\n\nI didn't open the Slack section, so I left it as it was.\n\nThe page hid the Notifications switches until I expanded the Email section. Element refs also changed after the removal dialog.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI collapsible",
+        "tools": "agent",
+        "calls": 7,
+        "chars": 10455,
+        "seconds": 21.976,
+        "tokens": 65710,
+        "cost": 0.0540932,
+        "correct": true,
+        "message": "Succeeded, with 6 tool calls before `done`.\n\nI renamed the project to Atlas and set visibility to Internal. I made Priya Shah an admin and removed Tom Becker after confirming. In Email notifications, Deploy failures is on and Weekly digest is off. I left Slack alone and pressed Save settings.\n\nThe first attempt failed at the Email notification switches. They sit inside a collapsed \"Email\" section, so I had to open that first. Before saving, I checked that Priya Shah showed as Admin. I didn't re-read the settings after the save.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI collapsible",
+        "tools": "aria-batch",
+        "calls": 12,
+        "chars": 17063,
+        "seconds": 37.508,
+        "tokens": 115256,
+        "cost": 0.07559060000000001,
+        "correct": true,
+        "message": "The task succeeded. I made 13 tool calls, including `done`.\n\nI checked the final state before finishing:\n- The project name is Atlas and the visibility is Internal.\n- Priya Shah is an admin.\n- Tom Becker is removed. I confirmed the removal in the dialog.\n- In Email, Deploy failures is on and Weekly digest is off.\n- The Slack settings are unchanged.\n\nI couldn't see a confirmation message after saving, so I read the values back with `survey`.\n\nMy batch steps hit three snags:\n- Some steps failed because the item names weren't unique.\n- The Remove confirmation dialog only showed up after I read the page with `find`.\n- The Email section's switches could only be reached after I clicked its header by ref.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI collapsible",
+        "tools": "browser",
+        "calls": 17,
+        "chars": 40937,
+        "seconds": 40.83,
+        "tokens": 256360,
+        "cost": 0.1300865,
+        "correct": true,
+        "message": "Succeeded, with one caveat: the app showed no confirmation after I clicked Save, so I can't confirm the save went through.\n\nI made 18 tool calls before `done`. Before saving I checked each setting in the app:\n- The project name is Atlas.\n- Visibility is Internal.\n- Priya Shah is an admin.\n- Tom Becker is gone from the member list. I confirmed his removal in the dialog.\n- Email notifications: Deploy failures is on and Weekly digest is off. I didn't touch Slack.\n\nThe member actions menus and the Email section were hidden until I clicked them. The page also re-rendered and changed its refs after the removal, so I had to re-read them.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI collapsible",
+        "tools": "agent",
+        "calls": 6,
+        "chars": 6981,
+        "seconds": 23.031,
+        "tokens": 52576,
+        "cost": 0.048563100000000005,
+        "correct": true,
+        "message": "The task succeeded, using 6 tool calls (including `done`).\n\nThe save went through after I checked the values. The project is named Atlas and its visibility is Internal. Priya Shah is an admin. Tom Becker was removed after I confirmed the dialog. Deploy failures is on and Weekly digest is off. I didn't change Slack.\n\nTwo steps went wrong. I guessed the wrong section name for the email switches, and the save button is labeled \"Save settings\", not \"Save\". The Email section also had to be opened before its switches could be found. I didn't re-check Tom Becker's removal separately before saving.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI collapsible",
+        "tools": "aria-batch",
+        "calls": 12,
+        "chars": 15593,
+        "seconds": 34.864,
+        "tokens": 87162,
+        "cost": 0.06991760000000001,
+        "correct": true,
+        "message": "The task succeeded, using 10 tool calls before `done`. I checked the final state with a survey after saving.\n\n- The project is named Atlas and its visibility is Internal.\n- Priya Shah is an admin, and Tom Becker is no longer in the member list.\n- In Email notifications, Deploy failures is on and Weekly digest is off. The Slack settings are unchanged.\n\nTwo things were hard. The Tom Becker removal needed a second click to confirm in the dialog. The Email toggles also failed when I targeted them as \"Email > …\", so I targeted them by name once the section was open.\n\nI didn't see a confirmation message after the save. The survey after it showed the new values.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI collapsible",
+        "tools": "browser",
+        "calls": 17,
+        "chars": 40937,
+        "seconds": 42.713,
+        "tokens": 256040,
+        "cost": 0.1290183,
+        "correct": true,
+        "message": "Succeeded, as far as I can tell, but the app showed no save confirmation. I made 16 tool calls, not counting `done`.\n\nBefore saving, I checked these values:\n- **General:** the project name is Atlas and visibility is Internal.\n- **Members:** Priya Shah is an admin, and Tom Becker is removed after I confirmed the dialog.\n- **Email notifications:** Deploy failures is on and Weekly digest is off. Mentions and the Slack settings were not changed.\n\nNothing went wrong. The Notifications sections were collapsed, so I had to expand Email first.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI collapsible",
+        "tools": "agent",
+        "calls": 5,
+        "chars": 6173,
+        "seconds": 19.336,
+        "tokens": 42361,
+        "cost": 0.0399385,
+        "correct": true,
+        "message": "The task succeeded, using 5 tool calls plus `done`. The save went through.\n\n- **Done:** The project is renamed Atlas and its visibility is Internal. Priya Shah is an admin, Tom Becker is removed (I confirmed the dialog), Deploy failures is on and Weekly digest is off. I left Slack alone.\n- **What went wrong:** My first attempt failed at the notification steps, because Email is a collapsible section and not a tab. I opened it and sent the remaining steps again.\n- **Not checked:** I didn't re-read Atlas, Internal, Priya's role or Tom's removal before saving. They were set in the first call, and I didn't verify them again after the save.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI collapsible",
+        "tools": "aria-batch",
+        "calls": 10,
+        "chars": 13019,
+        "seconds": 32.044,
+        "tokens": 76454,
+        "cost": 0.062085800000000003,
+        "correct": true,
+        "message": "The task succeeded, using 10 tool calls (counting `done`). I didn't see an explicit save confirmation.\n\n- **Project:** renamed to Atlas, visibility set to Internal.\n- **Members:** Priya Shah is now Admin. Tom Becker is removed, and I confirmed the dialog.\n- **Email notifications:** Deploy failures is on and Weekly digest is off. I left Slack alone.\n\nOne batch failed because the Email section was collapsed. I reran it after opening the section. I verified the switch states before saving.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI collapsible",
+        "tools": "browser",
+        "calls": 17,
+        "chars": 40937,
+        "seconds": 41.248,
+        "tokens": 256041,
+        "cost": 0.12913149999999998,
+        "correct": true,
+        "message": "Succeeded, using 16 tool calls before `done` and 17 including it. The app gave no visible confirmation after Save.\n\nI made these changes:\n- Renamed the project to Atlas.\n- Set visibility to Internal.\n- Made Priya Shah an admin.\n- Removed Tom Becker after confirming the dialog.\n- Turned on Deploy failures and turned off Weekly digest. I didn't touch Slack.\n\nI checked the values on the General tab, the Members list and the Email switches before saving.\n\nThe Members and Notifications panels were collapsed at first, so I had to open them. The snapshot refs also changed after the removal dialog.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI collapsible",
+        "tools": "agent",
+        "calls": 6,
+        "chars": 6071,
+        "seconds": 23.902,
+        "tokens": 50681,
+        "cost": 0.044197,
+        "correct": true,
+        "message": "The task succeeded. I made 5 tool calls before `done`, and 6 including it.\n\nAll the changes were made and verified before I pressed Save. The project is named Atlas and its visibility is Internal. Priya Shah is an admin, and Tom Becker is removed. Deploy failures is on and Weekly digest is off. I didn't touch Slack.\n\nTwo calls failed. The Email notification switches sat inside a collapsed \"Email\" section, so my first guess at their labels didn't find them. After I opened that section, the save went through.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI collapsible",
+        "tools": "aria-batch",
+        "calls": 12,
+        "chars": 15518,
+        "seconds": 40.295,
+        "tokens": 118518,
+        "cost": 0.0754839,
+        "correct": true,
+        "message": "Succeeded, I think, but I didn't re-check the saved state after clicking Save. I made 10 tool calls before `done`.\n\n- I set the name to Atlas and the visibility to Internal.\n- Priya Shah is now an admin, and Tom Becker is removed after I confirmed.\n- Email: Deploy failures is on and Weekly digest is off. I left Slack alone.\n- I checked these values in the tool's output as I went, then saved.\n\n**What went wrong:**\n- The confirm dialog's button was labeled \"Remove\", not \"Confirm\".\n- The Email section needed a click to expand before its switches could be targeted. My first click on it didn't leave it open, so I clicked it again.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ]
+  ],
+  "medians": [
+    {
+      "library": "Base UI collapsible",
+      "tools": "browser",
+      "calls": 17,
+      "chars": 40937,
+      "seconds": 41.248,
+      "tokens": 256041,
+      "cost": 0.1292307,
+      "correct": "5/5"
+    },
+    {
+      "library": "Base UI collapsible",
+      "tools": "agent",
+      "calls": 6,
+      "chars": 6981,
+      "seconds": 23.031,
+      "tokens": 52576,
+      "cost": 0.048563100000000005,
+      "correct": "5/5"
+    },
+    {
+      "library": "Base UI collapsible",
+      "tools": "aria-batch",
+      "calls": 12,
+      "chars": 15518,
+      "seconds": 34.864,
+      "tokens": 90510,
+      "cost": 0.06991760000000001,
+      "correct": "5/5"
+    }
+  ],
+  "commit": "9c484a43eded59bae340b2c884818e5098705f18",
+  "dirty": false
+}
