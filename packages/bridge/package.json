@@ -1,9 +1,38 @@
 {
   "name": "base-ui-agent-bridge",
+  "version": "0.1.0",
+  "description": "snapshot, query and act tools that let an AI agent read and change Base UI components in one call.",
+  "keywords": [
+    "base-ui",
+    "ai-agent",
+    "webmcp",
+    "agent-tools",
+    "react"
+  ],
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hasdfa/base-ui-agent-bridge.git",
+    "directory": "packages/bridge"
+  },
+  "homepage": "https://github.com/hasdfa/base-ui-agent-bridge#readme",
+  "bugs": "https://github.com/hasdfa/base-ui-agent-bridge/issues",
   "type": "module",
-  "exports": "./src/index.ts",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
   "scripts": {
+    "build": "tsdown",
+    "prepack": "bun run build && cp ../../LICENSE ../../NOTICE .",
     "test": "vitest run",
     "coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit"
@@ -18,6 +47,7 @@
     "playwright": "1.65.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "tsdown": "0.23.7",
     "typescript": "7.0.2",
     "vite": "8.4.0",
     "vitest": "5.1.2"

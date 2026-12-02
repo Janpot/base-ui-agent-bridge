@@ -10,7 +10,7 @@ const load =
 // UI SDK needs the bridge to observe components as they register during mount.
 if (params.has("agent")) {
   const { agentTools, createAgent } = params.get("agent") === "base-ui"
-    ? await import("base-ui-agent-bridge")
+    ? await import("../../../packages/bridge/src/index")
     : await import("@ui-sdk/core/agent")
   Object.assign(window, { __agent: createAgent(), __agentTools: agentTools })
 }
