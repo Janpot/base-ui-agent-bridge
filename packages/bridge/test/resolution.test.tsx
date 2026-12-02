@@ -719,3 +719,20 @@ test("scoped lookup uses whole words of a component label inside an exact owner"
   expect((await agent.act({ steps: [{ ...check, ref: "Details > Work email" }] })).ok).toBe(true)
   expect((await agent.act({ steps: [{ ref: "Details > Email", action: "setValue", args: ["new"] }] })).ok).toBe(true)
 })
+
+test("presses a link that a closed tab reveals inside an open dialog that already has a button", async () => {
+  const followed = vi.fn((event: { preventDefault(): void }) => event.preventDefault())
+  const closed = vi.fn()
+  mount(<div role="dialog" aria-label="Help">
+    <button onClick={closed}>Close</button>
+    <Tabs.Root defaultValue="general">
+      <Tabs.List aria-label="Topics"><Tabs.Tab value="general">General</Tabs.Tab><Tabs.Tab value="more">More</Tabs.Tab></Tabs.List>
+      <Tabs.Panel value="general">General help</Tabs.Panel>
+      <Tabs.Panel value="more"><a href="#guide" onClick={followed}>Guide</a></Tabs.Panel>
+    </Tabs.Root>
+  </div>)
+  const result = await createAgent().act({ steps: [{ ref: "Guide", action: "press" }] })
+  expect(result).toMatchObject({ ok: true, steps: [{ result: expect.stringContaining('Pressed "Guide"') }] })
+  expect(followed).toHaveBeenCalledOnce()
+  expect(closed).not.toHaveBeenCalled()
+})
