@@ -240,7 +240,7 @@ try {
           step("click", "button", "Save settings"),
         ] })])
         assert.match(stopped, /2\. click menuitem "Not on the page": failed/, stopped)
-        assert.match(stopped, /Steps 3 to 3 were not run\.[\s\S]*The page now:[\s\S]*Project name/, stopped)
+        assert.match(stopped, /Step 3 was not run\. Step 1 stays done\. Send steps 2 to 3 again[\s\S]*The page now:[\s\S]*Project name/, stopped)
       }
       if (ariaBatch && !roles && !continued) {
         const steps = {

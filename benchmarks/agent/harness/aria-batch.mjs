@@ -404,6 +404,104 @@ async function runStep(page, step, { revealHidden, names = false }) {
     .join("; ")
 }
 
+// The tree as nodes, each with the range of lines its subtree spans.
+function nodesOf(tree) {
+  const lines = tree.split("\n")
+  const nodes = lines.map((line, start) => {
+    const indent = line.search(/\S/)
+    const body = line.trim().replace(/^- /, "")
+    const [, role = "", name = ""] = body.match(/^([a-z]+)(?: "((?:[^"\\]|\\.)*)")?/) ?? []
+    let end = start + 1
+    while (end < lines.length && lines[end].search(/\S/) > indent) {
+      end++
+    }
+    return { start, end, role, name }
+  })
+  const textOf = (node) => lines.slice(node.start, node.end).join(" ").toLowerCase()
+  const show = (node, max = 40) => {
+    const part = lines.slice(node.start, node.end)
+    const indent = part[0].search(/\S/)
+    const shown = part.slice(0, max).map((line) => line.slice(indent))
+    if (part.length > max) {
+      shown.push(`… ${part.length - max} more lines`)
+    }
+    return shown.join("\n")
+  }
+  return { nodes, textOf, show }
+}
+
+const popupRoles = ["dialog", "alertdialog", "menu", "listbox"]
+const labelledRoles = ["region", "group", "dialog", "alertdialog", "tabpanel", "form", "menu", "listbox", "radiogroup", "table", "navigation"]
+const textRoles = ["listitem", "row", "article"]
+
+// What the model needs after a failed step instead of the whole page: an open
+// popup, the part of the page each scope of the target names, or the elements
+// named like a scope that is not a container. Cut from one tree, so its refs
+// work in the next batch. Null when none of these is on the page.
+async function failureContext(page, target) {
+  const tree = await snapshotOf(page)
+  const { nodes, textOf, show } = nodesOf(tree)
+  const parts = []
+  const inside = (node, outer) => node.start >= outer.start && node.end <= outer.end
+  const outermost = (found) => found.filter((node) => !found.some((other) => other !== node && inside(node, other)))
+  const innermost = (found) => found.filter((node) => !found.some((other) => other !== node && inside(other, node)))
+
+  const popups = outermost(nodes.filter((node) => popupRoles.includes(node.role)))
+  for (const popup of popups.slice(0, 2)) {
+    // Escape closes one menu at a time, the innermost first.
+    const menus = nodes.filter((node) => (node.role === "menu" || node.role === "listbox") && inside(node, popup)).length
+    const close = menus === 1 ? " A press Escape step closes it." : menus > 1 ? ` It is ${menus} menus deep: ${menus} press Escape steps close it.` : ""
+    parts.push(`Open now, and in the way of the rest of the page:${close}\n${show(popup)}`)
+  }
+
+  const scopes = target && typeof target === "object" && !target.ref ? [target.within ?? []].flat() : []
+  if (scopes.length) {
+    let within = null
+    let missing = null
+    for (const scope of scopes) {
+      const wanted = scope.trim().toLowerCase()
+      const like = (name) => {
+        const found = name.trim().toLowerCase()
+        return found.length > 0 && (found.includes(wanted) || (found.length >= 3 && wanted.includes(found)))
+      }
+      const kinds = wanted === "dialog" ? ["dialog", "alertdialog"] : [...labelledRoles, ...textRoles].includes(wanted) ? [wanted] : null
+      const found = innermost(
+        nodes.filter(
+          (node) =>
+            (!within || within.some((outer) => inside(node, outer))) &&
+            (kinds?.includes(node.role) ||
+              (labelledRoles.includes(node.role) && like(node.name)) ||
+              (textRoles.includes(node.role) && textOf(node).includes(wanted)))
+        )
+      )
+      if (found.length === 0) {
+        missing = scope
+        break
+      }
+      within = found
+    }
+    if (missing != null) {
+      const named = nodes
+        .filter((node) => node.role && node.role !== "text" && node.name.toLowerCase().includes(missing.trim().toLowerCase()))
+        .slice(0, 5)
+      parts.push(
+        named.length
+          ? `No section, row or dialog on the page now is "${missing}". Named like it:\n${named.map((node) => show(node, 1)).join("\n")}`
+          : `Nothing on the page now is named "${missing}". The page now:\n${tree}`
+      )
+    } else {
+      const shown = within.filter((node) => !popups.some((popup) => inside(node, popup)))
+      for (const node of shown.slice(0, 3)) {
+        parts.push(`In "${scopes.join(" > ")}" now:\n${show(node)}`)
+      }
+      if (shown.length > 3) {
+        parts.push(`${shown.length - 3} more parts of the page match "${scopes.join(" > ")}".`)
+      }
+    }
+  }
+  return parts.length ? parts.join("\n\n") : null
+}
+
 async function batch(page, input, options) {
   const { steps } = JSON.parse(input || "{}")
   if (!Array.isArray(steps) || steps.length === 0) {
@@ -416,10 +514,16 @@ async function batch(page, input, options) {
       lines.push(`${label}: ok → ${await runStep(page, step, options)}`)
     } catch (error) {
       lines.push(`${label}: failed. ${String(error?.message ?? error).split("\n")[0]}`)
+      const kept = index === 1 ? "Step 1 stays done. " : index > 1 ? `Steps 1 to ${index} stay done. ` : ""
       if (index + 1 < steps.length) {
-        lines.push(`Steps ${index + 2} to ${steps.length} were not run.`)
+        const rest = index + 2 === steps.length ? `Step ${steps.length} was not run.` : `Steps ${index + 2} to ${steps.length} were not run.`
+        lines.push(`${rest} ${kept}Send steps ${index + 1} to ${steps.length} again, fixed, in one batch.`)
+      } else if (kept) {
+        lines.push(kept.trim())
       }
-      lines.push("", "The page now:", await snapshotOf(page))
+      const target = step.target != null ? normalize(step.target, { names: options.names ?? false }) : null
+      const context = await failureContext(page, target).catch(() => null)
+      lines.push("", ...(context ? [context] : ["The page now:", await snapshotOf(page)]))
       return lines.join("\n")
     }
   }
