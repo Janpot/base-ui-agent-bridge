@@ -12,6 +12,7 @@ export const byLinks = (el: Element, attr: string) =>
 export class Marks {
   private readonly owners = new Map<Element, HTMLElement | null>()
   readonly privateNodes = new Set<Element>()
+  readonly privateParts = new Set<Element>()
 
   constructor(doc: Document) {
     const menus = [...doc.querySelectorAll<HTMLElement>('[role=menu][aria-labelledby]')]
@@ -66,7 +67,7 @@ export class Marks {
   }
 
   privateText(el: Element) {
-    return this.privateNodes.has(el) || !!this.marked(el, "data-agent-secret")
+    return this.privateNodes.has(el) || this.privateParts.has(el) || !!this.marked(el, "data-agent-secret")
   }
 
   protectText(el: Element) {

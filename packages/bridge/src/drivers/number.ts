@@ -8,9 +8,12 @@ import type { Driver } from "./driver"
 const numberField = 'input[aria-roledescription="Number field"]'
 
 function formInput(input: HTMLElement) {
-  for (let node: HTMLElement | null = input; node; node = node.parentElement) {
-    const field = companion(node, "number")
-    if (field?.tabIndex === -1) return field
+  for (let root = input.parentElement; root; root = root.parentElement) {
+    const field = companion(root, "number")
+    // NumberFieldRoot renders a clipped number input immediately after its root.
+    if (field?.tabIndex === -1 && field.style.clipPath === "inset(50%)" &&
+      field.style.width === "1px" && field.style.height === "1px" &&
+      root.querySelectorAll(numberField).length === 1) return field
   }
 }
 

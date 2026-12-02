@@ -76,10 +76,13 @@ export class Scanner {
         ...single(popup.matches('[role=alertdialog]') ? "alert-dialog" : "dialog", popup), popup,
       })
     }
+    const isSubmenuTrigger = (el: Element) => el.matches('[role^=menuitem][aria-haspopup=menu]') && !el.matches(menuTrigger)
+    const submenus = new Set(elements(doc, '[role^=menuitem][aria-haspopup=menu][aria-controls]')
+      .filter(isSubmenuTrigger).flatMap(el => byLinks(el, "aria-controls").map(target => target.closest("[role=menu]"))))
     for (const popup of elements(doc, "[role=menu]")) {
       if (claimed.has(popup) || !shown(popup, { seen: true })) continue
       const labelledBy = byLinks(popup, "aria-labelledby")
-      if (labelledBy.some(el => el.matches('[role^=menuitem][aria-haspopup=menu]') && !el.matches(menuTrigger))) continue
+      if (submenus.has(popup) || labelledBy.some(isSubmenuTrigger)) continue
       claim(menu, { ...single("menu", popup), popup })
     }
     for (const group of found) {
@@ -108,7 +111,12 @@ export class Scanner {
 
     for (const { found: group } of found) {
       if (group.parts.some(el => marks.secret(el))) this.secrets.add(group.anchor)
-      if (this.secrets.has(group.anchor)) group.parts.forEach(el => marks.protect(el))
+      if (!this.secrets.has(group.anchor)) continue
+      group.parts.forEach(el => marks.protect(el))
+      for (const part of group.privateParts ?? []) {
+        marks.privateParts.add(part)
+        for (const child of part.querySelectorAll("*")) marks.privateParts.add(child)
+      }
     }
     this.retireDisconnected()
     const active = backdrops(doc)

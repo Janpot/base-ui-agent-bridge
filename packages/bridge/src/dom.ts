@@ -65,8 +65,8 @@ const byContent = 'button,a[href],h1,h2,h3,h4,h5,h6,option,[role=button],[role=t
 export class Reader {
   constructor(readonly marks: Marks) {}
 
-  textOf(el: Element, { skip, own = false, separate = false, naming = false }: { skip?: ReadonlySet<Element>; own?: boolean; separate?: boolean; naming?: boolean } = {}): string {
-    if (this.marks.hidden(el) || this.marks.privateNodes.has(el) || (!own && this.marks.privateText(el)) ||
+  textOf(el: Element, { skip, own = false, separate = false, naming = false, readPrivatePart = false }: { skip?: ReadonlySet<Element>; own?: boolean; separate?: boolean; naming?: boolean; readPrivatePart?: boolean } = {}): string {
+    if (this.marks.hidden(el) || this.marks.privateNodes.has(el) || (!readPrivatePart && this.marks.privateParts.has(el)) || (!own && this.marks.privateText(el)) ||
       el.matches(naming ? unreadContent : unread) ||
       el.closest(naming ? `${leaving},[hidden]` : `${leaving},[hidden],${hidden}:not([data-base-ui-inert])`)) return ""
     const walk = (parent: Element): string => {
@@ -77,6 +77,7 @@ export class Reader {
           text += separate ? ` ${value.trim()} ` : value
         } else if (node instanceof Element && !skip?.has(node) && !node.matches(unread) &&
           !this.marks.hidden(node) && !this.marks.privateNodes.has(node) &&
+          (readPrivatePart || !this.marks.privateParts.has(node)) &&
           !node.hasAttribute("data-agent-secret") && (own || !this.marks.privateText(node))) {
           const piece = walk(node)
           if (piece.trim() && getComputedStyle(node).display !== "inline") text += ` ${piece} `
@@ -89,11 +90,11 @@ export class Reader {
   }
 
   nameOf(el: Element, { useContent = true, naming = false } = {}): string {
-    if (this.marks.hidden(el) || this.marks.privateNodes.has(el)) return ""
+    if (this.marks.hidden(el) || this.marks.privateNodes.has(el) || this.marks.privateParts.has(el)) return ""
     const skip = useContent ? undefined : new Set([el])
     const sources = (links: Element[]) => links.map(source => {
       const region = this.marks.marked(source, "data-agent-secret")
-      if (this.marks.hidden(source) || this.marks.privateNodes.has(source) || (region && (source === region || !region.contains(el)))) return ""
+      if (this.marks.hidden(source) || this.marks.privateNodes.has(source) || this.marks.privateParts.has(source) || (region && (source === region || !region.contains(el)))) return ""
       if (!useContent && el.contains(source)) return ""
       return source.getAttribute("aria-label") || this.textOf(source, { skip, own: !!region, naming })
     }).filter(Boolean).join(" ")

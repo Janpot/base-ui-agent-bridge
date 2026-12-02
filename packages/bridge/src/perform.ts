@@ -184,8 +184,10 @@ function normalizeAction(entry: Entry, step: AgentStep) {
 
 export async function setFlag(ctx: Dispatch, entry: Entry, action: string, args: unknown[]) {
   const toggle = action === "press"
-  if (toggle && args.length) return msg.fail(msg.noButton(entry, args[0], []))
   const requested = args[0]
+  const matchesPress = (fresh: Entry) => !args.length || args.length === 1 && typeof requested === "string" &&
+    !!fresh.label && (fold(fresh.label) === fold(requested) || !fresh.secret && wordsMatch(fresh.label, requested))
+  if (toggle && !matchesPress(entry)) return msg.fail(msg.noButton(entry, requested, []))
   if (!toggle && typeof requested !== "boolean") return msg.fail(msg.boolType(entry, action, requested))
   let arg = requested === true
   const key = action === "setChecked" ? "checked" : "open"
@@ -197,6 +199,7 @@ export async function setFlag(ctx: Dispatch, entry: Entry, action: string, args:
     return fresh.state[key]
   }
   const status = await ctx.run(entry, action, args, fresh => {
+    if (toggle && !matchesPress(fresh)) msg.fail(msg.noButton(fresh, requested, []))
     const el = fresh.found.anchor
     if (el instanceof HTMLInputElement && el.indeterminate && arg === el.checked) {
       msg.fail(msg.noTake(fresh, action, "mixed"))
