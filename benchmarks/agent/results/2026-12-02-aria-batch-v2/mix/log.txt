@@ -1,0 +1,32 @@
+
+Run 1, react, sonnet
+
+Library      Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI mix  aria-batch  6           3.2k       23 s  39.7k   $0.033  yes    
+
+Run 2, react, sonnet
+
+Library      Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI mix  aria-batch  6           3.3k       25 s  39.8k   $0.033  yes    
+
+Run 3, react, sonnet
+
+Library      Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI mix  aria-batch  6           3.2k       23 s  39.6k   $0.032  yes    
+
+Run 4, react, sonnet
+
+Library      Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI mix  aria-batch  6           3.7k       22 s  40.3k   $0.033  yes    
+
+Run 5, react, sonnet
+
+Library      Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI mix  aria-batch  6           3.7k       23 s  40.4k   $0.034  yes    
+
+Median of 5 runs
+
+Library      Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI mix  aria-batch  6           3.3k       23 s  39.8k   $0.033  5/5    
+
+Results and every tool call: /Users/janpotoms/Projects/bab-final/2026-12-02-aria-batch-v2/mix

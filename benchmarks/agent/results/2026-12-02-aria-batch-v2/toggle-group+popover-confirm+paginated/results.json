@@ -1,0 +1,260 @@
+{
+  "framework": "react",
+  "model": "sonnet",
+  "rounds": [
+    [
+      {
+        "library": "Base UI toggle-group",
+        "tools": "aria-batch",
+        "calls": 5,
+        "chars": 4471,
+        "seconds": 20.8,
+        "tokens": 36191,
+        "cost": 0.03200239999999999,
+        "correct": true,
+        "message": "The task succeeded, using 5 tool calls plus `done`.\n\nI renamed the project to Atlas, set visibility to Internal and made Priya Shah an admin. I removed Tom Becker after confirming the dialog. In Email notifications, I turned Deploy failures on and Weekly digest off, and I didn't touch Slack. Then I clicked Save settings.\n\nI didn't re-read the page after saving. The last batch showed Deploy failures pressed and Weekly digest not pressed, and every step reported success. Nothing went wrong.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI popover-confirm",
+        "tools": "aria-batch",
+        "calls": 5,
+        "chars": 5428,
+        "seconds": 21.113,
+        "tokens": 38077,
+        "cost": 0.0346222,
+        "correct": true,
+        "message": "The task succeeded, using 6 tool calls before `done`. I didn't re-check the page after saving. The step results showed each change as it was made, and the Save click returned OK.\n\n- Renamed the project to Atlas and set visibility to Internal.\n- Made Priya Shah an admin.\n- Removed Tom Becker.\n- Turned on Email Deploy failures and turned off Weekly digest. I left Slack alone.\n\nOne step failed. I told the batch to click \"Confirm\" in the removal dialog, but its button is labelled \"Remove\". I re-sent the remaining steps with the right label.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI paginated",
+        "tools": "aria-batch",
+        "calls": 5,
+        "chars": 3099,
+        "seconds": 20.722,
+        "tokens": 33468,
+        "cost": 0.0301932,
+        "correct": true,
+        "message": "The task succeeded. I made 6 tool calls: survey, three batches, done, plus one more batch call at the start.\n\nAll changes were applied and saved:\n- The project is renamed to Atlas.\n- Visibility is Internal.\n- Priya Shah is an admin.\n- Tom Becker is removed. I confirmed the removal dialog.\n- In Email notifications, Deploy failures is on and Weekly digest is off.\n- I didn't touch the Slack notifications.\n\nI didn't re-check the saved page after clicking Save. The batch steps each reported success.\n\nPriya and Tom weren't on the first page of the member list, so I found them with the member search.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI toggle-group",
+        "tools": "aria-batch",
+        "calls": 5,
+        "chars": 4410,
+        "seconds": 17.515,
+        "tokens": 29587,
+        "cost": 0.031345700000000004,
+        "correct": true,
+        "message": "The task succeeded, using 5 tool calls: survey, three batches and done.\n\n- **Settings:** The project is now named Atlas and its visibility is Internal.\n- **Members:** Priya Shah is an admin, and Tom Becker is removed after I confirmed the dialog.\n- **Email notifications:** Deploy failures is on and Weekly digest is off. I left Slack alone.\n- **Save:** I clicked Save settings, but the app showed no confirmation. I didn't re-read the page afterward.\n\nI checked each change in the batch results as I went, and nothing went wrong.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI popover-confirm",
+        "tools": "aria-batch",
+        "calls": 5,
+        "chars": 5441,
+        "seconds": 20.565,
+        "tokens": 38006,
+        "cost": 0.0344042,
+        "correct": true,
+        "message": "Succeeded, with 5 tool calls before `done`, or 6 counting `done`. The settings are saved. I didn't re-check the page after saving, but every step reported the change as applied.\n\n- The project is renamed to Atlas and its visibility is Internal.\n- Priya Shah is now an admin, and Tom Becker is removed.\n- In Email notifications, Deploy failures is on and Weekly digest is off. I didn't touch Slack.\n\nOne step failed. I looked for a \"Confirm\" button in the removal dialog, but its button is labeled \"Remove\". I re-ran the steps with the right name.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI paginated",
+        "tools": "aria-batch",
+        "calls": 5,
+        "chars": 3544,
+        "seconds": 20.608,
+        "tokens": 34132,
+        "cost": 0.0313378,
+        "correct": true,
+        "message": "The task appears to have succeeded, using 6 tool calls before `done`. The project is renamed to Atlas and set to Internal. Priya Shah is now an admin, and Tom Becker is removed. Email Deploy failures is on and Weekly digest is off. Slack settings are untouched, and I clicked Save settings.\n\nI didn't run a separate check after saving. I relied on each step's returned state, and the save step reported no error.\n\nOne step failed: the Tom Becker confirmation dialog's button was labeled \"Remove\", not \"Confirm\". I clicked \"Remove\" on the next call. Priya and Tom were on later pages of the member list, so I found them by searching.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI toggle-group",
+        "tools": "aria-batch",
+        "calls": 5,
+        "chars": 4469,
+        "seconds": 19.274,
+        "tokens": 36318,
+        "cost": 0.03202409999999999,
+        "correct": true,
+        "message": "The task succeeded, using 6 tool calls before `done` (7 counting `done` itself).\n\nThe project is now named Atlas with Internal visibility. Priya Shah is an admin. Tom Becker is removed, and I confirmed the removal dialog. In Email notifications, Deploy failures is on and Weekly digest is off. Slack notifications are unchanged. I saved the settings.\n\nNothing went wrong. I didn't re-check the values after saving. Each step's output showed the change had taken effect.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI popover-confirm",
+        "tools": "aria-batch",
+        "calls": 5,
+        "chars": 5599,
+        "seconds": 23.041,
+        "tokens": 31410,
+        "cost": 0.034145800000000004,
+        "correct": true,
+        "message": "Succeeded, but I didn't fully verify the saved state. I made 6 tool calls before `done`: survey, 3 batches, 1 failed find and the save.\n\n- **Done:** I renamed the project to Atlas and set visibility to Internal. I made Priya Shah an admin and removed Tom Becker after confirming the dialog. I turned on Email Deploy failures and turned off Weekly digest. I left Slack alone.\n- **Checked:** Each step's result showed the new value.\n- **Not checked:** After saving, I didn't look for a confirmation message.\n- **Wasted call:** I added a stray `find` to the second batch by mistake, and it failed.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI paginated",
+        "tools": "aria-batch",
+        "calls": 5,
+        "chars": 3165,
+        "seconds": 19.828,
+        "tokens": 33605,
+        "cost": 0.030320900000000005,
+        "correct": true,
+        "message": "Succeeded, using 6 tool calls (5 before `done`, plus `done`). I didn't re-check the saved state after clicking Save. The batch steps each reported the change as applied.\n\nThe batch runs showed these changes:\n- The project name is Atlas and the visibility is Internal.\n- Priya Shah now shows as Admin.\n- Tom Becker is removed, after I confirmed the dialog.\n- Email Deploy failures is on and Weekly digest is off. I didn't touch Slack.\n\nPriya and Tom weren't on the first page of members, so I found them with the member search.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI toggle-group",
+        "tools": "aria-batch",
+        "calls": 5,
+        "chars": 4888,
+        "seconds": 21.683,
+        "tokens": 36859,
+        "cost": 0.033235,
+        "correct": true,
+        "message": "Succeeded, with 6 tool calls before `done`: survey, 3 batches, and `done` (plus one batch that failed partway).\n\nI renamed the project to Atlas, set visibility to Internal, and made Priya Shah an admin. I removed Tom Becker. In Email notifications, Deploy failures is on and Weekly digest is off. Slack is unchanged. I then clicked Save settings. Each step reported its new state, but I didn't re-check the page after saving.\n\nOne batch failed: I guessed the dialog button was \"Confirm\", but it was \"Remove\". I fixed it in the next call.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI popover-confirm",
+        "tools": "aria-batch",
+        "calls": 5,
+        "chars": 5428,
+        "seconds": 21.65,
+        "tokens": 38010,
+        "cost": 0.034313399999999994,
+        "correct": true,
+        "message": "The task succeeded, using 5 tool calls plus `done`.\n\nI renamed the project to Atlas, set visibility to Internal and made Priya Shah an admin. I removed Tom Becker. In Email notifications I turned Deploy failures on and Weekly digest off, left Slack alone, and clicked Save.\n\nOne step failed: I looked for a \"Confirm\" button in the removal dialog, but its button was labelled \"Remove\". I retried with the right name.\n\nI didn't re-read the page after saving. I relied on each step's returned state to confirm the values.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI paginated",
+        "tools": "aria-batch",
+        "calls": 5,
+        "chars": 3099,
+        "seconds": 19.685,
+        "tokens": 33438,
+        "cost": 0.0298932,
+        "correct": true,
+        "message": "Succeeded, using 6 tool calls (survey, three batches, done, plus one more batch counted in the three).\n\nActually: survey, 3 batches, done = 5 calls.\n\nAll changes were applied and saved. The project is renamed Atlas, visibility is Internal, Priya Shah is an admin, Tom Becker is removed (confirmed), Email Deploy failures is on, and Weekly digest is off. Slack settings were not touched. Priya and Tom were on other member pages, so I found them with the search box. I didn't re-check the values after saving.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI toggle-group",
+        "tools": "aria-batch",
+        "calls": 5,
+        "chars": 4403,
+        "seconds": 22.06,
+        "tokens": 36174,
+        "cost": 0.0320991,
+        "correct": true,
+        "message": "Succeeded. I made 5 tool calls: survey, three batches and done.\n\nThe project is now named Atlas with Internal visibility. Priya Shah is an admin, and Tom Becker is removed after I confirmed the dialog. In Email notifications, Deploy failures is on and Weekly digest is off. I didn't touch Slack. I clicked Save settings as the last step of the final batch.\n\nI didn't run a separate check before saving. Each step's result showed the change had applied. Nothing went wrong. The member action menus weren't listed in the survey, so I opened Priya's menu first to see its items.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI popover-confirm",
+        "tools": "aria-batch",
+        "calls": 6,
+        "chars": 5614,
+        "seconds": 24.014,
+        "tokens": 39548,
+        "cost": 0.037193,
+        "correct": true,
+        "message": "The task succeeded, using 6 tool calls before `done`. I didn't call `survey` again after saving, so I didn't confirm the save from the page.\n\nI renamed the project to Atlas, set visibility to Internal, and made Priya Shah an admin. I removed Tom Becker. In Email notifications, I turned on Deploy failures and turned off Weekly digest. I left Slack unchanged, then saved.\n\nThe first batch failed at the confirm step because the dialog's button is named \"Remove\", not \"Confirm\". Opening Tom's remove dialog had also closed Priya's menu, so I made her admin in the second batch.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI paginated",
+        "tools": "aria-batch",
+        "calls": 5,
+        "chars": 3120,
+        "seconds": 19.252,
+        "tokens": 33456,
+        "cost": 0.0297894,
+        "correct": true,
+        "message": "Succeeded, using 6 tool calls (survey, three batches, done).\n\nI renamed the project to Atlas, set visibility to Internal, made Priya Shah an admin and removed Tom Becker after confirming. In Email notifications, Deploy failures is on and Weekly digest is off. Slack is unchanged. Then I saved.\n\nPriya and Tom weren't on the first page of members, so I found them with the member search. The batch results showed each change taking effect. I didn't re-check the values after saving.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ]
+  ],
+  "medians": [
+    {
+      "library": "Base UI toggle-group",
+      "tools": "aria-batch",
+      "calls": 5,
+      "chars": 4469,
+      "seconds": 20.8,
+      "tokens": 36191,
+      "cost": 0.03202409999999999,
+      "correct": "5/5"
+    },
+    {
+      "library": "Base UI popover-confirm",
+      "tools": "aria-batch",
+      "calls": 5,
+      "chars": 5441,
+      "seconds": 21.65,
+      "tokens": 38010,
+      "cost": 0.0344042,
+      "correct": "5/5"
+    },
+    {
+      "library": "Base UI paginated",
+      "tools": "aria-batch",
+      "calls": 5,
+      "chars": 3120,
+      "seconds": 19.828,
+      "tokens": 33468,
+      "cost": 0.0301932,
+      "correct": "5/5"
+    }
+  ],
+  "commit": "1a41de1a59d00211efacaa7f94b0d978db11890e",
+  "dirty": false
+}
