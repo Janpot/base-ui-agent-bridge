@@ -16,7 +16,7 @@ const listed = (entries: Entry[]) => entries.filter(entry => entry.listed)
 const keys = ["value", "checked", "open", "row"] as const
 const indexed = (entries: Entry[]) => new Map(entries.map(entry => [entry.ref, entry]))
 type RecordOfStep = { step: StepResult; changes: { entry: Entry; change: AgentChange }[]; gone: Entry[] }
-type Search = (ctx: Dispatch, step: AgentStep, seen: (entries: Entry[]) => void) => Promise<{ entry?: Entry; outline?: string }>
+type Search = (ctx: Dispatch, step: AgentStep, seen: (entries: Entry[]) => void) => Promise<{ entry?: Entry; outline?: string; skipped?: string }>
 
 function capture(entries: Entry[], map: Map<string, Entry>) {
   for (const entry of listed(entries)) if (!map.has(entry.ref)) map.set(entry.ref, entry)
@@ -52,7 +52,7 @@ async function resolveTarget(ctx: Dispatch, step: AgentStep, prior: Map<string, 
   const scope = fromPlace(step.ref)
   const message = scope ? msg.missingIn(scope.name, scope.place) :
     msg.missing(step.ref, listed(entries), open.length === 1 && entries.some(each => each.covered) ? open[0] : undefined, !!looked?.outline)
-  msg.fail(message + (looked?.outline ?? ""))
+  msg.fail(message + (looked?.outline ?? "") + (looked?.skipped ?? ""))
 }
 
 function stepDiff(after: Entry[], prior: Map<string, Entry>, firstFound: Map<string, Entry>) {

@@ -160,6 +160,25 @@ export function outline(places: { path: string; labels: string[] }[]) {
   return ` Behind what is closed: ${sections.join(". ")}.` // 2051–2088
 }
 export const queryShape = "query takes text, within, kind or closed. snapshot lists what is on the page." // 3574
+export function skippedForPopup(place: string, popup: string, restoring: boolean) {
+  return `Not ${restoring ? "restored" : "searched"} while ${popup} is open: ${place}`
+}
+export function skippedForDraft(place: string, panel: string, restoring: boolean) {
+  const prefix = `Not ${restoring ? "restored" : "searched"}: ${place}`
+  const reason = `${panel} has unsaved input`
+  const clause = `${prefix}, because ${reason}`
+  return clause.length < 198 ? clause : `${prefix} (${reason})`
+}
+export function walkSkipNote(skips: ReadonlyMap<string, string>) {
+  let note = ""
+  for (const clause of skips.keys()) {
+    const next = note ? `${note}, and ${clause[0].toLowerCase()}${clause.slice(1)}` : clause
+    if (next.length >= 199) return ` ${note}…`
+    note = next
+  }
+  return note ? ` ${note}.` : ""
+}
+
 export const queryFrom = 'from goes with within and counts the items to skip, like { "within": "Country", "from": 50 }.' // 3583
 export const queryClosed = (ref: string) => `Its items show while it's open. act's setValue takes an item's label and opens ${ref} to find it.` // 3606
 export const unreadClosed = (message: string) => `${message} What is closed wasn't read.` // 3630

@@ -4,10 +4,12 @@ import { click, panelOf, panelReady, quiet, until } from "./dom"
 import { actionAlias, find, fromPlace, holder } from "./find"
 import * as msg from "./messages"
 import type { Entry } from "./scan"
+import { compact, fold } from "./text"
 import type { AgentStep } from "./types"
 
-interface Place { ref: string; label: string; replacing: boolean }
+interface Place { ref: string; label: string; el: HTMLElement; replacing: boolean }
 interface Capture { entry: Entry; path: string[] }
+type Skips = Map<string, string>
 
 const selected = (entry: Entry) => entry.items?.filter(each => each.selected).map(each => each.el) ?? []
 const listed = (ctx: Dispatch) => ctx.scanner.scan().filter(entry => entry.listed)
@@ -22,11 +24,71 @@ export function places(entries: Entry[], known = new Set<string>()): Place[] {
       const replacing = entry.found.kind === "tabs" || current.length > 0
       return (entry.items ?? []).filter(item => !item.selected && !item.disabled && !entry.reader.marks.confirm([
         entry.found.anchor, item.el, ...current,
-      ])).map(item => ({ ref: entry.ref, label: item.label, replacing }))
+      ])).map(item => ({ ref: entry.ref, label: item.label, el: item.el, replacing }))
     })
 }
 
-async function enter(ctx: Dispatch, place: Place) {
+function frontPopup(entries: Entry[]) {
+  const popups = entries.flatMap(entry =>
+    entry.state.open && entry.found.popup ? [{ entry, el: entry.found.popup }] : [])
+  return popups.reduce<(typeof popups)[number] | undefined>((front, next) => {
+    if (!front || [...next.entry.reader.marks.chain(next.el)].includes(front.el)) return next
+    if ([...front.entry.reader.marks.chain(front.el)].includes(next.el)) return front
+    if (front.entry.covered !== next.entry.covered) return front.entry.covered ? next : front
+    const a = front.el.getBoundingClientRect()
+    const b = next.el.getBoundingClientRect()
+    const left = Math.max(a.left, b.left), right = Math.min(a.right, b.right)
+    const top = Math.max(a.top, b.top), bottom = Math.min(a.bottom, b.bottom)
+    if (left < right && top < bottom) {
+      const hit = document.elementsFromPoint((left + right) / 2, (top + bottom) / 2)
+        .find(el => next.el.contains(el) || front.el.contains(el))
+      if (hit) return next.el.contains(hit) ? next : front
+    }
+    return front.el.compareDocumentPosition(next.el) & Node.DOCUMENT_POSITION_FOLLOWING ? next : front
+  }, undefined)
+}
+
+function edited(trigger: HTMLElement) {
+  const panel = panelOf(trigger)
+  return panel && Array.from(panel.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
+    "input,textarea,select",
+  )).some(field => {
+    if (field instanceof HTMLSelectElement) {
+      // With no `selected` attribute an untouched controlled or first-option select looks the same as an edited one.
+      const options = Array.from(field.options)
+      return options.some(option => option.defaultSelected) && options.some(option => option.selected !== option.defaultSelected)
+    }
+    if (field instanceof HTMLInputElement && field.matches("[type=checkbox],[type=radio]")) return field.checked !== field.defaultChecked
+    return field.value !== field.defaultValue
+  })
+}
+
+function placeName(entry: Entry, el: HTMLElement) {
+  return !entry.secret && entry.items?.find(item => item.el === el)?.label || entry.ref
+}
+
+function skipOutsidePopup(front: ReturnType<typeof frontPopup>, target: HTMLElement, place: string, skips: Skips, restoring = false) {
+  if (front && !front.el.contains(target)) {
+    const { entry: popup } = front
+    skips.set(msg.skippedForPopup(place, popup.secret ? popup.found.kind : popup.label ?? popup.found.kind, restoring), place)
+    return true
+  }
+  return false
+}
+
+function skipUnsafeClick(ctx: Dispatch, entry: Entry, target: HTMLElement, displacing: (el: HTMLElement) => boolean,
+  skips: Skips, restoring = false) {
+  const place = placeName(entry, target)
+  if (skipOutsidePopup(frontPopup(listed(ctx)), target, place, skips, restoring)) return true
+  const draft = entry.allItems?.find(item => item.selected && displacing(item.el) && edited(item.el))
+  if (draft) {
+    skips.set(msg.skippedForDraft(place, placeName(entry, draft.el), restoring), place)
+    return true
+  }
+  return false
+}
+
+async function enter(ctx: Dispatch, place: Place, skips: Skips, scope?: string) {
   const entry = at(ctx, place.ref)
   if (!entry || !entry.actions.length) return
   const tabs = entry.found.kind === "tabs"
@@ -38,6 +100,8 @@ async function enter(ctx: Dispatch, place: Place) {
     const matches = fresh.items?.filter(each => each.label === place.label)
     if (matches?.length !== 1) return
     const target = matches[0].el
+    const named = !!place.label && scope?.split(">").some(part => fold(compact(part)) === fold(place.label))
+    if (skipUnsafeClick(ctx, fresh, target, el => !named && !matches[0].selected && el !== target, skips)) return
     destination = target
     const displaced = selected(fresh)
     return {
@@ -75,6 +139,7 @@ async function enter(ctx: Dispatch, place: Place) {
     const inverseStatus = await ctx.run(current, tabs ? "setValue" : "close", [labelOf(target)], fresh => {
       const currentItems = selected(fresh)
       if (!currentItems.includes(item) || currentItems.some(el => !after.includes(el))) return
+      if (skipUnsafeClick(ctx, fresh, target, el => el === item, skips, true)) return
       return { target, affected, run: click }
     }, "inverse")
     if (inverseStatus !== "done") return
@@ -85,6 +150,7 @@ async function enter(ctx: Dispatch, place: Place) {
         const status = await ctx.run(current, "open", [labelOf(el)], fresh => {
           const selectedNow = selected(fresh)
           if (selectedNow.some(each => !before.includes(each)) || !fresh.items?.some(each => each.el === el)) return
+          if (!selectedNow.includes(el) && skipUnsafeClick(ctx, fresh, el, each => each !== el, skips, true)) return
           return { target: el, affected, satisfied: selectedNow.includes(el), run: click }
         }, "inverse")
         if (status === "done") await until(() => el.getAttribute("aria-expanded") === "true" && panelReady(el, true))
@@ -95,20 +161,22 @@ async function enter(ctx: Dispatch, place: Place) {
   return { ready, alreadySelected: false, restore }
 }
 
-export async function walk(ctx: Dispatch, match?: (entries: Entry[]) => Entry | undefined) {
+export async function walk(ctx: Dispatch, match?: (entries: Entry[]) => Entry | undefined, scope?: string) {
   const captures = new Map<string, Capture>()
   const outline: { path: string; labels: string[] }[] = []
   const routes: { route: Place[]; revealed: Set<string> }[] = []
+  const skips: Skips = new Map()
   let budget = 24
   async function visit(route: Place[], known: Set<string>) {
     const start = listed(ctx)
     const previous = new Set(start.map(each => each.ref))
-    const closed = places(start, known)
+    const front = frontPopup(start)
+    const closed = places(start, known).filter(place => !skipOutsidePopup(front, place.el, place.label, skips))
     for (const replacing of [false, true]) {
       const beforeRoutes = routes.length
       for (const place of closed.filter(each => each.replacing === replacing)) {
         if (ctx.signal?.aborted || budget-- <= 0) return
-        const entered = await enter(ctx, place)
+        const entered = await enter(ctx, place, skips, scope)
         if (!entered) continue
         try {
           if (!entered.ready) continue
@@ -129,17 +197,19 @@ export async function walk(ctx: Dispatch, match?: (entries: Entry[]) => Entry | 
     }
   }
   await visit([], new Set())
-  return { captures: [...captures.values()], outline, routes }
+  return { captures: [...captures.values()], outline, routes, skips }
 }
 
 export async function search(ctx: Dispatch, step: AgentStep, seen: (entries: Entry[]) => void) {
   const action = actionAlias(step.action)
   const text = typeof step.args?.[0] === "string" ? step.args[0] : undefined
   const match = (entries: Entry[]) => find(entries, step.ref, action, text)
-  const result = await walk(ctx, match)
+  const scope = fromPlace(step.ref)
+  const result = await walk(ctx, match, scope?.place)
   seen(result.captures.map(({ entry }) => entry))
   if (ctx.signal?.aborted) msg.fail(msg.cancelled(step.ref, action))
-  if (result.routes.length > 1) msg.fail(msg.ambiguousPlaces(fromPlace(step.ref)?.name ?? step.ref, result.routes.map(({ route }) => route.map(each => each.label))))
+  if (result.routes.length > 1) msg.fail(msg.ambiguousPlaces(scope?.name ?? step.ref, result.routes.map(({ route }) => route.map(each => each.label))) +
+    msg.walkSkipNote(result.skips))
   const winner = result.routes[0]
   if (winner) {
     const restores: (() => Promise<void>)[] = []
@@ -148,9 +218,12 @@ export async function search(ctx: Dispatch, step: AgentStep, seen: (entries: Ent
       let revealed: Entry[] = []
       for (const place of winner.route) {
         const before = new Set(listed(ctx).map(entry => entry.ref))
-        const entered = await enter(ctx, place)
+        const entered = await enter(ctx, place, result.skips, scope?.place)
         if (entered) restores.push(entered.restore)
-        if (!entered?.ready) return { outline: msg.outline(result.outline) }
+        if (!entered?.ready) {
+          revealed = []
+          break
+        }
         // A skipped restore can leave the route open, so reuse its original reveal set in that case.
         revealed = listed(ctx).filter(entry => entered.alreadySelected ? winner.revealed.has(entry.ref) : !before.has(entry.ref))
       }
@@ -163,5 +236,5 @@ export async function search(ctx: Dispatch, step: AgentStep, seen: (entries: Ent
       if (!committed) for (const restore of restores.reverse()) await restore()
     }
   }
-  return { outline: msg.outline(result.outline) }
+  return { outline: msg.outline(result.outline), skipped: msg.walkSkipNote(result.skips) }
 }

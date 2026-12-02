@@ -66,7 +66,7 @@ In the MVP, `offPage: true` appears only on entries that `query({closed: true})`
 
 ### 2.2 Tool definitions
 
-`agentTools` copies UI SDK's three definitions from `agent.ts:3973–4020`: the same names, the same order (`act`, `query`, `snapshot`), the same input schemas and the same descriptions. `src/tools.ts` starts with a header that credits UI SDK: the repo, commit b5468c6, the file and line range, Apache-2.0, "Copyright 2026 Vercel, Inc.", and the list of changes.
+`agentTools` copies UI SDK's three definitions from `agent.ts:3973–4020`. It keeps the names, order (`act`, `query`, `snapshot`) and input schemas. `src/tools.ts` credits UI SDK and lists the description changes.
 
 Only sentences that would be false for this bridge change:
 
@@ -74,18 +74,22 @@ Only sentences that would be false for this bridge change:
 |---|---|---|---|
 | `snapshot` | "What left the page follows with offPage: true and the state it had." | removed | The bridge remembers no entries across calls (§11). |
 | `query` | "…returns up to 50 of its items, from its data or the page, with more…" | "…returns up to 50 of its items, from the page, with more…" | There is no data source. |
+| `act` | "It finds the component wherever it is, on another tab or in a closed section, and opens what it is behind." | "It can look behind closed tabs and sections, searches only inside the frontmost open popup when one is open, and may skip a place to preserve unsaved input." | The walk has popup and draft guards (§7). |
+| `query` | "closed: true reads other tabs and closed sections too, and alone, as { \"closed\": true }, it lists the whole page in one call, every tab and section, each component with its section: use it once when your task depends on what is there now." | "closed: true can read other tabs and closed sections, gives each off-page component's section, and reports what it skipped to keep a popup open or preserve unsaved input: use it once when your task depends on what is there now." | A closed query follows the same guards and reports skips (§7). |
+| `snapshot` | "What a closed tab or section holds isn't listed: query with closed: true reads those too." | "What a closed tab or section holds isn't listed: query with closed: true can look behind it and reports what it skips." | A closed query can skip places (§7). |
+| `snapshot` | "A page with closed tabs or sections ends with a \"closed\" entry naming them: one act reaches the components in them by label." | "A page with closed tabs or sections ends with a \"closed\" entry naming them: act can look for the components in them by label." | The listed places are candidates for the walk (§7). |
 
 ### 2.3 Parity with UI SDK
 
 | Area | Status | Notes |
 |---|---|---|
 | `createAgent`, `snapshot`, `query`, `act`, `tools`, the call queue | same | `act` and `query` share one FIFO queue; `snapshot` is synchronous (`agent.ts:3710–3758`). |
-| `agentTools` | same | Two sentences differ (§2.2). |
+| `agentTools` | same schemas | Description changes are listed in §2.2. |
 | `registerTools` | same | §9 |
 | Marks and redaction | same rules | They also apply through portal owners (§4.7). |
 | Result shapes | same | `values` holds no fields remembered from earlier calls. |
 | Resolution, press ladder, `Place > Name`, open-owner fallback | same order | §6.2–6.3 |
-| Looking behind closed tabs and accordion items | same algorithm, fewer holders | Collapsibles are never entered (§7). |
+| Looking behind closed tabs and accordion items | same traversal with guards | The holders are tabs and accordions, and the walk respects open popups and edited fields (§7). |
 | Validation, stop at first failure without rollback, "didn't take" after about 1 s | same | §6.1, §6.5 |
 | Error wording | mostly the same | Secret errors omit private text (§6.7). |
 | Which controls are visible | **different** (decision) | Native `button`, `input`, `textarea`, `select`, checkbox and radio are components too. Base UI's Button and Input render native elements (`[FORMS: Input]`, `[FORMS: Button]`), so the bridge cannot tell them apart from the app's own. The bridge covers the whole document; `data-agent-hidden` excludes a region. |
@@ -209,7 +213,7 @@ A component first seen under `aria-hidden` is omitted, because Base UI keeps an 
 
 When **exactly one** native `dialog:modal` exists, `snapshot` and `query` list components outside it with `disabled: true` and `actions: []`. A dialog opened with `show()` does not count as a modal. With no native modal, the same advisory applies outside the portal of exactly one active backdrop, excluding the portal's owner. With multiple native modals or multiple backdrops in the absence of a native modal, entries keep their intrinsic actions (compare `agent.ts:515–529`).
 
-The advisory value only shapes listings. No rule in §6 or §7 reads it.
+The advisory value shapes listings and helps the walk identify the frontmost popup (§7). Reachability at dispatch time comes from the hit test.
 
 **Intrinsic actions** are the driver's actions. They are empty when a gate element matches `:disabled`, `[aria-disabled="true"]` or `[data-disabled]` (disabled), or `readOnly`, `[readonly]`, `[aria-readonly="true"]` or `[data-readonly]` (read-only).
 
@@ -388,11 +392,11 @@ Errors in `messages.ts` follow UI SDK templates. Secret errors omit or replace p
 
 The algorithm follows UI SDK (`agent.ts:1796–2049`, `[SDK §5]`). The reveal holders are **tabs and accordions only**.
 
-1. **Holders.** List every live holder with intrinsic actions that is not off-limits, in page order. Skip any holder whose current selection or destination item carries a confirm mark (`agent.ts:1856`).
+1. **Holders.** List every live holder with intrinsic actions that is not off-limits, in page order. Skip any holder whose current selection or destination item carries a confirm mark (`agent.ts:1856`). When the bridge lists a popup as open, the walk only enters places whose trigger is inside the frontmost listed popup. This includes dialogs, alert dialogs, menus and Select listboxes. A Popover lists as a dialog. Nested popups take precedence over their owners, then uncovered popups take precedence over covered ones. For overlapping popups, use browser hit order, with popup DOM order as the fallback.
 2. **Additive places first.** These are closed accordion items in accordions that have no other item open. Opening one cannot displace anything, whatever the accordion's single or multiple mode, because the DOM does not expose that mode.
 3. **Replacing places next.** These are unselected tabs, and closed items in an accordion that already has an open item, because single mode closes the open one (`BUI accordion/root/AccordionRoot.tsx:74`).
 4. **Nested passes.** Each newly revealed holder gets its own pass.
-5. **Budget.** A step probes at most 24 places before re-entering the matching route.
+5. **Budget.** A step probes at most 24 places before re-entering the matching route. Places outside the open popup are excluded before the walk spends this budget.
 
 **Each enter** runs through `Dispatch.run` as a speculative op (§8):
 
@@ -412,7 +416,9 @@ The algorithm follows UI SDK (`agent.ts:1796–2049`, `[SDK §5]`). The reveal h
 
 - the entered item is still selected or open in `holder`, and nothing is selected or open there that `after` did not hold (a person closing another item does not stop the restore);
 - no element the restore would touch has gained a confirm mark;
-- every element it needs resolves uniquely.
+- every element it needs resolves uniquely;
+- the restore trigger is inside the frontmost listed popup when one is open;
+- the click displaces no panel holding edited native input.
 
 Otherwise it is skipped (compare `agent.ts:3100`). Restore asks nothing.
 
@@ -426,8 +432,9 @@ After each restore click, wait for the control and any linked panel as in §6.5.
 - **One route matches.** Re-enter it, asking `allow` again for each holder that needs a change. Match the original step against the entries revealed by the route and leave it open. A place that is already selected and ready needs no click or restore.
 - **Several routes match.** Fail with `"{name}" is in {n} closed sections: {paths}. Put the one you mean first, like "{leaf} > {name}".`
 - **A guessed name misses.** Fail with the outline `Behind what is closed: {place}: {first 8 labels}[ and N more].`
+- **A safety guard skips a place.** A lookup failure appends a sentence naming the skipped place and the open popup or panel with unsaved input. If the walk skips a restore, it names the blocked restore. The note stays under 200 characters and omits secret labels.
 
-**`query({closed: true})`** walks every place within the same 24-place budget, as UI SDK does (`agent.ts:1973`, `3631`). It captures each newly listed entry once per ref, keeping the first capture, as `{...entry, offPage: true, section: full path, actions: []}`. Live entries come first, then captures in walk order. Without `text` or `kind`, each section keeps its first 3 distinct rows; the rows dropped are counted into the `more` entry (`agent.ts:3658–3682`) **(verified)**. On the benchmark page this returns:
+**`query({closed: true})`** follows the same walk guards and 24-place budget. It captures each newly listed entry once per ref, keeping the first capture, as `{...entry, offPage: true, section: full path, actions: []}`. Live entries come first, then captures in walk order. Without `text` or `kind`, each section keeps its first 3 distinct rows. The rows dropped are counted into the `more` entry (`agent.ts:3658–3682`) **(verified)**. On the benchmark page this returns:
 
 - the 4 live General entries;
 - 3 member menus (Ada, Ben, Chloé), each with `section: "Members"`;
@@ -436,12 +443,13 @@ After each restore click, wait for the control and any linked panel as in §6.5.
 - 2 Slack switches, with `section: "Notifications > Slack"`;
 - `{ref: "more", component: "more", more: 21, use: "query", actions: []}`.
 
+When a safety guard skips an enter or restore, the closed query appends a `closed` trailer naming the skipped places in `closed` and giving the same reason in `note`.
+
 **Base UI specifics.**
 
 - **Closed content is unmounted** (`[STRUCT: Tabs]`, `[STRUCT: Accordion]`). Reading it means entering it, which runs the app's callbacks with `currentAgentStep()` set.
-- **Leaving a panel remounts it** (`[STRUCT: Menu]`), which resets uncontrolled state inside.
-  - **Q4 default:** allow this, and document `keepMounted`.
-  - **Stricter answer:** skip any enter or restore whose click would unmount a panel holding an edited native field, and say so in the miss error. An edited field is a value, or a `checked` state, that differs from its default.
+- **Leaving a panel can unmount it** and reset uncontrolled state inside. Before every speculative enter and its inverse clicks, the bridge checks each panel the click could displace. It skips the click if any native field has a `value` different from `defaultValue`, a checkbox or radio has a `checked` state different from `defaultChecked`, or a select that declares a default (a `selected` attribute, which React's `defaultValue` sets) has an option whose `selected` differs from `defaultSelected`. A select with no declared default never counts: the DOM cannot tell an untouched controlled select, or one showing its first option, from an edited one. Additive enters displace nothing. The guard is checked again after any approval await.
+- **Explicit destinations** can still displace a panel with edited input. This includes actions resolved directly on a live holder, such as a tabs `setValue` or an accordion `open`, and an enter whose destination label is a complete segment of a scoped ref like `Billing > Auto renew`. The latter still goes through walk approvals and popup checks. Any other enter along the route, and every restore, still checks for edited input.
 - **Kept-mounted closed content** is not `shown`, so it is entered like any other closed place.
 
 ## 8. Permissions and attribution
@@ -495,7 +503,7 @@ This ports `agent.ts:3901–3967` **(verified)**.
 | Name | Value | Source |
 |---|---|---|
 | Entries per snapshot or query | 100, then `{ref:"more", component:"more", more, use:"query", actions:[]}` | `agent.ts:727`, `3769–3791` |
-| `closed` trailer | `{ref:"closed", component:"closed", closed, note, actions:[]}` with UI SDK's note | `[SDK §2]` |
+| `closed` trailer | `{ref:"closed", component:"closed", closed, note, actions:[]}`. Snapshot lists candidate places with the UI SDK note. A closed query lists safety skips with a note under 200 characters. | `[SDK §2]`, §7 |
 | `within` items | 50 plus `more`; `from` skips | `[SDK §7]` |
 | Places per step / rows sampled per closed place | 24 / 3 | `[SDK §1]`, `agent.ts:730` |
 | Dialog body text | 1,500 characters plus `…` | `agent.ts:733` |
@@ -585,7 +593,7 @@ The clean environment halved a probe's tokens in baseline run 1. Commit every at
 **Caveats the report must state:**
 
 1. The MVP was built against this screen and the golden call, so the benchmark does not measure generality; the conformance suite is the evidence for that.
-2. The tool descriptions are UI SDK's, minus two sentences.
+2. The tool descriptions come from UI SDK with the changes listed in §2.2.
 3. Our timing includes frame and quiet waits and tab probes.
 4. Three rounds is a small sample.
 5. The bridge is an experimental MVP (§15).
@@ -631,7 +639,7 @@ docs/spec.md, docs/benchmark.md, docs/research/, probes/
 - **Select cost.** A Select whose `Select.Value` renders something other than the option label can take one extra open and close per change. If a custom display exactly matched the old option label and remains unchanged, the bridge cannot distinguish it from a veto and stops the batch.
 - **Timing.** `quiet()` does not see work scheduled by timers. Late arrivals are covered only within 500 ms of the previous step. `quiet()` gives up after about 2 s on a page that never stops mutating.
 - **Scan cost.** Verification polls rebuild the document-wide scan on each frame pair. The scan rebuilds ownership, refs and marks and reads names and rows, including computed display styles for text spacing. The cost on large pages has yet to be measured.
-- **Events and look-behind.** Scripted clicks, field edits and Escape run the app's event handlers. Looking behind tabs and accordions, including in a closed query, can move focus, run state-change callbacks and unmount and remount panels. Remounting can reset uncontrolled state (§7, Q4).
+- **Events and look-behind.** Scripted clicks, field edits and Escape run the app's event handlers. Looking behind tabs and accordions, including in a closed query, can move focus, run state-change callbacks and remount panels. The walk stays inside the frontmost open popup and preserves panels whose native fields differ from their DOM defaults. Other uncontrolled state can still reset on a remount (§7).
 - **State after success.** When a successful `act` finds a target behind a closed tab or accordion section, it leaves that route open, even for a read-only `expect` step.
 - **State after failure.** Earlier writes stay applied. A resolved route stays open even if its action fails. A walked panel may stay open if its restore is skipped or vetoed. A popup may stay open if it was already open, its opening never reached readiness, or cleanup is blocked or vetoed.
 - **Scope of recognition.**
@@ -642,7 +650,7 @@ docs/spec.md, docs/benchmark.md, docs/research/, probes/
 - **Secret field after a remount.** A secret field never takes back an old ref. If the tab or section that holds it is already open when a step replays its route, and its panel remounted after the walk found it, the step fails with the miss error although the field is on the page. Sending the step again succeeds.
 - **Deferred components and features:** §11.
 
-**Owner questions** are listed with their defaults in `questions.md`. The plan assumes every default: Q2 (no `allow` means run unmarked steps; the stricter answer is in §8), Q4 (the walk may leave edited panels; the stricter answer is in §7), and Q3, which is decided (§2.3).
+**Owner questions** are listed with their defaults in `questions.md`. Q2 uses the default of running unmarked steps without an `allow` callback (§8). Q3 is decided (§2.3). Q4 uses the edited-field guard in §7.
 
 ## Appendix: the golden input on the Base UI screen
 
@@ -771,3 +779,4 @@ There is no `open` key, because nothing a step acted on is still open. No entry 
 - **§5, §7 and §11, wording corrected against tests.** Tests added after the MVP showed four sentences that did not describe the code, and in each case the code was right: a closed query shares the 24-place budget as UI SDK's does, an accordion takes its root's ARIA label, an open Popover's buttons belong to its `dialog` entry, and a restore still runs after a person closes a different item (§12 already required that).
 - **§4.7, OTP Field.** Base UI only sets `autocomplete="one-time-code"` on the first visible slot by default. The bridge treats every slot as secret.
 - **§§4.6, 5, 6 and 7, action verification.** Control state decides whether a tab, accordion or collapsible changed. Linked panels affect waiting. Verification follows reclaimed refs, retries hits after opening a popup, recognises native dialogs, scripts SVG clicks and omits marked text from listed implicit option values.
+- **§§2.2, 4.6, 7, 10 and 15, look-behind safety.** Walks stay inside the frontmost open popup, protect edited native fields on speculative enter and restore, and report safety skips in lookup errors and closed-query trailers.
