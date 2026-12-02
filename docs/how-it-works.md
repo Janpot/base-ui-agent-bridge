@@ -16,7 +16,7 @@ The names and input schemas are the same as in [UI SDK](https://github.com/verce
 
 ## Reading the page
 
-`snapshot` scans the DOM for ARIA roles, Base UI `data-*` attributes and native form elements. A small driver per kind of control recognises it and reads its state: text fields, selects, radio groups, checkboxes and switches, tabs, accordions, collapsibles, menus, dialogs and buttons, in their Base UI and native forms.
+`snapshot` scans the DOM for ARIA roles, Base UI `data-*` attributes and native form elements. A small driver per kind of control recognises it and reads its state: text and number fields, sliders, selects, comboboxes, radio groups, checkboxes and switches, tabs, accordions, collapsibles, menus, navigation menus, dialogs and buttons, in their Base UI and native forms. Links are counted there, and listed by `query` or pressed by name with `act`.
 
 Each control becomes one entry:
 
@@ -45,7 +45,7 @@ One `act` call carries the task:
 
 A step names its control by ref or by label. For each step the bridge does five things.
 
-1. **Finds the target.** It looks on screen first: an exact ref, an exact label, the whole words of a label and its row, an item's label, the kind. If the previous step pressed something, it waits up to half a second for the target to appear. Then it looks in an open popup, and behind closed tabs and accordion items. Only when all of that finds nothing does it accept a nearly right name, such as `"Euro"` for an option called "EUR — Euro", and only when exactly one thing fits. Two fits fail and name both.
+1. **Finds the target.** It looks on screen first: an exact ref, an exact label, the whole words of a label and its row, an item's label, the kind. If the previous step pressed something, it waits up to half a second for the target to appear. Then it looks in an open popup, and behind closed tabs and accordion items. A navigation menu is opened only by a step that names it. Only when all of that finds nothing does it accept a nearly right name, such as `"Euro"` for an option called "EUR — Euro", and only when exactly one thing fits. Two fits fail and name both.
 2. **Asks permission.** If the app passed an `allow` callback, it is called with the control, the action and its arguments before anything is dispatched, and the step runs only if it says yes.
 3. **Guards.** The target must be on screen and reachable (a hit test), not disabled or read-only, and not under a modal.
 4. **Dispatches scripted events.** A click, the native value setter followed by an `input` event, or Escape. The component's own handlers run, as they would for a person.
@@ -77,7 +77,8 @@ Inside an event handler, `currentAgentStep()` tells the app whether the event ca
 ## Limits
 
 - **It infers everything from the DOM.** It depends on how Base UI 1.9.0 renders, and its guards are best effort. It is tested with React in Chromium only.
-- **Some components have no driver:** Combobox, Slider, NumberField and links, among others.
+- **Some components have no driver**, among them multiple Select, grouped checkboxes and tooltips, and a Combobox is written to only in the layouts where the bridge can prove the result. The [spec](spec.md#15-maturity-known-limitations-and-open-questions) lists the limits.
+- **A link that would leave the page is not followed.** The bridge cancels the navigation and tells the agent to ask the person.
 - **It is slower than a bridge inside the component library.** An eight-step call takes about 2.3 s; UI SDK's own bridge, which calls component methods directly, takes about 1.2 s.
 - **A nearly right name costs time on a page with many closed sections**, because the bridge looks behind them for an exact match first.
 

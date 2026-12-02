@@ -1,11 +1,11 @@
 // Adapted from UI SDK page/agent/agent.ts at b5468c6.
 import { allowing } from "./agent"
-import type { createAgent } from "./agent"
+import type { Agent } from "./agent"
 import * as msg from "./messages"
 import { agentTools } from "./tools"
 import type { Allow } from "./types"
 
-export function registerTools(agent: ReturnType<typeof createAgent>, options: { allow: Allow }) {
+export function registerTools(agent: Agent, options: { allow: Allow }) {
   const allow = options?.allow
   if (typeof allow !== "function") msg.fail(msg.registerAllow)
   const context = (globalThis.document as Document & {

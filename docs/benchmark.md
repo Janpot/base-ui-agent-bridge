@@ -4,6 +4,21 @@ On UI SDK's settings-screen task, an agent using this bridge on an unmodified Ba
 
 This is one task on one screen, and the bridge was developed against that screen. Read [What this does not show](#what-this-does-not-show) before quoting the numbers.
 
+## Latest rerun
+
+On 2 December the benchmark was run a third time, on the bridge at `422af8b`, after more component drivers, links and two more rounds of review. Medians of three rounds, every run correct:
+
+| Arm | Tool calls | Text read | Time | Tokens | Cost |
+| --- | --- | --- | --- | --- | --- |
+| Base UI + browser tools | 17 | 41.0k | 39.0 s | 231.6k | $0.131 |
+| UI SDK + browser tools | 17 | 41.3k | 35.0 s | 233.9k | $0.134 |
+| UI SDK + its agent tools | 2 | 2.2k | 9.9 s | 16.1k | $0.022 |
+| **Base UI + this bridge** | **2** | **2.1k** | **11.2 s** | **16.2k** | **$0.023** |
+
+The bridge's main `act` call returned in 2.0 to 2.4 s, and UI SDK's in 1.2 to 1.7 s. The results are in [`results/2026-12-02-settings-final`](../benchmarks/agent/results/2026-12-02-settings-final).
+
+A run one commit earlier was correct in only 2 rounds of 3. The model had sent a second call that checked each value with `expect` before saving, and its check of a table row, `Priya Shah: expect "Priya Shah Admin"`, failed: `expect` on a menu had started to compare its open state and no longer read the row text. The run never saved. The suite had no test for the example the tool's own description gives. It has one now.
+
 ## Rerun after the fixes
 
 The numbers in the rest of this report are from 1 December, on the first version of the bridge. On 2 December, after the fixes that the [real-site benchmark](benchmark-sites.md) led to, the same benchmark was run again on commit `d951b33`. Medians of three rounds, every run correct:

@@ -1,0 +1,231 @@
+{
+  "date": "2026-12-02T18:38:41.586Z",
+  "model": "sonnet",
+  "headless": true,
+  "commit": "062deb1ac3b497bcf4fbc89fbdff6bfdb4a50976",
+  "dirty": false,
+  "sites": [
+    {
+      "id": "shadcn-preview",
+      "name": "shadcn/ui Base UI preview 02",
+      "url": "https://ui.shadcn.com/preview/base/preview-02",
+      "rounds": [
+        [
+          {
+            "library": "shadcn/ui Base UI preview 02",
+            "tools": "browser",
+            "calls": 10,
+            "chars": 357374,
+            "seconds": 22.812,
+            "tokens": 49259,
+            "cost": 0.0411647,
+            "seen": 5758,
+            "correct": true,
+            "detail": "{\"selected\":[\"EUR — Euro\"],\"publicChecked\":[\"false\"],\"emailChecked\":[\"false\"],\"faqExpanded\":[\"true\"]}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://ui.shadcn.com/preview/base/preview-02",
+            "ariaSnapshotChars": 39633,
+            "abortedRequests": []
+          },
+          {
+            "library": "shadcn/ui Base UI preview 02",
+            "tools": "bridge",
+            "calls": 5,
+            "chars": 5315,
+            "seconds": 16.411,
+            "tokens": 31263,
+            "cost": 0.03808570000000001,
+            "seen": 4446,
+            "correct": true,
+            "detail": "{\"selected\":[\"EUR — Euro\"],\"publicChecked\":[\"false\"],\"emailChecked\":[\"false\"],\"faqExpanded\":[\"true\"]}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://ui.shadcn.com/preview/base/preview-02",
+            "bridgeSnapshotChars": 10661,
+            "abortedRequests": []
+          },
+          {
+            "library": "shadcn/ui Base UI preview 02",
+            "tools": "hybrid",
+            "calls": 5,
+            "chars": 5360,
+            "seconds": 18.694,
+            "tokens": 32396,
+            "cost": 0.0292847,
+            "seen": 5365,
+            "correct": true,
+            "detail": "{\"selected\":[\"EUR — Euro\"],\"publicChecked\":[\"false\"],\"emailChecked\":[\"false\"],\"faqExpanded\":[\"true\"]}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://ui.shadcn.com/preview/base/preview-02",
+            "bridgeSnapshotChars": 10661,
+            "ariaSnapshotChars": 39633,
+            "abortedRequests": []
+          }
+        ],
+        [
+          {
+            "library": "shadcn/ui Base UI preview 02",
+            "tools": "browser",
+            "calls": 9,
+            "chars": 317368,
+            "seconds": 21.11,
+            "tokens": 48063,
+            "cost": 0.040794899999999995,
+            "seen": 5647,
+            "correct": true,
+            "detail": "{\"selected\":[\"EUR — Euro\"],\"publicChecked\":[\"false\"],\"emailChecked\":[\"false\"],\"faqExpanded\":[\"true\"]}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://ui.shadcn.com/preview/base/preview-02",
+            "ariaSnapshotChars": 39633,
+            "abortedRequests": []
+          },
+          {
+            "library": "shadcn/ui Base UI preview 02",
+            "tools": "bridge",
+            "calls": 5,
+            "chars": 5383,
+            "seconds": 16.401,
+            "tokens": 30989,
+            "cost": 0.037780499999999995,
+            "seen": 4514,
+            "correct": true,
+            "detail": "{\"selected\":[\"EUR — Euro\"],\"publicChecked\":[\"false\"],\"emailChecked\":[\"false\"],\"faqExpanded\":[\"true\"]}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://ui.shadcn.com/preview/base/preview-02",
+            "bridgeSnapshotChars": 10661,
+            "abortedRequests": []
+          },
+          {
+            "library": "shadcn/ui Base UI preview 02",
+            "tools": "hybrid",
+            "calls": 5,
+            "chars": 5360,
+            "seconds": 17.743,
+            "tokens": 32452,
+            "cost": 0.026511100000000003,
+            "seen": 5365,
+            "correct": true,
+            "detail": "{\"selected\":[\"EUR — Euro\"],\"publicChecked\":[\"false\"],\"emailChecked\":[\"false\"],\"faqExpanded\":[\"true\"]}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://ui.shadcn.com/preview/base/preview-02",
+            "bridgeSnapshotChars": 10661,
+            "ariaSnapshotChars": 39633,
+            "abortedRequests": []
+          }
+        ],
+        [
+          {
+            "library": "shadcn/ui Base UI preview 02",
+            "tools": "browser",
+            "calls": 7,
+            "chars": 238271,
+            "seconds": 18.405,
+            "tokens": 51898,
+            "cost": 0.041007699999999994,
+            "seen": 7281,
+            "correct": true,
+            "detail": "{\"selected\":[\"EUR — Euro\"],\"publicChecked\":[\"false\"],\"emailChecked\":[\"false\"],\"faqExpanded\":[\"true\"]}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://ui.shadcn.com/preview/base/preview-02",
+            "ariaSnapshotChars": 39633,
+            "abortedRequests": []
+          },
+          {
+            "library": "shadcn/ui Base UI preview 02",
+            "tools": "bridge",
+            "calls": 6,
+            "chars": 6809,
+            "seconds": 20.79,
+            "tokens": 40293,
+            "cost": 0.0462312,
+            "seen": 5511,
+            "correct": true,
+            "detail": "{\"selected\":[\"EUR — Euro\"],\"publicChecked\":[\"false\"],\"emailChecked\":[\"false\"],\"faqExpanded\":[\"true\"]}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://ui.shadcn.com/preview/base/preview-02",
+            "bridgeSnapshotChars": 10661,
+            "abortedRequests": []
+          },
+          {
+            "library": "shadcn/ui Base UI preview 02",
+            "tools": "hybrid",
+            "calls": 5,
+            "chars": 5360,
+            "seconds": 19.246,
+            "tokens": 32396,
+            "cost": 0.0264221,
+            "seen": 5365,
+            "correct": true,
+            "detail": "{\"selected\":[\"EUR — Euro\"],\"publicChecked\":[\"false\"],\"emailChecked\":[\"false\"],\"faqExpanded\":[\"true\"]}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://ui.shadcn.com/preview/base/preview-02",
+            "bridgeSnapshotChars": 10661,
+            "ariaSnapshotChars": 39633,
+            "abortedRequests": []
+          }
+        ]
+      ],
+      "medians": [
+        {
+          "library": "shadcn/ui Base UI preview 02",
+          "tools": "browser",
+          "calls": 9,
+          "chars": 317368,
+          "seconds": 21.11,
+          "tokens": 49259,
+          "cost": 0.041007699999999994,
+          "seen": 5758,
+          "correct": "3/3"
+        },
+        {
+          "library": "shadcn/ui Base UI preview 02",
+          "tools": "bridge",
+          "calls": 5,
+          "chars": 5383,
+          "seconds": 16.411,
+          "tokens": 31263,
+          "cost": 0.03808570000000001,
+          "seen": 4514,
+          "correct": "3/3"
+        },
+        {
+          "library": "shadcn/ui Base UI preview 02",
+          "tools": "hybrid",
+          "calls": 5,
+          "chars": 5360,
+          "seconds": 18.694,
+          "tokens": 32396,
+          "cost": 0.026511100000000003,
+          "seen": 5365,
+          "correct": "3/3"
+        }
+      ]
+    }
+  ]
+}

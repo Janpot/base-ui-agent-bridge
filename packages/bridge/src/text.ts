@@ -3,18 +3,18 @@ const diacritics = /\p{Diacritic}/gu
 const latin = /\p{Script=Latin}/u
 const letters = [..."abcdefghijklmnopqrstuvwxyz"]
 let collator: Intl.Collator | undefined
-let locale: string | undefined
+let locale = ""
 const characters = new Map<string, string>()
 
 export function fold(text: string) {
   text = text.replace(/[ßẞ]/g, "ss")
-  const language = globalThis.navigator?.language
+  const language = navigator.language
   if (!collator || language !== locale) {
     locale = language
     collator = new Intl.Collator(locale, { sensitivity: "base", usage: "search" })
     characters.clear()
   }
-  const lower = /^(tr|az|lt)\b/i.test(locale ?? "")
+  const lower = /^(tr|az|lt)\b/i.test(locale)
     ? (value: string) => value.toLocaleLowerCase(locale)
     : (value: string) => value.toLowerCase()
   if (/^[\x00-\x7f]*$/.test(text)) return lower(text)

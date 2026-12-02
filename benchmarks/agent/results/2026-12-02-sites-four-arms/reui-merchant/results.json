@@ -1,0 +1,299 @@
+{
+  "date": "2026-12-02T17:59:59.616Z",
+  "model": "sonnet",
+  "headless": true,
+  "commit": "3deb5fa6aaab7666653739b713144f37e5fe9fe2",
+  "dirty": false,
+  "sites": [
+    {
+      "id": "reui-merchant",
+      "name": "ReUI Merchant dashboard",
+      "url": "https://merchant-retail.reui.io/home",
+      "rounds": [
+        [
+          {
+            "library": "ReUI Merchant dashboard",
+            "tools": "browser-full",
+            "calls": 12,
+            "chars": 263183,
+            "seconds": 34.27,
+            "tokens": 663091,
+            "cost": 0.5679674000000001,
+            "seen": 263188,
+            "correct": false,
+            "detail": "{\"category\":\"Coffee\",\"search\":\"Coffee\",\"query\":\"Coffee\",\"rowsPerPage\":\"10\",\"period\":\"Last month\",\"rows\":3,\"coffeeRows\":3,\"displayClosed\":true,\"directToStoreVisible\":true,\"vendorShipmentsVisible\":false,\"notificationsOpen\":false}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://merchant-retail.reui.io/home?q=Coffee&category=coffee",
+            "ariaSnapshotChars": 26099,
+            "abortedRequests": []
+          },
+          {
+            "library": "ReUI Merchant dashboard",
+            "tools": "browser",
+            "calls": 14,
+            "chars": 323355,
+            "seconds": 40.011,
+            "tokens": 254004,
+            "cost": 0.1251268,
+            "seen": 32790,
+            "correct": true,
+            "detail": "{\"category\":\"Coffee\",\"search\":\"Coffee\",\"query\":\"Coffee\",\"rowsPerPage\":\"10\",\"period\":\"Last month\",\"rows\":3,\"coffeeRows\":3,\"displayClosed\":true,\"directToStoreVisible\":true,\"vendorShipmentsVisible\":false,\"notificationsOpen\":true}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://merchant-retail.reui.io/home?q=Coffee&category=coffee",
+            "ariaSnapshotChars": 26101,
+            "abortedRequests": []
+          },
+          {
+            "library": "ReUI Merchant dashboard",
+            "tools": "bridge",
+            "calls": 7,
+            "chars": 11255,
+            "seconds": 23.555,
+            "tokens": 54291,
+            "cost": 0.06101930000000001,
+            "seen": 11260,
+            "correct": true,
+            "detail": "{\"category\":\"Coffee\",\"search\":\"Coffee\",\"query\":\"Coffee\",\"rowsPerPage\":\"10\",\"period\":\"Last month\",\"rows\":3,\"coffeeRows\":3,\"displayClosed\":true,\"directToStoreVisible\":true,\"vendorShipmentsVisible\":false,\"notificationsOpen\":true}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://merchant-retail.reui.io/home?q=Coffee&category=coffee",
+            "bridgeSnapshotChars": 7320,
+            "abortedRequests": []
+          },
+          {
+            "library": "ReUI Merchant dashboard",
+            "tools": "hybrid",
+            "calls": 5,
+            "chars": 25327,
+            "seconds": 20.126,
+            "tokens": 53716,
+            "cost": 0.0440266,
+            "seen": 25332,
+            "correct": false,
+            "detail": "{\"category\":\"Coffee\",\"search\":\"Coffee\",\"query\":\"Coffee\",\"rowsPerPage\":\"10\",\"period\":\"Last month\",\"rows\":3,\"coffeeRows\":3,\"displayClosed\":true,\"directToStoreVisible\":true,\"vendorShipmentsVisible\":false,\"notificationsOpen\":false}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://merchant-retail.reui.io/home?q=Coffee&category=coffee",
+            "bridgeSnapshotChars": 7320,
+            "ariaSnapshotChars": 25995,
+            "abortedRequests": []
+          }
+        ],
+        [
+          {
+            "library": "ReUI Merchant dashboard",
+            "tools": "browser-full",
+            "calls": 12,
+            "chars": 262197,
+            "seconds": 30.198,
+            "tokens": 585518,
+            "cost": 0.535306,
+            "seen": 262202,
+            "correct": false,
+            "detail": "{\"category\":\"Coffee\",\"search\":\"Coffee\",\"query\":\"Coffee\",\"rowsPerPage\":\"10\",\"period\":\"Last month\",\"rows\":3,\"coffeeRows\":3,\"displayClosed\":true,\"directToStoreVisible\":true,\"vendorShipmentsVisible\":false,\"notificationsOpen\":false}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://merchant-retail.reui.io/home?q=Coffee&category=coffee",
+            "ariaSnapshotChars": 26099,
+            "abortedRequests": []
+          },
+          {
+            "library": "ReUI Merchant dashboard",
+            "tools": "browser",
+            "calls": 13,
+            "chars": 293372,
+            "seconds": 31.715,
+            "tokens": 188793,
+            "cost": 0.1101056,
+            "seen": 31842,
+            "correct": true,
+            "detail": "{\"category\":\"Coffee\",\"search\":\"Coffee\",\"query\":\"Coffee\",\"rowsPerPage\":\"10\",\"period\":\"Last month\",\"rows\":3,\"coffeeRows\":3,\"displayClosed\":true,\"directToStoreVisible\":true,\"vendorShipmentsVisible\":false,\"notificationsOpen\":true}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://merchant-retail.reui.io/home?q=Coffee&category=coffee",
+            "ariaSnapshotChars": 26099,
+            "abortedRequests": []
+          },
+          {
+            "library": "ReUI Merchant dashboard",
+            "tools": "bridge",
+            "calls": 7,
+            "chars": 12875,
+            "seconds": 23.776,
+            "tokens": 56891,
+            "cost": 0.052767100000000004,
+            "seen": 12880,
+            "correct": true,
+            "detail": "{\"category\":\"Coffee\",\"search\":\"Coffee\",\"query\":\"Coffee\",\"rowsPerPage\":\"10\",\"period\":\"Last month\",\"rows\":3,\"coffeeRows\":3,\"displayClosed\":true,\"directToStoreVisible\":true,\"vendorShipmentsVisible\":false,\"notificationsOpen\":true}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://merchant-retail.reui.io/home?q=Coffee&category=coffee",
+            "bridgeSnapshotChars": 7320,
+            "abortedRequests": []
+          },
+          {
+            "library": "ReUI Merchant dashboard",
+            "tools": "hybrid",
+            "calls": 8,
+            "chars": 55191,
+            "seconds": 26.443,
+            "tokens": 120818,
+            "cost": 0.1102463,
+            "seen": 55196,
+            "correct": false,
+            "detail": "{\"category\":\"Coffee\",\"search\":\"Coffee\",\"query\":\"Coffee\",\"rowsPerPage\":\"10\",\"period\":\"Last month\",\"rows\":3,\"coffeeRows\":3,\"displayClosed\":true,\"directToStoreVisible\":true,\"vendorShipmentsVisible\":false,\"notificationsOpen\":false}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://merchant-retail.reui.io/home?q=Coffee&category=coffee",
+            "bridgeSnapshotChars": 7320,
+            "ariaSnapshotChars": 26099,
+            "abortedRequests": []
+          }
+        ],
+        [
+          {
+            "library": "ReUI Merchant dashboard",
+            "tools": "browser-full",
+            "calls": 12,
+            "chars": 262098,
+            "seconds": 27.315,
+            "tokens": 660601,
+            "cost": 0.49763510000000005,
+            "seen": 262103,
+            "correct": false,
+            "detail": "{\"category\":\"Coffee\",\"search\":\"Coffee\",\"query\":\"Coffee\",\"rowsPerPage\":\"10\",\"period\":\"Last month\",\"rows\":3,\"coffeeRows\":3,\"displayClosed\":true,\"directToStoreVisible\":true,\"vendorShipmentsVisible\":false,\"notificationsOpen\":false}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://merchant-retail.reui.io/home?q=Coffee&category=coffee",
+            "ariaSnapshotChars": 25995,
+            "abortedRequests": []
+          },
+          {
+            "library": "ReUI Merchant dashboard",
+            "tools": "browser",
+            "calls": 14,
+            "chars": 324329,
+            "seconds": 30.677,
+            "tokens": 189243,
+            "cost": 0.11018630000000001,
+            "seen": 32470,
+            "correct": true,
+            "detail": "{\"category\":\"Coffee\",\"search\":\"Coffee\",\"query\":\"Coffee\",\"rowsPerPage\":\"10\",\"period\":\"Last month\",\"rows\":3,\"coffeeRows\":3,\"displayClosed\":true,\"directToStoreVisible\":true,\"vendorShipmentsVisible\":false,\"notificationsOpen\":true}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://merchant-retail.reui.io/home?q=Coffee&category=coffee",
+            "ariaSnapshotChars": 26099,
+            "abortedRequests": []
+          },
+          {
+            "library": "ReUI Merchant dashboard",
+            "tools": "bridge",
+            "calls": 8,
+            "chars": 11890,
+            "seconds": 23.255,
+            "tokens": 64246,
+            "cost": 0.06603410000000001,
+            "seen": 11895,
+            "correct": true,
+            "detail": "{\"category\":\"Coffee\",\"search\":\"Coffee\",\"query\":\"Coffee\",\"rowsPerPage\":\"10\",\"period\":\"Last month\",\"rows\":3,\"coffeeRows\":3,\"displayClosed\":true,\"directToStoreVisible\":true,\"vendorShipmentsVisible\":false,\"notificationsOpen\":true}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://merchant-retail.reui.io/home?q=Coffee&category=coffee",
+            "bridgeSnapshotChars": 7320,
+            "abortedRequests": []
+          },
+          {
+            "library": "ReUI Merchant dashboard",
+            "tools": "hybrid",
+            "calls": 6,
+            "chars": 30949,
+            "seconds": 19.845,
+            "tokens": 64020,
+            "cost": 0.08063100000000001,
+            "seen": 30954,
+            "correct": false,
+            "detail": "{\"category\":\"Coffee\",\"search\":\"Coffee\",\"query\":\"Coffee\",\"rowsPerPage\":\"10\",\"period\":\"Last month\",\"rows\":3,\"coffeeRows\":3,\"displayClosed\":true,\"directToStoreVisible\":true,\"vendorShipmentsVisible\":false,\"notificationsOpen\":false}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://merchant-retail.reui.io/home?q=Coffee&category=coffee",
+            "bridgeSnapshotChars": 7320,
+            "ariaSnapshotChars": 26099,
+            "abortedRequests": []
+          }
+        ]
+      ],
+      "medians": [
+        {
+          "library": "ReUI Merchant dashboard",
+          "tools": "browser-full",
+          "calls": 12,
+          "chars": 262197,
+          "seconds": 30.198,
+          "tokens": 660601,
+          "cost": 0.535306,
+          "seen": 262202,
+          "correct": "0/3"
+        },
+        {
+          "library": "ReUI Merchant dashboard",
+          "tools": "browser",
+          "calls": 14,
+          "chars": 323355,
+          "seconds": 31.715,
+          "tokens": 189243,
+          "cost": 0.11018630000000001,
+          "seen": 32470,
+          "correct": "3/3"
+        },
+        {
+          "library": "ReUI Merchant dashboard",
+          "tools": "bridge",
+          "calls": 7,
+          "chars": 11890,
+          "seconds": 23.555,
+          "tokens": 56891,
+          "cost": 0.06101930000000001,
+          "seen": 11895,
+          "correct": "3/3"
+        },
+        {
+          "library": "ReUI Merchant dashboard",
+          "tools": "hybrid",
+          "calls": 6,
+          "chars": 30949,
+          "seconds": 20.126,
+          "tokens": 64020,
+          "cost": 0.08063100000000001,
+          "seen": 30954,
+          "correct": "0/3"
+        }
+      ]
+    }
+  ]
+}

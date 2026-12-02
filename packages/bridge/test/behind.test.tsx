@@ -4,6 +4,7 @@ import { Collapsible } from "@base-ui/react/collapsible"
 import { Dialog } from "@base-ui/react/dialog"
 import { Menu } from "@base-ui/react/menu"
 import { Popover } from "@base-ui/react/popover"
+import { Switch } from "@base-ui/react/switch"
 import { Tabs } from "@base-ui/react/tabs"
 import { useState } from "react"
 import type { Allow } from "../src"
@@ -945,6 +946,44 @@ test("includes only the first eight labels per visited place in a miss outline",
   expect(result.error?.message).toContain(
     "Behind what is closed: Full: Choice 1, Choice 2, Choice 3, Choice 4, Choice 5, Choice 6, Choice 7, Choice 8 and 2 more.",
   )
+})
+
+test("includes a duplicate label in the miss outline when a section adds another control", async () => {
+  mount(<>
+    <label><Switch.Root /> Email</label>
+    <Accordion.Root><Accordion.Item>
+      <Accordion.Header><Accordion.Trigger>Marketing</Accordion.Trigger></Accordion.Header>
+      <Accordion.Panel><label><Switch.Root /> Email</label></Accordion.Panel>
+    </Accordion.Item></Accordion.Root>
+  </>)
+  const result = await createAgent().act({ steps: [{ ref: "Marketing emails", action: "setChecked", args: [true] }] })
+  expect(result).toMatchObject({
+    ok: false, error: { message: expect.stringContaining("Behind what is closed: Marketing: Email.") },
+  })
+})
+
+test("omits already visible labels from a miss outline when opening sections remounts rows", async () => {
+  function Catalog() {
+    const [filter, setFilter] = useState("All")
+    return <>
+      <Accordion.Root<string> aria-label="Model filters" onValueChange={items => setFilter(items[0] ?? "All")}>
+        <Section name="Prompt pricing" />
+        <Section name="Series"><button>GPT</button></Section>
+      </Accordion.Root>
+      <ul key={filter}><li>{filter} model <button>Pin model</button></li></ul>
+    </>
+  }
+  mount(<Catalog />)
+  const agent = createAgent()
+  const result = await agent.act({ steps: [{ ref: "Sort", action: "setValue", args: ["Lowest pricing"] }] })
+  expect(result.error?.message).toBe(
+    'No component "Sort" on the page. Its labels: Model filters, Pin model. Behind what is closed: Series: GPT.',
+  )
+  await expect(agent.query({ closed: true, kind: "button", text: "Pin model" })).resolves.toMatchObject([
+    { label: "Pin model", row: "All model" },
+    { label: "Pin model", row: "Prompt pricing model", offPage: true, section: "Prompt pricing" },
+    { label: "Pin model", row: "Series model", offPage: true, section: "Series" },
+  ])
 })
 
 function manyPlaces() {

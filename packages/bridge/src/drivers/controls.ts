@@ -1,0 +1,21 @@
+import { accordion } from "./accordion"
+import { number } from "./number"
+import { slider } from "./slider"
+import { combobox } from "./combobox"
+import { collapsible } from "./collapsible"
+import { dialog } from "./dialog"
+import { navigationMenu } from "./navigation-menu"
+import { menu } from "./menu"
+import { nativeRadio } from "./native-radio"
+import { nativeSelect } from "./native-select"
+import { nativeToggle } from "./native-toggle"
+import { radio } from "./radio"
+import { select } from "./select"
+import { tabs } from "./tabs"
+import { text } from "./text"
+import { toggle } from "./toggle"
+
+export type Kind = "input" | "textarea" | "select" | "switch" | "checkbox" | "radio" | "tabs"
+  | "number-input" | "slider" | "combobox" | "accordion" | "collapsible" | "menu" | "dialog" | "alert-dialog" | "button" | "link" | "navigation-menu"
+
+export const controls = [select, tabs, accordion, radio, nativeRadio, toggle, nativeToggle, nativeSelect, number, slider, combobox, text, navigationMenu, collapsible, menu, dialog]

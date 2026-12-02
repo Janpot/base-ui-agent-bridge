@@ -1,6 +1,9 @@
+import { useState } from "react"
+import type { MouseEvent } from "react"
 import { expect, test, vi } from "vitest"
 import { Menu } from "@base-ui/react/menu"
 import { Accordion } from "@base-ui/react/accordion"
+import { NavigationMenu } from "@base-ui/react/navigation-menu"
 import { Tabs } from "@base-ui/react/tabs"
 import { createAgent } from "../src"
 import { frames, until } from "../src/dom"
@@ -541,6 +544,48 @@ test("a standalone button with no matching press text leaves setValue to the sea
   expect(button).not.toHaveBeenCalled()
 })
 
+test.each([false, true])("sets the live search field without entering or leaving a NavigationMenu (active: %s)", async active => {
+  const search = vi.fn()
+  const navigate = vi.fn()
+  const changed = vi.fn()
+  function Catalog() {
+    const [left, setLeft] = useState(false)
+    return <>
+      <button aria-label="Search" onClick={search}>Search ⌘ K</button>
+      <NavigationMenu.Root defaultValue={active ? "rankings" : null} onValueChange={changed}>
+        <NavigationMenu.List style={{ display: "flex", gap: 120 }}>
+          <NavigationMenu.Item value="rankings">
+            <NavigationMenu.Trigger nativeButton={false} render={<a href="/rankings" onClick={event => {
+              event.preventDefault()
+              navigate()
+              setLeft(true)
+            }} />}>Rankings</NavigationMenu.Trigger>
+            <NavigationMenu.Content>Ranking links</NavigationMenu.Content>
+          </NavigationMenu.Item>
+          <NavigationMenu.Item value="docs">
+            <NavigationMenu.Trigger>Docs</NavigationMenu.Trigger>
+            <NavigationMenu.Content>Documentation links</NavigationMenu.Content>
+          </NavigationMenu.Item>
+        </NavigationMenu.List>
+        <NavigationMenu.Portal><NavigationMenu.Positioner><NavigationMenu.Popup>
+          <NavigationMenu.Viewport />
+        </NavigationMenu.Popup></NavigationMenu.Positioner></NavigationMenu.Portal>
+      </NavigationMenu.Root>
+      {!left && <input placeholder="Search models..." />}
+    </>
+  }
+  const root = mount(<Catalog />)
+  const result = await createAgent().act({ steps: [{ ref: "Search", action: "setValue", args: ["vision"] }] })
+  expect(result.error).toBeUndefined()
+  expect(result.ok).toBe(true)
+  expect(get(root, "input")).toHaveProperty("value", "vision")
+  expect(search).not.toHaveBeenCalled()
+  expect(navigate).not.toHaveBeenCalled()
+  expect(changed).not.toHaveBeenCalled()
+  expect(get(root, "button[data-base-ui-navigation-menu-trigger]").getAttribute("aria-expanded")).toBe("false")
+  expect(get(root, 'a[href="/rankings"]').getAttribute("aria-expanded")).toBe(String(active))
+})
+
 test("expect resolves whole words of a component label and requires a complete section name", async () => {
   html('<section aria-label="Account settings"><input aria-label="Work email" value="team@example.com"></section>')
   const agent = createAgent()
@@ -559,6 +604,113 @@ test("query within retains the exact label when another control shares its row",
   expect(await createAgent().query({ within: "Remove" })).toMatchObject([{ ref: "c2" }])
 })
 
+test.each([
+  ["Export guide", true, false],
+  ["Export", true, true],
+  ["Export guide", false, true],
+])("resolves %s relative to a closed tab's Export button (button: %s)", async (label, hasButton, followsLink) => {
+  const exported = vi.fn()
+  const followed = vi.fn((event: MouseEvent) => event.preventDefault())
+  mount(<><Tabs.Root defaultValue="general">
+    <Tabs.List aria-label="Sections"><Tabs.Tab value="general">General</Tabs.Tab><Tabs.Tab value="data">Data</Tabs.Tab></Tabs.List>
+    <Tabs.Panel value="general">General panel</Tabs.Panel>
+    <Tabs.Panel value="data">{hasButton && <button onClick={exported}>Export</button>}</Tabs.Panel>
+  </Tabs.Root><a href="#export-guide" onClick={followed}>{label}</a></>)
+  await expect(createAgent().act({ steps: [{ ref: "Export", action: "press" }] })).resolves.toMatchObject({ ok: true })
+  expect(followed).toHaveBeenCalledTimes(Number(followsLink))
+  expect(exported).toHaveBeenCalledTimes(Number(!followsLink))
+})
+
+test.each([false, true])("prefers a revealed tab item to an exact link in another panel (control: %s)", async hasControl => {
+  const followed = vi.fn((event: MouseEvent) => event.preventDefault())
+  const selected = vi.fn()
+  mount(<Tabs.Root defaultValue="general">
+    <Tabs.List aria-label="Sections">
+      <Tabs.Tab value="general">General</Tabs.Tab><Tabs.Tab value="link">Guide</Tabs.Tab><Tabs.Tab value="controls">Controls</Tabs.Tab>
+    </Tabs.List>
+    <Tabs.Panel value="general">General panel</Tabs.Panel>
+    <Tabs.Panel value="link"><a href="#export-guide" onClick={followed}>Export</a></Tabs.Panel>
+    <Tabs.Panel value="controls">{hasControl && <Tabs.Root defaultValue="import" onValueChange={selected}>
+      <Tabs.List aria-label="Data"><Tabs.Tab value="import">Import</Tabs.Tab><Tabs.Tab value="export">Export data</Tabs.Tab></Tabs.List>
+    </Tabs.Root>}</Tabs.Panel>
+  </Tabs.Root>)
+  await expect(createAgent().act({ steps: [{ ref: "Export", action: "press" }] })).resolves.toMatchObject({ ok: true })
+  expect(followed).toHaveBeenCalledTimes(Number(!hasControl))
+  if (hasControl) expect(selected).toHaveBeenLastCalledWith("export", expect.any(Object))
+})
+
+test("prefers an exact revealed popup button to a revealed link", async () => {
+  const exported = vi.fn()
+  const followed = vi.fn((event: MouseEvent) => event.preventDefault())
+  mount(<Tabs.Root defaultValue="general">
+    <Tabs.List aria-label="Sections"><Tabs.Tab value="general">General</Tabs.Tab><Tabs.Tab value="data">Data</Tabs.Tab></Tabs.List>
+    <Tabs.Panel value="general">General panel</Tabs.Panel>
+    <Tabs.Panel value="data">
+      <div role="dialog" aria-label="Tools"><button onClick={exported}>Export</button></div>
+      <a href="#export" onClick={followed}>Export</a>
+    </Tabs.Panel>
+  </Tabs.Root>)
+  await expect(createAgent().act({ steps: [{ ref: "Export", action: "press" }] })).resolves.toMatchObject({ ok: true })
+  expect(exported).toHaveBeenCalledOnce()
+  expect(followed).not.toHaveBeenCalled()
+})
+
+test.each(["Settings advanced guide", "Settings"])("finishes a named tab's item lookup before considering %s", async label => {
+  const follow = vi.fn((event: MouseEvent) => event.preventDefault())
+  const selected = vi.fn()
+  mount(<Tabs.Root defaultValue="settings">
+    <Tabs.List aria-label="Main"><Tabs.Tab value="settings">Settings</Tabs.Tab></Tabs.List>
+    <Tabs.Panel value="settings"><Tabs.Root defaultValue="basic" onValueChange={selected}>
+      <Tabs.List aria-label="Detail tabs"><Tabs.Tab value="basic">Basic</Tabs.Tab><Tabs.Tab value="advanced">Advanced</Tabs.Tab></Tabs.List>
+    </Tabs.Root></Tabs.Panel>
+    <a href="#settings-guide" onClick={follow}>{label}</a>
+  </Tabs.Root>)
+  await expect(createAgent().act({ steps: [{ ref: "Settings", action: "press", args: ["Advanced"] }] })).resolves.toMatchObject({ ok: true })
+  expect(selected).toHaveBeenLastCalledWith("advanced", expect.any(Object))
+  expect(follow).not.toHaveBeenCalled()
+})
+
+test("refuses a partial link match when another matching link is behind a tab", async () => {
+  const followed = vi.fn((event: MouseEvent) => event.preventDefault())
+  mount(<Tabs.Root defaultValue="general">
+    <Tabs.List aria-label="Sections"><Tabs.Tab value="general">General</Tabs.Tab><Tabs.Tab value="data">Data</Tabs.Tab></Tabs.List>
+    <Tabs.Panel value="general" aria-label="General"><a href="#summary" onClick={followed}>Export summary</a></Tabs.Panel>
+    <Tabs.Panel value="data" aria-label="Data"><a href="#guide" onClick={followed}>Export guide</a></Tabs.Panel>
+  </Tabs.Root>)
+  const agent = createAgent()
+  await expect(agent.act({ steps: [{ ref: "Export", action: "press" }] })).resolves.toMatchObject({
+    ok: false, error: { message: expect.stringContaining("names 2 components") },
+  })
+  expect(followed).not.toHaveBeenCalled()
+  await expect(agent.act({ steps: [{ ref: "Data > Export", action: "press" }] })).resolves.toMatchObject({ ok: true })
+  expect(followed).toHaveBeenCalledOnce()
+})
+
+test("resolves a live link ref before a control with that label", async () => {
+  const root = html('<a href="#guide">Guide</a><button>L1</button>')
+  const followed = vi.fn((event: Event) => event.preventDefault())
+  const pressed = vi.fn()
+  get(root, "a").onclick = followed
+  get(root, "button").onclick = pressed
+  const agent = createAgent()
+  expect(await agent.query({ kind: "link" })).toMatchObject([{ ref: "l1" }])
+  await expect(agent.act({ steps: [{ ref: "l1", action: "press" }] })).resolves.toMatchObject({ ok: true, steps: [{ ref: "l1" }] })
+  expect(followed).toHaveBeenCalledOnce()
+  expect(pressed).not.toHaveBeenCalled()
+})
+
+test("ignores same-named links when resolving a closed popup owner", async () => {
+  const saved = vi.fn()
+  mount(<>
+    <Menu.Root><Menu.Trigger>Account</Menu.Trigger>
+      <Menu.Portal><Menu.Positioner><Menu.Popup><Menu.Item onClick={saved}>Save</Menu.Item></Menu.Popup></Menu.Positioner></Menu.Portal>
+    </Menu.Root>
+    <a href="#first">Account</a><a href="#second">Account</a>
+  </>)
+  await expect(createAgent().act({ steps: [{ ref: "Account > Save", action: "press" }] })).resolves.toMatchObject({ ok: true })
+  expect(saved).toHaveBeenCalledOnce()
+})
+
 
 test("scoped lookup uses whole words of a component label inside an exact owner", async () => {
   html('<div role="dialog" aria-label="Details"><input aria-label="Work email" value="old"></div>')
@@ -569,4 +721,21 @@ test("scoped lookup uses whole words of a component label inside an exact owner"
   expect((await agent.act({ steps: [{ ...check, ref: "Details > Email" }] })).ok).toBe(true)
   expect((await agent.act({ steps: [{ ...check, ref: "Details > Work email" }] })).ok).toBe(true)
   expect((await agent.act({ steps: [{ ref: "Details > Email", action: "setValue", args: ["new"] }] })).ok).toBe(true)
+})
+
+test("presses a link that a closed tab reveals inside an open dialog that already has a button", async () => {
+  const followed = vi.fn((event: { preventDefault(): void }) => event.preventDefault())
+  const closed = vi.fn()
+  mount(<div role="dialog" aria-label="Help">
+    <button onClick={closed}>Close</button>
+    <Tabs.Root defaultValue="general">
+      <Tabs.List aria-label="Topics"><Tabs.Tab value="general">General</Tabs.Tab><Tabs.Tab value="more">More</Tabs.Tab></Tabs.List>
+      <Tabs.Panel value="general">General help</Tabs.Panel>
+      <Tabs.Panel value="more"><a href="#guide" onClick={followed}>Guide</a></Tabs.Panel>
+    </Tabs.Root>
+  </div>)
+  const result = await createAgent().act({ steps: [{ ref: "Guide", action: "press" }] })
+  expect(result).toMatchObject({ ok: true, steps: [{ result: expect.stringContaining('Pressed "Guide"') }] })
+  expect(followed).toHaveBeenCalledOnce()
+  expect(closed).not.toHaveBeenCalled()
 })

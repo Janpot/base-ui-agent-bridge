@@ -56,7 +56,6 @@ export default {
     ],
   },
   limits: [
-    "Hue setValue(220) in the open color picker returns No component Hue for its visible slider.",
     "Hex color with alpha setValue updates the draft field and leaves the displayed token color unchanged.",
     "Export setOpen(true) on the unedited theme reports that the disabled dialog takes no actions.",
   ],

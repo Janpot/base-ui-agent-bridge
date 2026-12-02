@@ -114,6 +114,107 @@ test.each([50, 51])("paginates %s matching items after filtering, with an exact 
   }])
 })
 
+test("counts links in unfiltered listings and queries them by kind and name", async () => {
+  html(`<a href="#details" aria-label="Read details">Details</a>
+    <a href="#hidden" hidden>Hidden link</a>
+    <a href="#private" data-agent-hidden>Private link</a>
+    <a href="#button" role="button">Action</a>
+    <span role="link" aria-label="Help desk">Help</span><button>Apply</button>`)
+  const agent = createAgent()
+  const links = { ref: "links", component: "links", more: 2, use: "query", actions: [] }
+  const compact = [
+    { ref: "c1", component: "button", label: "Action", actions: ["press"] },
+    { ref: "c2", component: "button", label: "Apply", actions: ["press"] },
+    links,
+  ]
+  expect(agent.snapshot()).toEqual(compact)
+  expect(await agent.query({ closed: true })).toEqual(compact)
+  const details = { ref: "l1", component: "link", label: "Read details", actions: ["press"] }
+  const help = { ref: "l2", component: "link", label: "Help desk", actions: ["press"] }
+  expect(await agent.query({ kind: "link" })).toEqual([details, help])
+  expect(await agent.query({ text: "details" })).toEqual([details])
+  expect(await agent.query({ text: "det" })).toEqual([])
+})
+
+test("counts hundreds of links without using the control cap or shifting control refs", async () => {
+  const root = html(`${'<a href="#help">Help</a>'.repeat(120)}${'<button>Apply</button>'.repeat(101)}`)
+  const agent = createAgent()
+  const snapshot = agent.snapshot()
+  expect(snapshot.slice(0, 100).map(entry => entry.ref)).toEqual(Array.from({ length: 100 }, (_, i) => `c${i + 1}`))
+  expect(snapshot.slice(100)).toEqual([more(1), { ref: "links", component: "links", more: 120, use: "query", actions: [] }])
+  expect(await agent.query({ kind: "link" })).toMatchObject([
+    ...Array.from({ length: 100 }, () => ({ component: "link" })), more(20),
+  ])
+  root.insertAdjacentHTML("afterbegin", '<a href="#late">Late link</a>')
+  expect(agent.snapshot()[0]).toMatchObject({ ref: "c1", component: "button" })
+})
+
+test("keeps live and revealed controls ahead of matching links under the text query cap", async () => {
+  html(Array.from({ length: 100 }, (_, i) => `<a href="#item${i}">Catalog ${i}</a>`).join("") +
+    "<button>Catalog settings</button>")
+  mount(<Tabs.Root defaultValue="general">
+    <Tabs.List aria-label="Sections"><Tabs.Tab value="general">General</Tabs.Tab><Tabs.Tab value="data">Data</Tabs.Tab></Tabs.List>
+    <Tabs.Panel value="general">General panel</Tabs.Panel>
+    <Tabs.Panel value="data"><button>Catalog export</button></Tabs.Panel>
+  </Tabs.Root>)
+  const agent = createAgent()
+  expect(await agent.query({ text: "Catalog" })).toMatchObject([
+    { component: "button", label: "Catalog settings" },
+    ...Array.from({ length: 99 }, () => ({ component: "link" })), more(1),
+  ])
+  expect(await agent.query({ text: "Catalog", closed: true })).toMatchObject([
+    { component: "button", label: "Catalog settings" },
+    { component: "button", label: "Catalog export", offPage: true },
+    ...Array.from({ length: 98 }, () => ({ component: "link" })), more(2),
+  ])
+})
+
+test("closed queries list buttons a closed tab adds to an already listed dialog", async () => {
+  mount(<div role="dialog" aria-label="Help"><button>Close</button>
+    <Tabs.Root defaultValue="general">
+      <Tabs.List aria-label="Topics"><Tabs.Tab value="general">General</Tabs.Tab><Tabs.Tab value="more">More</Tabs.Tab></Tabs.List>
+      <Tabs.Panel value="general">Summary</Tabs.Panel>
+      <Tabs.Panel value="more"><a href="#guide">Guide</a><button type="button">Print</button></Tabs.Panel>
+    </Tabs.Root>
+  </div>)
+  const agent = createAgent()
+  const revealed = { component: "dialog", label: "Help", section: "More", offPage: true, actions: [], buttons: ["Guide", "Print"] }
+  expect(await agent.query({ closed: true })).toContainEqual(expect.objectContaining(revealed))
+  expect(await agent.query({ text: "Guide", closed: true })).toMatchObject([revealed])
+  expect(await agent.query({ kind: "link", closed: true })).toEqual([])
+  expect(agent.snapshot()).toMatchObject([{ label: "Help", buttons: ["Close"] }, { label: "Topics", value: "General" }, { component: "closed" }])
+})
+
+test("closed queries avoid repeating popup buttons when a tab stays open", async () => {
+  const root = mount(<div role="dialog" aria-label="Help">
+    <Tabs.Root defaultValue="general" onValueChange={value => {
+      if (value === "more") get(root, "#general").setAttribute("data-agent-confirm", "Stay on More")
+    }}>
+      <Tabs.List><Tabs.Tab value="general" id="general">General</Tabs.Tab><Tabs.Tab value="more">More</Tabs.Tab></Tabs.List>
+      <Tabs.Panel value="general">Summary</Tabs.Panel>
+      <Tabs.Panel value="more"><a href="#guide">Guide</a></Tabs.Panel>
+    </Tabs.Root>
+  </div>)
+  const result = await createAgent().query({ closed: true })
+  expect(result).toContainEqual(expect.objectContaining({ label: "Help", buttons: ["Guide"] }))
+  expect(result).not.toContainEqual(expect.objectContaining({ label: "Help", offPage: true }))
+})
+
+test("closed queries omit discovered buttons if their owner becomes secret during restoration", async () => {
+  const root = mount(<div role="dialog" aria-label="Help">
+    <Tabs.Root defaultValue="general" onValueChange={value => {
+      if (value === "general") get(root, "[role=dialog]").setAttribute("data-agent-secret", "")
+    }}>
+      <Tabs.List><Tabs.Tab value="general">General</Tabs.Tab><Tabs.Tab value="more">More</Tabs.Tab></Tabs.List>
+      <Tabs.Panel value="general">Summary</Tabs.Panel>
+      <Tabs.Panel value="more"><a href="#guide">Private guide</a></Tabs.Panel>
+    </Tabs.Root>
+  </div>)
+  const result = await createAgent().query({ closed: true })
+  expect(result).toContainEqual(expect.objectContaining({ label: "Help" }))
+  expect(JSON.stringify(result)).not.toContain("Private guide")
+})
+
 test.each([{}, { closed: false }, { text: "", kind: "", within: "" }])("returns a shape error for an empty search %j", async input => {
   expect(await createAgent().query(input)).toEqual({
     error: "query takes text, within, kind or closed. snapshot lists what is on the page.",

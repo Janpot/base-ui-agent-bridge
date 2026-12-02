@@ -15,8 +15,16 @@ const { values: flags, positionals: files } = parseArgs({
     runs: { type: "string", default: "1" },
     headless: { type: "boolean", default: false },
     out: { type: "string" },
+    // browser: filtered through the shell. browser-full: every result whole in context. bridge: the bridge.
+    // hybrid: the bridge's tools and the browser-full tools together.
+    arms: { type: "string", default: "browser,bridge" },
   },
 })
+const armNames = flags.arms.split(",")
+if (armNames.some((name) => !["browser", "browser-full", "bridge", "hybrid"].includes(name))) {
+  console.error("--arms takes browser, browser-full, bridge and hybrid, separated by commas.")
+  process.exit(1)
+}
 const runs = Number(flags.runs)
 if (!files.length || !Number.isSafeInteger(runs) || runs < 1) {
   console.error("Usage: node sites/bench.mjs sites/<id>.mjs [more modules…] [--runs 3] [--model sonnet] [--headless] [--out <dir>]")
@@ -113,7 +121,8 @@ async function guardOrigin(page, origin, abortedRequests, stopRun, stopRound) {
 }
 
 async function operate(site, tools, round, roundAbort) {
-  const bridge = tools === "bridge"
+  const hybrid = tools === "hybrid"
+  const bridge = tools === "bridge" || hybrid
   const origin = new URL(site.url).origin
   const initScript = bridge ? `
     if (window === window.top && location.origin === ${JSON.stringify(origin)}) {
@@ -137,13 +146,15 @@ async function operate(site, tools, round, roundAbort) {
     }
     await guardOrigin(page, origin, abortedRequests, (reason) => abort.abort(new Error(reason)), stopRound)
     const browserCommands = browserTools(page)
-    const snapshotSize = bridge
-      ? { bridgeSnapshotChars: await page.evaluate(() =>
-          JSON.stringify(window.__bridge.createAgent().snapshot()).length
-        ) }
-      : { ariaSnapshotChars: (await browserCommands.snapshot()).length }
+    const snapshotSize = {
+      ...(bridge && { bridgeSnapshotChars: await page.evaluate(() =>
+        JSON.stringify(window.__bridge.createAgent().snapshot()).length
+      ) }),
+      ...((!bridge || hybrid) && { ariaSnapshotChars: (await browserCommands.snapshot()).length }),
+    }
     const described = bridge ? await page.evaluate(() => window.__bridge.agentTools) : null
-    const available = described ? agentTools(page, described) : browserCommands
+    const prefixed = Object.fromEntries(Object.entries(browserCommands).map(([name, run]) => [`browser_${name}`, run]))
+    const available = described ? { ...agentTools(page, described), ...(hybrid && prefixed) } : browserCommands
     server = await serveTools({
       available,
       token,
@@ -162,8 +173,14 @@ async function operate(site, tools, round, roundAbort) {
     const started = Date.now()
     const result = signal.aborted ? {} : await runTask(claude, {
       port: server.port, tools: described, task: site.task, token, signal, stream: true, filters: true,
+      direct: tools === "browser-full" || hybrid,
     })
-    run = { started, ended: Date.now(), result, finalUrl: page.url(), ...snapshotSize }
+    // An agent that finishes without calling done still left the page in some state: record it, apart from `correct`.
+    let endState
+    if (!stats.done && !signal.aborted) {
+      endState = await site.check(page).catch(() => ({ correct: false, detail: "The site check threw an error." }))
+    }
+    run = { started, ended: Date.now(), result, finalUrl: page.url(), ...snapshotSize, ...(endState && { endState }) }
   } finally {
     const closed = server?.close()
     await browser.close()
@@ -192,7 +209,7 @@ async function operate(site, tools, round, roundAbort) {
 const results = { date, model: flags.model, headless: flags.headless, commit, dirty, sites: [] }
 try {
   for (const site of sites) {
-    const arms = ["browser", "bridge"].map((tools) => ({ library: site.name, tools }))
+    const arms = armNames.map((tools) => ({ library: site.name, tools }))
     const rounds = []
     const entry = { id: site.id, name: site.name, url: site.url, rounds, medians: [] }
     results.sites.push(entry)

@@ -1,6 +1,8 @@
 // Adapted from UI SDK page/observe/marks.ts and page/observe/registry.ts at b5468c6.
 const portalSelector = "[data-base-ui-portal]"
-const ownerSelector = '[aria-haspopup="menu"]:not([role^=menuitem]), [aria-haspopup="dialog"], button[role=combobox][aria-haspopup=listbox]'
+export const menuTrigger = '[aria-haspopup=menu]:not([role^=menuitem]),[role=menubar] > [role=menuitem][aria-haspopup=menu]'
+export const navigationTrigger = "[data-base-ui-navigation-menu-trigger]"
+const ownerSelector = `${menuTrigger},${navigationTrigger},[aria-haspopup=dialog],[role=combobox][aria-haspopup=listbox]`
 // The hidden companion follows the rendered OTPField root, which can wrap the group.
 const otpRoot = ':has(+ input[type=text][aria-hidden=true][tabindex="-1"][minlength][maxlength])'
 export const portalOf = (el: Element) => el.closest(portalSelector)
@@ -10,17 +12,20 @@ export const byLinks = (el: Element, attr: string) =>
 export class Marks {
   private readonly owners = new Map<Element, HTMLElement | null>()
   readonly privateNodes = new Set<Element>()
+  readonly privateParts = new Set<Element>()
 
-  constructor(doc: Document) {
-    const menus = [...doc.querySelectorAll<HTMLElement>('[role=menu][aria-labelledby]')]
-    for (const trigger of doc.querySelectorAll<HTMLElement>(ownerSelector)) {
+  constructor(candidates: HTMLElement[]) {
+    const menus = candidates.filter(el => el.matches('[role=menu][aria-labelledby]'))
+    for (const trigger of candidates) {
+      if (!trigger.matches(ownerSelector)) continue
       const links = byLinks(trigger, "aria-controls")
       if (trigger.id && trigger.getAttribute("aria-haspopup") === "menu") {
         links.push(...menus.filter(menu => byLinks(menu, "aria-labelledby").includes(trigger)))
       }
       for (const popup of links) {
         const portal = portalOf(popup)
-        if (!portal || portal.contains(trigger) || !popup.closest('[role=menu],[role=listbox],[role=dialog],[role=alertdialog],dialog[open]')) continue
+        if (!portal || portal.contains(trigger) || (!trigger.matches(navigationTrigger) &&
+          !popup.closest('[role=menu],[role=listbox],[role=dialog],[role=alertdialog],dialog[open]'))) continue
         this.owners.set(portal, this.owners.has(portal) && this.owners.get(portal) !== trigger ? null : trigger)
       }
     }
@@ -63,15 +68,18 @@ export class Marks {
   }
 
   privateText(el: Element) {
-    return this.privateNodes.has(el) || !!this.marked(el, "data-agent-secret")
+    return this.privateNodes.has(el) || this.privateParts.has(el) || !!this.marked(el, "data-agent-secret")
+  }
+
+  protectText(el: Element) {
+    if (this.privateNodes.has(el)) return
+    this.privateNodes.add(el)
+    for (const child of el.querySelectorAll("*")) this.privateNodes.add(child)
   }
 
   protect(el: Element) {
     for (const attr of ["aria-describedby", "aria-errormessage"]) {
-      for (const link of byLinks(el, attr)) {
-        this.privateNodes.add(link)
-        for (const child of link.querySelectorAll("*")) this.privateNodes.add(child)
-      }
+      for (const link of byLinks(el, attr)) this.protectText(link)
     }
   }
 

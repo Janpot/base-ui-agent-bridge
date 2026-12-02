@@ -85,6 +85,8 @@ export const disabled = (entry: Entry, label?: string) =>
 export const unsupported = (entry: Entry, action: string, actions = entry.actions) =>
   `${entry.found.kind} ${entry.ref} takes no ${action} now. It takes: ${actions.join(", ") || "nothing"}.` // 2504
 export const forbiddenCheck = (entry: Entry) => `${nameOf(entry)} is private, so expect can't check it.` // 2361
+export const unreadableValue = (entry: Entry, closed: boolean) =>
+  `${nameOf(entry)} has a value that can't be read now.${closed ? " Open it first." : ""}`
 export const expectMismatch = (entry: Entry, now: unknown, asked: unknown) =>
   `${nameOf(entry)} is ${JSON.stringify(now ?? null)}, not ${JSON.stringify(asked)}.` // 2370
 export const noTake = (entry: Entry, action: string, now: unknown, changedNothing = false) =>
@@ -96,6 +98,8 @@ export const wrongTake = (entry: Entry, action: string, now: unknown, asked: unk
     `${action} on ${nameOf(entry)} took ${JSON.stringify(now)}, not ${JSON.stringify(asked)}. It is ${JSON.stringify(now)} now.` // 3243
 const privateArg = (entry: Entry, arg: unknown) => entry.secret ? "[redacted]" : arg
 export const textType = (entry: Entry, arg: unknown) => `setValue on ${nameOf(entry)} takes text, not ${quoted(privateArg(entry, arg))}.` // 2574
+export const numberType = (entry: Entry, arg: unknown, count = 1) =>
+  `setValue on ${nameOf(entry)} takes ${count === 1 ? "a number" : `a list of ${count} numbers`}, not ${quoted(privateArg(entry, arg))}.`
 export const maxLength = (entry: Entry, max: number, length: number) =>
   `setValue on ${nameOf(entry)} takes at most ${max} characters, not ${length}.` // 2585
 export const boolType = (entry: Entry, action: string, arg: unknown) =>
@@ -103,6 +107,7 @@ export const boolType = (entry: Entry, action: string, arg: unknown) =>
 export const onlyItem = (entry: Entry, action: string) => `${action} on ${nameOf(entry)} takes one item, not a list.` // 2520, 2667
 export const itemRequired = (entry: Entry, action: string) =>
   `${action} on ${nameOf(entry)} takes one of its items${entry.secret ? "" : `: ${entry.items?.map(item => item.label).join(", ") || "none"}`}.` // 2514
+export const itemStillOpen = (entry: Entry, label: string) => ` "${privateArg(entry, label)}" is still open.`
 export const noItem = (entry: Entry, arg: unknown, items: readonly { label: string }[] | undefined = entry.items) =>
   entry.secret ? `No matching item in ${nameOf(entry)}.` :
     `No item "${String(arg)}" in ${nameOf(entry)}. Its items: ${items?.slice(0, 20).map(item => item.label).join(", ") || "none"}${(items?.length ?? 0) > 20 ? ", …" : ""}.` // 2784
@@ -117,6 +122,9 @@ export const noButton = (entry: Entry, arg: unknown, buttons: string[]) =>
     `No button "${String(arg)}" in ${entry.ref}. Buttons: ${buttons.join(", ") || "none"}.` // 1707
 export const pressed = (ref: string, label: string, opened: boolean, closed: boolean) =>
   `Pressed "${label}"${opened ? `, after opening ${ref}` : ""}.${closed ? ` ${ref} is closed now.` : ""}` // 3311–3349
+export const leavesPage = (entry: Entry, label: string) => `"${privateArg(entry, label)}" leaves this page. Ask the person to open it.`
+export const stepLeavesPage = "This step tried to leave the page. Ask the person to open the destination."
+export const partialNavigation = " Part of this step already ran and was left in place."
 export const cancelled = (ref: string, action: string) => `${action} on ${ref} was cancelled.` // 3442
 export const changing = (ref: string) => `${ref} kept changing while it was being approved.` // 3071
 export const needsPerson = (step: AgentAction, what: string) => `Needs a person: "${step.confirm}". Ask them to ${what} themselves.` // 2433
@@ -146,22 +154,25 @@ export function ambiguous(ref: string, entries: Entry[], labels: string[]) {
   return `"${ref}" names ${entries.length} components: ${labels.join(", ")}. Use a ref${section ? `, or put its section first, like "${section} > ${ref}"` : ""}. A page tells them apart with a word in one label the other lacks, like a verb or the row's name.` // 1313
 }
 
+const openFirst = (closed: string[]) =>
+  closed.length ? ` It may be behind one of these, which a step can open first: ${closed.join("; ")}.` : ""
+
 export function missing(ref: string, entries: Entry[], cover?: Entry, looked = false) {
   const labels = [...new Set(entries.flatMap(entry => entry.label ?? []))].slice(0, 30)
   const closed = entries.flatMap(entry => {
-    if (entry.secret) return []
+    const { panels } = entry.driver
+    if (entry.secret || !panels || (looked && !panels.explicitOnly)) return []
     const labels = entry.items?.filter(each => !each.selected).map(each => each.label)
-    return ["tabs", "accordion"].includes(entry.found.kind) && labels?.length
-      ? [`${nameOf(entry)}: ${labels.join(", ")}`] : []
+    return labels?.length ? [`${nameOf(entry)}: ${labels.join(", ")}`] : []
   })
   const buttons = cover && !cover.secret ? cover.buttons.map(each => each.label) : []
-  const closedHint = !looked && closed.length ? ` It may be behind one of these, which a step can open first: ${closed.join("; ")}.` : ""
   const buttonHint = buttons.length ? `, with the buttons ${buttons.join(", ")}` : ""
   const coverHint = cover ? ` ${nameOf(cover)} is open over the rest of the page${buttonHint}: finish it or close it before a step on what it covers.` : ""
-  return `No component "${ref}" on the page. Its labels: ${labels.join(", ") || "none"}.${closedHint}${coverHint}` // 1362–1369
+  return `No component "${ref}" on the page. Its labels: ${labels.join(", ") || "none"}.${openFirst(closed)}${coverHint}` // 1362–1369
 }
 
-export const missingIn = (name: string, place: string) => `No "${name}" in a section or tab named like "${place}".` // 2201
+export const missingIn = (name: string, place: string, closed: string[]) =>
+  `No "${name}" in a section or tab named like "${place}".${openFirst(closed)}` // 2201
 export const ambiguousPlaces = (ref: string, paths: string[][]) =>
   `"${ref}" is in ${paths.length} closed sections: ${paths.map(path => path.join(" > ")).join(", ")}. Put the one you mean first, like "${paths[0].at(-1)} > ${ref}".` // 2091–2228
 export function outline(places: { path: string; labels: string[] }[]) {
@@ -175,6 +186,9 @@ export function outline(places: { path: string; labels: string[] }[]) {
 export const queryShape = "query takes text, within, kind or closed. snapshot lists what is on the page." // 3574
 export function skippedForPopup(place: string, popup: string, restoring: boolean) {
   return `Not ${restoring ? "restored" : "searched"} while ${popup} is open: ${place}`
+}
+export function skippedForLink(place: string, link: string, restoring: boolean) {
+  return `Not ${restoring ? "restored" : "searched"}: ${place} (${link} is a link)`
 }
 export function skippedForDraft(place: string, panel: string, restoring: boolean) {
   const prefix = `Not ${restoring ? "restored" : "searched"}: ${place}`

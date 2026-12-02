@@ -1,5 +1,6 @@
+import { setItem } from "../perform"
 import { elements } from "../dom"
-import { item, required, single } from "./driver"
+import { item, radioItem, required, single } from "./driver"
 import type { Driver, Found } from "./driver"
 import type { Reader } from "../dom"
 
@@ -16,13 +17,15 @@ export const nativeRadio: Driver = {
       const input = member as HTMLInputElement
       return input.name === radio.name && input.form === radio.form && input.getRootNode() === radio.getRootNode()
     }) : [radio]
+    // The first member anchors the group even if an earlier pass claimed it.
     if (members[0] !== el) return
     let fieldset = el.closest<HTMLElement>("fieldset")
-    while (fieldset && (!fieldset.querySelector(":scope > legend") || members.some(member => !fieldset!.contains(member)))) fieldset = fieldset.parentElement?.closest("fieldset") ?? null
+    while (fieldset && (!fieldset.matches("[aria-label],[aria-labelledby],:has(> legend)") || members.some(member => !fieldset!.contains(member)))) fieldset = fieldset.parentElement?.closest("fieldset") ?? null
     return { ...single("radio", el), named: fieldset ?? undefined, members, parts: members }
   },
   read: (found, reader) => ({ value: items(found, reader).find(each => each.selected)?.value ?? null, required: found.parts.some(required) || undefined }),
   items,
   gates: () => [],
-  actions: ["setValue"],
+  actions: { setValue: setItem },
+  item: radioItem,
 }

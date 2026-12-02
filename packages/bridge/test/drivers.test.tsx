@@ -57,6 +57,45 @@ test.each(["press", "setValue"])("does not click a plain button on a mismatched 
   expect(save).not.toHaveBeenCalled()
 })
 
+test.each([true, false])("prefers a plain button on a press tie (collapsible first: %s)", async collapsibleFirst => {
+  const pressed = vi.fn(), toggled = vi.fn()
+  const collapsible = <Collapsible.Root onOpenChange={toggled}><Collapsible.Trigger>Details</Collapsible.Trigger></Collapsible.Root>
+  const button = <button onClick={pressed}>Details</button>
+  mount(<>{collapsibleFirst ? collapsible : button}{collapsibleFirst ? button : collapsible}</>)
+  await expect(act("Details", "press")).resolves.toMatchObject({ ok: true })
+  expect(pressed).toHaveBeenCalledTimes(1)
+  expect(toggled).not.toHaveBeenCalled()
+})
+
+test("pressing a collapsible with its own label toggles it", async () => {
+  const toggled = vi.fn()
+  mount(<Collapsible.Root onOpenChange={toggled}>
+    <Collapsible.Trigger>Comments &amp; Docs 2</Collapsible.Trigger>
+    <Collapsible.Panel>Notes</Collapsible.Panel>
+  </Collapsible.Root>)
+  const agent = createAgent()
+  const ref = agent.snapshot()[0].ref
+  const press = (label: string, target = ref) => agent.act({ steps: [{ ref: target, action: "press", args: [label] }] })
+  await expect(press("Comments & Docs 2")).resolves.toMatchObject({ ok: true })
+  expect(agent.snapshot()[0].open).toBe(true)
+  await expect(press("Comments & Docs", "Comments & Docs")).resolves.toMatchObject({ ok: true })
+  expect(agent.snapshot()[0].open).toBe(false)
+  await expect(press("Different section")).resolves.toMatchObject({ ok: false })
+  expect(toggled.mock.calls.map(([open]) => open)).toEqual([true, false])
+})
+
+test("refuses partial press text on an open collapsible", async () => {
+  const toggled = vi.fn(), pressed = vi.fn()
+  mount(<Collapsible.Root defaultOpen onOpenChange={toggled}>
+    <Collapsible.Trigger>Advanced settings</Collapsible.Trigger>
+    <Collapsible.Panel><button onClick={pressed}>Settings</button></Collapsible.Panel>
+  </Collapsible.Root>)
+  const result = await act("Advanced settings", "press", "Settings")
+  expect(result.error?.message).toContain('No button "Settings"')
+  expect(toggled).not.toHaveBeenCalled()
+  expect(pressed).not.toHaveBeenCalled()
+})
+
 test("reads and changes Base UI checkbox, switch, radio, tabs, accordion and collapsible", async () => {
   const calls = vi.fn(capture)
   mount(<>

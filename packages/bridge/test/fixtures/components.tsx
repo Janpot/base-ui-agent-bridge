@@ -118,8 +118,12 @@ export const components = {
   meter: () => <Meter.Root value={60}><Meter.Label>Storage used</Meter.Label><Meter.Value />
     <Meter.Track><Meter.Indicator /></Meter.Track></Meter.Root>,
   navigationMenu: (changed: Callback) => <NavigationMenu.Root<string> aria-label="Site navigation" onValueChange={changed}>
-    <NavigationMenu.List><NavigationMenu.Item value="docs"><NavigationMenu.Trigger>Documentation</NavigationMenu.Trigger>
-      <NavigationMenu.Content id="nav-content"><NavigationMenu.Link href="#reference">API reference</NavigationMenu.Link></NavigationMenu.Content>
+    <NavigationMenu.List style={{ display: "flex", gap: 240 }}><NavigationMenu.Item value="docs"><NavigationMenu.Trigger>Documentation</NavigationMenu.Trigger>
+      <NavigationMenu.Content id="nav-content"><NavigationMenu.Link href="#reference">API reference</NavigationMenu.Link>
+        <input aria-label="Search docs" />
+      </NavigationMenu.Content>
+    </NavigationMenu.Item><NavigationMenu.Item value="products"><NavigationMenu.Trigger>Products</NavigationMenu.Trigger>
+      <NavigationMenu.Content><NavigationMenu.Link href="#guide">Product guide</NavigationMenu.Link></NavigationMenu.Content>
     </NavigationMenu.Item></NavigationMenu.List>
     <NavigationMenu.Portal><NavigationMenu.Positioner><NavigationMenu.Popup style={popup}>
       <NavigationMenu.Viewport />

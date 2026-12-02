@@ -33,13 +33,12 @@ export default {
     }
   },
   golden: { steps: [
-    // The pricing cards and the calculator both have a "Pay annually" switch.
+    // Both the pricing cards and the calculator have a "Pay annually" switch.
+    // Grouping the header navigation moved the calculator switch from c28.
     { ref: "c26", action: "setChecked", args: [false] },
     { ref: "Add a seat", action: "press" },
     { ref: "Essential", action: "setValue", args: ["Advanced"] },
     { ref: "Compare all plan features", action: "setOpen", args: [true] },
   ] },
-  limits: [
-    '"Conversation volume" responds to the keyboard as a slider, but the bridge query for kind "slider" returns no controls. The exact-value textbox is separate.',
-  ],
+  limits: [],
 }

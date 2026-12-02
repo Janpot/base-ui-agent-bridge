@@ -5,3 +5,6 @@ dist/
 .DS_Store
 benchmarks/agent/results/tmp/
 coverage/
+# Copied from the repo root when the package is packed.
+packages/bridge/LICENSE
+packages/bridge/NOTICE

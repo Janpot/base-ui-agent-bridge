@@ -24,6 +24,7 @@ export class ApprovalTimeout extends Error {}
 export function asking(checks: (Allow | undefined)[], timeout: number, signal?: AbortSignal) {
   const allows = checks.filter((allow): allow is Allow => !!allow)
   return async (step: AgentAction, what: string) => {
+    // An already-aborted signal will never notify a new listener.
     if (signal?.aborted) return msg.fail(msg.cancelled(step.ref, step.action))
     if (!allows.length) {
       if (step.confirm) msg.fail(msg.needsPerson(step, what))
@@ -31,7 +32,7 @@ export function asking(checks: (Allow | undefined)[], timeout: number, signal?: 
     }
     const controller = new AbortController()
     let timer: ReturnType<typeof setTimeout> | undefined
-    let cancel: () => void = () => {}
+    let cancel!: () => void
     const cancelled = new Promise<"cancelled">(resolve => {
       cancel = () => {
         controller.abort()
