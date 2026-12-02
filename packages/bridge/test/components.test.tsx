@@ -3,6 +3,7 @@ import { Combobox } from "@base-ui/react/combobox"
 import { NumberField } from "@base-ui/react/number-field"
 import { Slider } from "@base-ui/react/slider"
 import { useState } from "react"
+import { flushSync } from "react-dom"
 import { OTPField } from "@base-ui/react/otp-field"
 import { expect, test, vi } from "vitest"
 import { createAgent } from "../src"
@@ -10,7 +11,7 @@ import { escape, until, visible } from "../src/dom"
 import { components, Notifications, Warning } from "./fixtures/components"
 import { get, html, mount } from "./fixtures/dom"
 import { Country, Modal } from "./fixtures/popups"
-import type { AgentComponent } from "../src"
+import type { AgentAction, AgentComponent } from "../src"
 
 type Agent = ReturnType<typeof createAgent>
 const act = (agent: Agent, ref: string, action: string, ...args: unknown[]) => agent.act({ steps: [{ ref, action, args }] })
@@ -164,7 +165,7 @@ test("opens a Collapsible explicitly without visiting it during query", async ()
   const changed = vi.fn()
   const root = mount(components.collapsible(changed))
   const agent = createAgent()
-  const entry = { ref: "c1", component: "collapsible", label: "More info", open: false, actions: ["setOpen", "press"] }
+  const entry = { ref: "c1", component: "collapsible", label: "More info", open: false, actions: ["setOpen"] }
   await read(agent, [entry])
   expect(changed).not.toHaveBeenCalled()
   await rejectStep(agent, 'No button "Extra" in c1. Buttons: none.', "More info", "press", "Extra")
@@ -634,11 +635,12 @@ test("accepts unmatched text only in an Autocomplete and closes the suggestions"
   expect(agent.snapshot()[1]).toMatchObject({ value: "Mango", open: false })
 })
 
-function Chips({ changed, initial = ["Apple"], secret = false, controlled, ...props }: {
+function Chips({ changed, initial = ["Apple"], secret = false, controlled, removeKey, ...props }: {
   changed: (next: string[]) => void
   initial?: string[]
   secret?: boolean
   controlled?: "veto" | "revert"
+  removeKey?: number
   disabled?: boolean
   readOnly?: boolean
 }) {
@@ -654,7 +656,7 @@ function Chips({ changed, initial = ["Apple"], secret = false, controlled, ...pr
       }} {...props}>
       <Combobox.InputGroup>
         <Combobox.Chips><Combobox.Value>{(values: string[]) => values.map(value =>
-          <Combobox.Chip key={value}>{value}<Combobox.ChipRemove aria-label={`Remove ${value}`}>×</Combobox.ChipRemove></Combobox.Chip>
+          <Combobox.Chip key={value}>{value}<Combobox.ChipRemove key={removeKey} aria-label={`Remove ${value}`}>×</Combobox.ChipRemove></Combobox.Chip>
         )}</Combobox.Value><Combobox.Input aria-label="Fruits" /></Combobox.Chips>
         <Combobox.Trigger>Show fruits</Combobox.Trigger>
       </Combobox.InputGroup>
@@ -683,6 +685,19 @@ test("replaces a chip selection, adds one chip idempotently and clears all chips
   expect(agent.snapshot()).toMatchObject([{ value: [], open: false }])
 })
 
+test.each([
+  { name: "replacement", arg: ["Pear"], values: [[], ["Pear"]] },
+  { name: "string add", arg: "Pear", values: [["Apple", "Pear"]] },
+  { name: "empty list", arg: [], values: [["Plum"], []], initial: ["Apple", "Plum"] },
+])("asks once with the sent setValue args for a chip $name", async ({ arg, values, initial }) => {
+  const changed = vi.fn(), allow = vi.fn((_step: AgentAction) => true)
+  mount(<Chips changed={changed} initial={initial} />)
+  await expect(act(createAgent({ allow }), "Fruits", "setValue", arg)).resolves.toMatchObject({ ok: true })
+  expect(allow.mock.calls.map(([{ action, args, confirm }]) => ({ action, args, confirm })))
+    .toEqual([{ action: "setValue", args: [arg], confirm: undefined }])
+  expect(changed.mock.calls.map(([value]) => value)).toEqual(values)
+})
+
 test.each(["veto", "revert"] as const)("fails a chip write on controlled %s", async controlled => {
   const changed = vi.fn()
   mount(<Chips changed={changed} controlled={controlled} />)
@@ -692,16 +707,42 @@ test.each(["veto", "revert"] as const)("fails a chip write on controlled %s", as
   expect(agent.snapshot()[0]).toMatchObject({ open: false, value: ["Apple"] })
 })
 
-test("reports the remaining chips if approval is refused partway through", async () => {
+test.each([true, false])("asks separately to remove a marked chip (allowed: %s)", async allowed => {
   const changed = vi.fn()
-  mount(<Chips changed={changed} />)
-  const allow = vi.fn().mockReturnValueOnce(true).mockReturnValueOnce(false)
+  const root = mount(<Chips changed={changed} initial={["Apple", "Plum"]} />)
+  get(root, '[aria-label="Remove Plum"]').setAttribute("data-agent-confirm", "Remove protected chip")
+  const allow = vi.fn((step: AgentAction) => !step.confirm || allowed)
   const agent = createAgent({ allow })
   const result = await act(agent, "Fruits", "setValue", ["Pear"])
-  expect(result).toMatchObject({ ok: false, error: { message: expect.stringContaining("refused") }, values: { "c1 Fruits": [] } })
-  expect(allow).toHaveBeenCalledTimes(2)
-  expect(changed.mock.calls.map(([value]) => value)).toEqual([[]])
-  expect(agent.snapshot()[0]).toMatchObject({ value: [], open: false })
+  expect(result).toMatchObject(allowed ? { ok: true, values: { "c1 Fruits": ["Pear"] } } :
+    { ok: false, error: { message: expect.stringContaining('The person said no to "Remove protected chip"') },
+      values: { "c1 Fruits": ["Plum"] } })
+  expect(allow.mock.calls.map(([{ action, args, confirm }]) => ({ action, args, confirm }))).toEqual([
+    { action: "setValue", args: [["Pear"]], confirm: undefined },
+    { action: "setValue", args: [["Pear"]], confirm: "Remove protected chip" },
+  ])
+  expect(changed.mock.calls.map(([value]) => value)).toEqual(allowed ? [["Plum"], [], ["Pear"]] : [["Plum"]])
+  expect(agent.snapshot()[0]).toMatchObject({ value: allowed ? ["Pear"] : ["Plum"], open: false })
+})
+
+test("asks again if the chip removal target changes during approval", async () => {
+  const changed = vi.fn()
+  let remountRemove!: () => void
+  function Form() {
+    const [key, setKey] = useState(0)
+    remountRemove = () => flushSync(() => setKey(1))
+    return <Chips changed={changed} removeKey={key} />
+  }
+  mount(<Form />)
+  const allow = vi.fn((_step: AgentAction) => true).mockImplementationOnce(() => {
+    remountRemove()
+    return true
+  })
+  await expect(act(createAgent({ allow }), "Fruits", "setValue", ["Pear"])).resolves.toMatchObject({ ok: true })
+  expect(allow.mock.calls.map(([{ action, args }]) => ({ action, args }))).toEqual([
+    { action: "setValue", args: [["Pear"]] }, { action: "setValue", args: [["Pear"]] },
+  ])
+  expect(changed.mock.calls.map(([value]) => value)).toEqual([[], ["Pear"]])
 })
 
 test("reads and commits a bounded NumberField and reports the clamped number", async () => {
@@ -863,7 +904,7 @@ test("commits decimals in a NumberField with a comma decimal separator", async (
 })
 
 test("selects and clears an option in a combobox with a dialog-mounted input", async () => {
-  const changed = vi.fn(), allow = vi.fn(() => true)
+  const changed = vi.fn(), allow = vi.fn((_step: AgentAction) => true)
   mount(<Combobox.Root multiple items={["Apple", "Pear"]} onValueChange={changed}>
     <Combobox.Trigger>Filters</Combobox.Trigger>
     <Combobox.Portal><Combobox.Positioner><Combobox.Popup aria-label="Filters">
@@ -877,10 +918,38 @@ test("selects and clears an option in a combobox with a dialog-mounted input", a
   expect(allow).toHaveBeenCalledTimes(1)
   expect(agent.snapshot()).toMatchObject([{ component: "combobox", label: "Filters", open: true, value: ["Pear"], items: [item("Apple"), item("Pear")] }])
   await expect(act(agent, "Filters", "setValue", [])).resolves.toMatchObject({ ok: true })
-  expect(allow).toHaveBeenCalledTimes(2)
+  expect(allow.mock.calls.map(([{ action, args }]) => ({ action, args }))).toEqual([
+    { action: "setValue", args: ["Pear"] }, { action: "setValue", args: [[]] },
+  ])
   await expect(act(agent, "Filters", "setOpen", false)).resolves.toMatchObject({ ok: true })
   expect(agent.snapshot()).toMatchObject([{ open: false, value: [] }])
   expect(changed.mock.calls.map(([value]) => value)).toEqual([["Pear"], []])
+})
+
+test("adds a visible option only once in a chipless multiple Combobox with an outside input", async () => {
+  const changed = vi.fn(), allow = vi.fn((_step: AgentAction) => true)
+  mount(<Combobox.Root multiple items={["Apple", "Pear", "Plum"]} defaultValue={["Apple"]} onValueChange={changed}>
+    <Combobox.Input aria-label="Fruits" />
+    <Combobox.Portal><Combobox.Positioner><Combobox.Popup>
+      <Combobox.List>{(name: string) => <Combobox.Item key={name} value={name}>{name}</Combobox.Item>}</Combobox.List>
+    </Combobox.Popup></Combobox.Positioner></Combobox.Portal>
+  </Combobox.Root>)
+  const agent = createAgent({ allow })
+  const attempts = []
+  for (let i = 0; i < 3; i++) {
+    const result = await act(agent, "Fruits", "setValue", "Pear")
+    attempts.push({ ok: result.ok, error: result.error, changes: changed.mock.calls.length, approvals: allow.mock.calls.length })
+  }
+  expect(attempts).toEqual([1, 2, 2].map(approvals => ({ ok: true, error: undefined, changes: 1, approvals })))
+  expect(changed.mock.calls.map(([value]) => value)).toEqual([["Apple", "Pear"]])
+  expect(allow.mock.calls.map(([{ action, args }]) => ({ action, args }))).toEqual([
+    { action: "setValue", args: ["Pear"] }, { action: "setValue", args: ["Pear"] },
+  ])
+  expect(agent.snapshot()[0]).toMatchObject({ value: ["Apple", "Pear"], open: true })
+  expect(agent.snapshot()[0].actions).toEqual(["setValue", "setOpen"])
+  await expect(act(agent, "Fruits", "setValue", [])).resolves.toMatchObject({ ok: false })
+  await expect(act(agent, "Fruits", "clear")).resolves.toMatchObject({ ok: false })
+  expect(changed.mock.calls.map(([value]) => value)).toEqual([["Apple", "Pear"]])
 })
 
 test("discovers an initially empty chip combobox on the first write", async () => {

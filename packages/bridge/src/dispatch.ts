@@ -17,7 +17,7 @@ interface Operation {
   satisfied?: boolean
   disabledMessage?: string
   verificationReopen?: boolean
-  combobox?: "prepare" | "choose"
+  combobox?: "prepare" | "choose" | "multiple"
   run(target: HTMLElement): void
 }
 export type Plan = (entry: Entry) => Operation | undefined
@@ -153,8 +153,9 @@ export class Dispatch {
       if (!key) return failOrSkip(msg.unavailable(ref))
       const { confirm, chosen, args: actual } = key
       const preparation = this.preparedCombobox
-      const prepared = current.found.kind === "combobox" && action === "setValue" && op.combobox === "choose" &&
-        preparation && preparation.anchor === key.anchor && preparation.confirm === key.confirm && idsMatch(preparation.args, actual)
+      const prepared = !approved && preparation && preparation.anchor === key.anchor && preparation.action === action &&
+        preparation.confirm === confirm && idsMatch(preparation.args, actual) &&
+        (op.combobox === "choose" || (op.combobox === "multiple" && confirm === current.confirm))
       const known = prepared || (approved && sameApproval(approved, key)) ||
         (mode === "explicit" && this.approvals.some(each => sameApproval(each, key))) ||
         (op.verificationReopen && this.approvedReopen && sameApproval(this.approvedReopen, key))
@@ -200,7 +201,9 @@ export class Dispatch {
       if (mode === "explicit" && chosen.length && current.found.trigger) {
         this.approvedReopen = { ...key, target: current.found.trigger, chosen: [], displaced: [], confirm: current.confirm }
       }
-      if (mode === "explicit" && op.combobox === "prepare") this.preparedCombobox = key
+      if (mode === "explicit" && (op.combobox === "prepare" || op.combobox === "multiple" && confirm === current.confirm)) {
+        this.preparedCombobox = key
+      }
       this.attribute(step, () => op.run(op.target))
       this.dispatched = true
       return "done"

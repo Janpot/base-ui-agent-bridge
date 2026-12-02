@@ -57,6 +57,16 @@ test.each(["press", "setValue"])("does not click a plain button on a mismatched 
   expect(save).not.toHaveBeenCalled()
 })
 
+test.each([true, false])("prefers a plain button on a press tie (collapsible first: %s)", async collapsibleFirst => {
+  const pressed = vi.fn(), toggled = vi.fn()
+  const collapsible = <Collapsible.Root onOpenChange={toggled}><Collapsible.Trigger>Details</Collapsible.Trigger></Collapsible.Root>
+  const button = <button onClick={pressed}>Details</button>
+  mount(<>{collapsibleFirst ? collapsible : button}{collapsibleFirst ? button : collapsible}</>)
+  await expect(act("Details", "press")).resolves.toMatchObject({ ok: true })
+  expect(pressed).toHaveBeenCalledTimes(1)
+  expect(toggled).not.toHaveBeenCalled()
+})
+
 test("reads and changes Base UI checkbox, switch, radio, tabs, accordion and collapsible", async () => {
   const calls = vi.fn(capture)
   mount(<>

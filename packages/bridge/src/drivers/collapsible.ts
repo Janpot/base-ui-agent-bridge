@@ -7,5 +7,6 @@ export const collapsible: Driver = {
   selector: `button[aria-expanded]:not([aria-haspopup],${navigationTrigger})`,
   group: el => ({ ...single("collapsible", el), trigger: el }),
   read: ({ anchor }) => ({ open: expanded(anchor) }),
-  actions: { setOpen: setFlag, press: setFlag },
+  actions: { setOpen: setFlag },
+  aliases: { press: { requires: "setOpen", perform: setFlag } },
 }

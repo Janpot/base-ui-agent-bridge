@@ -164,7 +164,7 @@ test("lists accordion trigger labels and every open item while leaving a standal
   expect(createAgent().snapshot().slice(0, 2)).toEqual([
     { ref: "c1", component: "accordion", value: ["Email", "Push"],
       items: [{ value: "Email", label: "Email" }, { value: "SMS", label: "SMS" }, { value: "Push", label: "Push" }], actions: ["open", "close", "toggle"] },
-    { ref: "c2", component: "collapsible", label: "Standalone", open: true, actions: ["setOpen", "press"] },
+    { ref: "c2", component: "collapsible", label: "Standalone", open: true, actions: ["setOpen"] },
   ])
 })
 
