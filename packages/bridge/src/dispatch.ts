@@ -25,13 +25,14 @@ export type WrittenValue = { key: "value" | "option" | "display"; expected: stri
 
 type Approval = Pick<AgentAction, "ref" | "action" | "args" | "confirm"> & {
   anchor: HTMLElement
+  target: HTMLElement
   chosen: NonNullable<Operation["chosen"]>
   displaced: NonNullable<Operation["displaced"]>
 }
 const idsMatch = (a: unknown[], b: unknown[]) =>
   a.length === b.length && a.every((value, i) => value === b[i])
 const sameApproval = (a: Approval, b: Approval) =>
-  a.ref === b.ref && a.anchor === b.anchor && a.action === b.action && a.confirm === b.confirm &&
+  a.ref === b.ref && a.anchor === b.anchor && a.target === b.target && a.action === b.action && a.confirm === b.confirm &&
   idsMatch(a.args, b.args) && idsMatch(a.chosen, b.chosen) && idsMatch(a.displaced, b.displaced)
 
 export class Dispatch {
@@ -103,7 +104,7 @@ export class Dispatch {
       const confirm = marks.confirm(affected)
       const chosen = op.chosen ?? []
       const displaced = op.displaced ?? []
-      const key: Approval = { ref, anchor: current.found.anchor, action, confirm, args, chosen, displaced }
+      const key: Approval = { ref, anchor: current.found.anchor, target: op.target, action, confirm, args, chosen, displaced }
       const known = (approved && sameApproval(approved, key)) ||
         (mode === "explicit" && this.approvals.some(each => sameApproval(each, key))) ||
         (op.verificationReopen && this.approvedReopen && sameApproval(this.approvedReopen, key))
@@ -147,8 +148,8 @@ export class Dispatch {
         return failOrSkip(hit.cover ? msg.covered(current, cover || undefined) : msg.unavailable(ref))
       }
       this.settling.touch()
-      if (mode === "explicit" && chosen.length) {
-        this.approvedReopen = { ...key, chosen: [], displaced: [], confirm: current.confirm }
+      if (mode === "explicit" && chosen.length && current.found.trigger) {
+        this.approvedReopen = { ...key, target: current.found.trigger, chosen: [], displaced: [], confirm: current.confirm }
       }
       if (this.attribute) this.attribute(step, () => op.run(op.target))
       else op.run(op.target)

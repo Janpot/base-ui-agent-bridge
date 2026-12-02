@@ -50,7 +50,7 @@ test("keeps the SDK descriptions with the documented changes for this bridge", (
       "when earlier value changes the bridge can still verify in place hold",
     ).replace(
       "It finds the component wherever it is, on another tab or in a closed section, and opens what it is behind.",
-      "It can look behind closed tabs and sections, searches only inside the frontmost open popup when one is open, and may skip a place to preserve unsaved input.",
+      "It can look behind closed tabs and sections. When an open popup dismisses on outside interaction, it searches only inside the frontmost such popup. It may skip a place to preserve unsaved input.",
     ),
     sdkQuery.replace("from its data or the page", "from the page").replace(
       'closed: true reads other tabs and closed sections too, and alone, as { "closed": true }, it lists the whole page in one call, every tab and section, each component with its section: use it once when your task depends on what is there now.',

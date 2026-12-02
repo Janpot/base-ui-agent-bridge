@@ -1,3 +1,4 @@
+import { OTPField } from "@base-ui/react/otp-field"
 import { expect, test, vi } from "vitest"
 import { createAgent } from "../src"
 import { escape, until, visible } from "../src/dom"
@@ -407,6 +408,31 @@ test("redacts every OTP slot and requires a ref to set the whole code", async ()
   expect(completed).not.toHaveBeenCalled()
   expect([...root.querySelectorAll<HTMLInputElement>("input:not([aria-hidden=true])")].map(slot => slot.value)).toEqual(["7", "8", "9"])
   expect(agent.snapshot()).toEqual(slots)
+})
+
+test("redacts wrapped OTP slots and keeps ordinary text public", async () => {
+  const root = mount(<>
+    <label htmlFor="wrapped-code">Wrapped code</label>
+    <OTPField.Root id="wrapped-code" name="code" length={3} defaultValue="456"
+      render={({ children, ...props }) => <section>
+        <div><div {...props}>{children}</div></div>
+        <input aria-label="Public beside group" data-length="3" defaultValue="visible" />
+      </section>}>
+      <OTPField.Input /><OTPField.Input /><OTPField.Input />
+      <input aria-label="Public in group" defaultValue="visible" />
+    </OTPField.Root>
+    <div role="group"><input aria-label="Public outside" data-length="3" defaultValue="visible" /></div>
+  </>)
+  const agent = createAgent()
+  const slots = [{ value: "[redacted]" }, { value: "[redacted]" }, { value: "[redacted]" }]
+  const publicFields = ["Public in group", "Public beside group", "Public outside"].map(label => ({ label, value: "visible" }))
+  expect([...root.querySelectorAll<HTMLInputElement>("[role=group] input")].map(slot => slot.value))
+    .toEqual(["4", "5", "6", "visible", "visible"])
+  expect(agent.snapshot()).toMatchObject([...slots, ...publicFields])
+  expect(await agent.query({ kind: "input" })).toMatchObject([...slots, ...publicFields])
+  const result = await act(agent, agent.snapshot()[0].ref, "setValue", "789")
+  expect(result.ok).toBe(true)
+  expect(Object.values(result.values)).toEqual([...slots, ...publicFields].map(field => field.value))
 })
 
 test("recognises a closed Popover trigger as a dialog and can open and dismiss it", async () => {

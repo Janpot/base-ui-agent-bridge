@@ -284,18 +284,24 @@ test("omits marked descendant text from the value of a native option that has no
   expect(JSON.stringify(createAgent().snapshot())).not.toContain("private text")
 })
 
-test("sets a native option by its implicit DOM value while publishing the public text", async () => {
+test.each(["data-agent-hidden", "data-agent-secret"])("matches only the public text of an implicit native option with %s", async mark => {
   const root = html('<select aria-label="Choice"><option>Start</option><option>Public</option></select>')
   const option = root.querySelectorAll("option")[1]
   const secret = document.createElement("span")
-  secret.setAttribute("data-agent-hidden", "")
+  secret.setAttribute(mark, "")
   secret.textContent = " private text"
   option.append(secret)
   const agent = createAgent()
   expect(await agent.query({ within: "Choice", text: "Public" })).toMatchObject([{
     items: [{ label: "Public", value: "Public" }],
   }])
-  for (const arg of [option.value, "Start", "Public"]) {
+  for (const guess of [option.value, "Public wrong guess"]) {
+    const result = await agent.act({ steps: [{ ref: "Choice", action: "setValue", args: [guess] }] })
+    expect(result.ok).toBe(false)
+    expect(result.error?.message).toContain("No item")
+    expect(root.querySelector("select")!.value).toBe("Start")
+  }
+  for (const arg of ["Public", "Start", "public"]) {
     const result = await agent.act({ steps: [{ ref: "Choice", action: "setValue", args: [arg] }] })
     expect(result.ok).toBe(true)
     expect(JSON.stringify(result)).not.toContain("private text")

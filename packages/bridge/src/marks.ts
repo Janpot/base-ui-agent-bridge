@@ -1,8 +1,8 @@
 // Adapted from UI SDK page/observe/marks.ts and page/observe/registry.ts at b5468c6.
 const portalSelector = "[data-base-ui-portal]"
 const ownerSelector = '[aria-haspopup="menu"]:not([role^=menuitem]), [aria-haspopup="dialog"], button[role=combobox][aria-haspopup=listbox]'
-// Base UI OTPField renders data-length on its slots and a hidden companion after the group.
-const otpGroup = '[role=group]:has(+ input[type=text][aria-hidden=true][tabindex="-1"][minlength][maxlength])'
+// The hidden companion follows the rendered OTPField root, which can wrap the group.
+const otpRoot = ':has(+ input[type=text][aria-hidden=true][tabindex="-1"][minlength][maxlength])'
 export const portalOf = (el: Element) => el.closest(portalSelector)
 export const byLinks = (el: Element, attr: string) =>
   (el.getAttribute(attr) ?? "").split(/\s+/).filter(Boolean).flatMap(id => el.ownerDocument.getElementById(id) ?? [])
@@ -59,7 +59,7 @@ export class Marks {
     return !!this.marked(el, "data-agent-secret") ||
       /\b(password|current-password|new-password|one-time-code|cc-[a-z-]+)\b/i.test(
         `${el.getAttribute("type") ?? ""} ${el.getAttribute("autocomplete") ?? ""}`
-      ) || (el.matches("input[data-length]") && !!el.closest(otpGroup))
+      ) || (el.matches("input[data-length]") && !!el.closest("[role=group]")?.closest(otpRoot))
   }
 
   privateText(el: Element) {

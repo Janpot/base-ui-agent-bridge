@@ -1543,6 +1543,32 @@ test.each([true, false])("lists and operates a native dialog with modal=%s", asy
   expect(popup.open).toBe(false)
 }, 8000)
 
+test("a native modal cannot make its outer card reachable", async () => {
+  const root = html(`
+    <div role="button" aria-label="Card" style="position:fixed;inset:30%">
+      <dialog aria-label="Details" style="position:fixed;inset:30%;margin:0;width:40%;height:40%">
+        <button>Apply</button>
+      </dialog>
+    </div>
+  `)
+  const dialog = root.querySelector("dialog")!
+  const card = get(root, '[role="button"]')
+  const clicked = vi.fn((event: Event) => event.stopPropagation())
+  const applied = vi.fn((event: Event) => event.stopPropagation())
+  card.addEventListener("click", clicked)
+  dialog.querySelector("button")!.addEventListener("click", applied)
+  dialog.showModal()
+  const box = card.getBoundingClientRect()
+  expect(dialog.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))).toBe(true)
+  const agent = createAgent()
+  const result = await set(agent, "Card", "press")
+  expect(result.ok).toBe(false)
+  expect(result.error?.message).toContain("behind Details")
+  expect(clicked).not.toHaveBeenCalled()
+  expect((await set(agent, "Details", "press", "Apply")).ok).toBe(true)
+  expect(applied).toHaveBeenCalledOnce()
+})
+
 test("presses a visible SVG button with a bubbling click", async () => {
   const root = html('<svg role="button" aria-label="Draw" width="60" height="50"><rect width="60" height="50"/></svg>')
   const click = vi.fn()
