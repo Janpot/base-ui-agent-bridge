@@ -4,6 +4,8 @@ An agent bridge for [Base UI](https://base-ui.com): `snapshot`, `query` and `act
 
 It is modelled on the agent bridge in [UI SDK](https://github.com/vercel-labs/ui) and aims to work the same way, on unmodified Base UI components.
 
+[How it works](docs/how-it-works.md) is the short explanation.
+
 **Status: experimental and unpublished.** The first version implemented revision 4 of the plan, which no review round approved. Since then it has been tested on ten real sites and changed in response, with three rounds of independent review of those changes. See the [known limits](docs/spec.md#15-maturity-known-limitations-and-open-questions).
 
 ## You don't need UI SDK to give agents these tools
@@ -80,6 +82,7 @@ const unregister = registerTools(agent, {
 | Path | What it is |
 | --- | --- |
 | [`packages/bridge`](packages/bridge) | The browser library and its Chromium tests. |
+| [`docs/how-it-works.md`](docs/how-it-works.md) | How the bridge reads and changes a page, in one page. |
 | [`docs/spec.md`](docs/spec.md) | The spec and MVP plan: the contract, how the bridge reads and drives Base UI from the DOM, where it differs from UI SDK, and its known limits. |
 | [`docs/research`](docs/research) | The evidence behind the spec: how UI SDK's bridge works, and how Base UI 1.9.0 behaves under scripted events. |
 | [`probes`](probes) | Real-browser tests that back the research. They test Base UI, not the bridge. |
