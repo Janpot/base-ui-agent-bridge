@@ -1,0 +1,260 @@
+{
+  "framework": "react",
+  "model": "sonnet",
+  "rounds": [
+    [
+      {
+        "library": "ui-sdk combobox",
+        "tools": "agent",
+        "calls": 3,
+        "chars": 6139,
+        "seconds": 15.469,
+        "tokens": 27988,
+        "cost": 0.037023,
+        "correct": true,
+        "message": "The task succeeded. I made 3 tool calls: two `act` calls and one `done`.\n\nThe project is renamed to Atlas and visibility is Internal. Priya Shah is an admin. Tom Becker is removed after confirming the dialog. In Email notifications, Deploy failures is on and Weekly digest is off. The Slack settings are unchanged. The final `act` returned these values after pressing Save, but I didn't re-read the page afterwards.\n\nThe first `act` failed at the admin step, because I had guessed it was a per-row menu. Admins is actually a multi-select, so I set it to Ada Okafor plus Priya Shah.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk collapsible",
+        "tools": "agent",
+        "calls": 4,
+        "chars": 6518,
+        "seconds": 16.503,
+        "tokens": 36276,
+        "cost": 0.041195800000000005,
+        "correct": true,
+        "message": "The task succeeded, though I didn't confirm it with a final page check. I made 4 tool calls, including `done`.\n\nThe first `act` call renamed the project to Atlas, set visibility to Internal, made Priya Shah an admin, and removed Tom Becker after confirming the dialog. It stopped at the notifications step because Email and Slack both have a \"Deploy failures\" switch. A second call with a wrong path also failed. The third call used \"Email > Deploy failures\". It turned that on and Weekly digest off. It also checked the name, visibility and Priya's role, then pressed Save, and every step reported success. I didn't verify Slack, but I never changed it.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk toggle-group",
+        "tools": "agent",
+        "calls": 3,
+        "chars": 2810,
+        "seconds": 12.301,
+        "tokens": 23131,
+        "cost": 0.0271251,
+        "correct": true,
+        "message": "The task succeeded. I made 3 tool calls, counting `done`.\n\nThe first `act` call stopped at the notification toggles. They take `setPressed`, not `setChecked`. The steps before that had already applied, so I sent the toggles and the save in a second call.\n\nThe project is now named Atlas with Internal visibility. Priya Shah is an admin, and Tom Becker is removed after the confirmation dialog. Email now has Deploy failures on, Weekly digest off and Mentions still on. Slack is unchanged. The save went through. I didn't run a separate check before saving, so those values come from the step results.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "ui-sdk combobox",
+        "tools": "agent",
+        "calls": 3,
+        "chars": 6139,
+        "seconds": 14.97,
+        "tokens": 27848,
+        "cost": 0.0363622,
+        "correct": true,
+        "message": "The task succeeded. I made 3 tool calls: two `act` calls and one `done`.\n\nThe saved settings are:\n- The project is named Atlas.\n- Visibility is Internal.\n- Priya Shah is an admin.\n- Tom Becker is removed, and I confirmed the dialog.\n- Email Deploy failures is on, and Weekly digest is off.\n- The Slack settings are unchanged.\n\nThe first `act` failed at the Priya step. Admins is a multi-select, not a per-row menu, so I set it to Ada Okafor and Priya Shah by id in the second call. I didn't re-read the page after the save.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk collapsible",
+        "tools": "agent",
+        "calls": 4,
+        "chars": 6518,
+        "seconds": 15.475,
+        "tokens": 36411,
+        "cost": 0.042122200000000005,
+        "correct": true,
+        "message": "Succeeded, with 3 tool calls to change and save, plus 1 `done` call (4 in total).\n\n- **Settings changed:** The project is renamed to Atlas, and visibility is Internal. Priya Shah is an admin. Tom Becker is removed, and I confirmed the dialog. In Email, Deploy failures is on and Weekly digest is off. I didn't touch Slack.\n- **Checks:** The final call checked the name, visibility and Priya's admin row before it saved.\n- **What went wrong:** My first two attempts failed on the \"Email notifications\" label, which doesn't exist. The section is named \"Notifications > Email\". The first attempt kept its earlier steps, so nothing was repeated.\n- **Not checked:** I didn't check that Tom Becker is gone after the save.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk toggle-group",
+        "tools": "agent",
+        "calls": 3,
+        "chars": 3617,
+        "seconds": 11.562,
+        "tokens": 24128,
+        "cost": 0.030265900000000002,
+        "correct": true,
+        "message": "The task succeeded, using 3 tool calls plus `done`.\n\n- **Settings applied:**\n  - The project is renamed to Atlas.\n  - Visibility is Internal.\n  - Priya Shah is an admin.\n  - Tom Becker is removed after confirming the dialog.\n  - Email notifications now have Deploy failures on and Weekly digest off.\n  - Slack notifications are untouched.\n- **Checks before saving:** the second `act` call checked Priya's row and the project name before saving. The save press returned OK.\n- **What went wrong:** the first `act` call failed at the Deploy failures step. Those toggles take `setPressed`, not `setChecked`. The earlier steps had already taken effect, so I re-sent the remaining steps with `setPressed`.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "ui-sdk combobox",
+        "tools": "agent",
+        "calls": 3,
+        "chars": 6139,
+        "seconds": 14.372,
+        "tokens": 27897,
+        "cost": 0.0364628,
+        "correct": true,
+        "message": "The task succeeded, using 3 tool calls plus `done`.\n\nThe project is now named Atlas with visibility set to Internal. Priya Shah is an admin and Tom Becker is removed. In Email notifications, Deploy failures is on and Weekly digest is off. Slack notifications are unchanged. I pressed Save, and the final values matched what you asked for.\n\nMy first attempt failed at the admin step, because admin status is set through an \"Admins\" multi-select rather than a menu on Priya's row. The steps before it had already taken effect, so I re-ran the rest.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk collapsible",
+        "tools": "agent",
+        "calls": 4,
+        "chars": 6518,
+        "seconds": 16.682,
+        "tokens": 36226,
+        "cost": 0.041208800000000004,
+        "correct": true,
+        "message": "The task appears to have succeeded, using 4 tool calls including `done`.\n\nThe project is renamed to Atlas and visibility is set to Internal. Priya Shah is now an admin. Tom Becker is removed, and I confirmed the removal dialog. In Email notifications, Deploy failures is on and Weekly digest is off. Settings were saved.\n\nTwo things went wrong:\n- My first attempt failed on the notification steps because I named the section wrong. I fixed it with a second call.\n- Before saving, I re-checked the name, visibility and Priya's role. I didn't re-check that Tom was gone, but the remove step reported success.\n\nI didn't touch the Slack settings.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk toggle-group",
+        "tools": "agent",
+        "calls": 3,
+        "chars": 2810,
+        "seconds": 12.608,
+        "tokens": 23151,
+        "cost": 0.0273251,
+        "correct": true,
+        "message": "The task succeeded, using 3 tool calls plus `done`.\n\n- **Settings changed:** The project is now named Atlas, visibility is Internal, Priya Shah is an admin, and Tom Becker is removed after I confirmed the dialog. Email notifications now have Deploy failures on and Weekly digest off. Slack notifications are unchanged.\n- **Save:** I pressed Save settings and it went through.\n- **What went wrong:** The first call stopped at the notification toggles, which need `setPressed` instead of `setChecked`. I re-sent those steps and the save in a second call.\n- **Verification:** I didn't make a separate check call before saving.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "ui-sdk combobox",
+        "tools": "agent",
+        "calls": 3,
+        "chars": 6520,
+        "seconds": 14.507,
+        "tokens": 28166,
+        "cost": 0.0370777,
+        "correct": true,
+        "message": "The task succeeded. I made 3 tool calls: two `act` calls and one `done`.\n\nAll the changes were saved. The project is named Atlas and its visibility is Internal. Priya Shah is an admin, and Tom Becker is removed after I confirmed the dialog. In Email notifications, Deploy failures is on and Weekly digest is off. The Slack notifications are unchanged.\n\nThe first `act` call failed at the Priya Shah step, because admins are set through an \"Admins\" multi-select, not a menu on her row. The steps before it had already applied. I reran the remaining steps with the Admins value set directly.\n\nI didn't read the values back after saving.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk collapsible",
+        "tools": "agent",
+        "calls": 4,
+        "chars": 6518,
+        "seconds": 16.382,
+        "tokens": 36315,
+        "cost": 0.0415243,
+        "correct": true,
+        "message": "Succeeded, with 3 tool calls before `done`. The settings were saved, but I didn't confirm that on the page afterward.\n\nIn the last call, expect checks passed for the name (Atlas), visibility (Internal) and Priya Shah (Admin) before the save. The Email notification switches read Deploy failures on and Weekly digest off. The Slack switches were not changed. Tom Becker's removal was confirmed in the first call. His row was gone afterward, but I didn't run a separate check.\n\nThe first call stopped at the notification steps because \"Email notifications\" wasn't a section name. The second failed because I wrote the path as \"Notifications > Email\". The third used \"Email > …\" and worked. Name, visibility, Priya and Tom were done in the first call.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk toggle-group",
+        "tools": "agent",
+        "calls": 3,
+        "chars": 6375,
+        "seconds": 11.992,
+        "tokens": 26620,
+        "cost": 0.0352632,
+        "correct": true,
+        "message": "Succeeded, using 3 tool calls (counting `done`).\n\nThe project is now named Atlas with Internal visibility. Priya Shah is an admin. Tom Becker is removed, and I confirmed the removal dialog. Email notifications now have Deploy failures on and Weekly digest off. I left Slack as it was. Before saving, I checked the name, visibility and Priya's role. I read the notification toggles from the earlier step's output rather than checking them again. Then I pressed Save settings, which reported success.\n\nThe first call failed partway because the notification toggles take `setPressed`, not `setChecked`. I resent the remaining steps with `setPressed`.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "ui-sdk combobox",
+        "tools": "agent",
+        "calls": 3,
+        "chars": 6139,
+        "seconds": 14.202,
+        "tokens": 27923,
+        "cost": 0.0366433,
+        "correct": true,
+        "message": "The task succeeded, using 3 tool calls plus `done`.\n\nThe project is now named Atlas and its visibility is Internal. Priya Shah is an admin, and Tom Becker is removed (I confirmed the dialog). Email Deploy failures is on and Weekly digest is off. The Slack settings are unchanged. I pressed Save, and the final values matched what you asked for.\n\nThe first attempt failed at the Priya Shah step because her row menu only offers Remove. I made her an admin through the \"Admins\" multi-select instead. The steps before it had already taken effect, so I re-sent the rest.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk collapsible",
+        "tools": "agent",
+        "calls": 4,
+        "chars": 6518,
+        "seconds": 15.397,
+        "tokens": 36361,
+        "cost": 0.0419075,
+        "correct": true,
+        "message": "The task succeeded, and I made 4 tool calls, counting `done`.\n\nThe project is renamed to Atlas and its visibility is Internal. Priya Shah is an admin and Tom Becker is removed. In Email notifications, Deploy failures is on and Weekly digest is off. Slack was left alone, and I saved the settings.\n\nTwo things went wrong:\n- My first call failed at the Email toggles because the label path I used didn't match. The earlier steps had already taken effect.\n- The final result showed two Deploy failures switches, both on. I didn't check which is the Slack one, so I'm assuming it was already on.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk toggle-group",
+        "tools": "agent",
+        "calls": 3,
+        "chars": 3617,
+        "seconds": 11.703,
+        "tokens": 24044,
+        "cost": 0.0295213,
+        "correct": true,
+        "message": "Succeeded, with 3 tool calls (including `done`).\n\nThe project is now named Atlas and its visibility is Internal. Priya Shah is an admin, and Tom Becker is removed. In Email notifications, Deploy failures is on and Weekly digest is off. The Slack notifications are unchanged. I saved the settings.\n\nThe first `act` call stopped at the notification toggles, because they take `setPressed` and not `setChecked`. I re-sent those steps with the save. Before saving, I checked the project name and Priya's role. I didn't check Tom's removal after the first call.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ]
+  ],
+  "medians": [
+    {
+      "library": "ui-sdk combobox",
+      "tools": "agent",
+      "calls": 3,
+      "chars": 6139,
+      "seconds": 14.507,
+      "tokens": 27923,
+      "cost": 0.0366433,
+      "correct": "5/5"
+    },
+    {
+      "library": "ui-sdk collapsible",
+      "tools": "agent",
+      "calls": 4,
+      "chars": 6518,
+      "seconds": 16.382,
+      "tokens": 36315,
+      "cost": 0.0415243,
+      "correct": "5/5"
+    },
+    {
+      "library": "ui-sdk toggle-group",
+      "tools": "agent",
+      "calls": 3,
+      "chars": 3617,
+      "seconds": 11.992,
+      "tokens": 24044,
+      "cost": 0.0295213,
+      "correct": "5/5"
+    }
+  ],
+  "commit": "a1ac85cb4e085a715ef0d6859f360e008a2f050c",
+  "dirty": false
+}
