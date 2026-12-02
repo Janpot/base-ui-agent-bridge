@@ -9,6 +9,7 @@ import { expect, test, vi } from "vitest"
 import { createAgent } from "../src"
 import { escape, frames, until } from "../src/dom"
 import { get, html, mount } from "./fixtures/dom"
+import { components } from "./fixtures/components"
 
 function openMenu(labels: string[]) {
   const root = html('<button aria-haspopup="menu" aria-controls="actions">Actions</button><div role="menu" id="actions"></div>')
@@ -812,6 +813,54 @@ test.each(["present", "missing at replay", "hidden at approval"])("replays the s
   expect(other).not.toHaveBeenCalled()
 })
 
+test.each([false, true])("re-resolves a link that moves out of scope during approval (replacement: %s)", async replacement => {
+  const wrong = vi.fn(), right = vi.fn()
+  const root = mount(<Dialog.Root defaultOpen modal={false}>
+    <Dialog.Portal><Dialog.Popup aria-label="Pages">
+      <section aria-label="Docs"><a href="#help" onClick={event => {
+        event.preventDefault()
+        wrong()
+      }}>Help</a></section>
+      <section aria-label="Billing" />
+    </Dialog.Popup></Dialog.Portal>
+  </Dialog.Root>)
+  const link = get(root.ownerDocument, 'a[href="#help"]')
+  const allow = vi.fn(() => true).mockImplementationOnce(() => {
+    const docs = get(root.ownerDocument, '[aria-label="Docs"]')
+    get(root.ownerDocument, '[aria-label="Billing"]').append(link)
+    link.setAttribute("href", "#billing")
+    if (replacement) {
+      const help = document.createElement("a")
+      help.href = "#help"
+      help.textContent = "Help"
+      help.onclick = event => {
+        event.preventDefault()
+        right()
+      }
+      docs.append(help)
+    }
+    return true
+  })
+  const result = await createAgent({ allow }).act({ steps: [{ ref: "Docs > Help", action: "press" }] })
+  expect(result.ok).toBe(replacement)
+  expect(wrong).not.toHaveBeenCalled()
+  expect(right).toHaveBeenCalledTimes(replacement ? 1 : 0)
+  expect(allow).toHaveBeenCalledTimes(replacement ? 2 : 1)
+})
+
+test("re-resolves scope when a link's popup owner changes name during approval", async () => {
+  const followed = vi.fn((event: { preventDefault(): void }) => event.preventDefault())
+  mount(<Dialog.Root defaultOpen modal={false}>
+    <Dialog.Portal><Dialog.Popup aria-label="Docs"><a href="#help" onClick={followed}>Help</a></Dialog.Popup></Dialog.Portal>
+  </Dialog.Root>)
+  const result = await createAgent({ allow: () => {
+    get(document, '[role="dialog"]').setAttribute("aria-label", "Billing")
+    return true
+  } }).act({ steps: [{ ref: "Docs > Help", action: "press" }] })
+  expect(result).toMatchObject({ ok: false, steps: [], error: { message: expect.stringContaining('No "Help" in a section or tab named like "Docs".') } })
+  expect(followed).not.toHaveBeenCalled()
+})
+
 test("refuses a matched scoped link removed while waiting for approval", async () => {
   const root = html('<div role="dialog" aria-label="Settings"><section aria-label="Docs"><a href="#help">Help</a></section><button>Help</button></div>')
   const pressed = vi.fn()
@@ -891,7 +940,10 @@ test.each([
     </NavigationMenu.Popup></NavigationMenu.Positioner></NavigationMenu.Portal>
   </NavigationMenu.Root>)
   const { result, cancelled } = await leaving(() => createAgent().act({ steps: [step] }))
-  expect(result).toMatchObject({ ok: false, error: { message: '"Rankings" leaves this page. Ask the person to open it.' } })
+  expect(result).toMatchObject({
+    ok: false, open: [{ label: "Site navigation", value: "Rankings", open: true }],
+    error: { message: '"Rankings" leaves this page. Ask the person to open it. Part of this step already ran and was left in place.' },
+  })
   expect(cancelled).toEqual([true])
   expect(JSON.stringify(result)).not.toContain("bridge-link-canary")
 })
@@ -937,6 +989,89 @@ test("currently cancels a link that a Navigation API router would have handled i
   }
 })
 
+test("presses a NavigationMenu link in the item named by the ref", async () => {
+  const changed = vi.fn(), docs = vi.fn(), products = vi.fn()
+  mount(<NavigationMenu.Root aria-label="Site navigation" onValueChange={changed}>
+    <NavigationMenu.List>
+      <NavigationMenu.Item value="docs"><NavigationMenu.Trigger>Documentation</NavigationMenu.Trigger>
+        <NavigationMenu.Content><NavigationMenu.Link href="#doc-overview" onClick={event => {
+          event.preventDefault()
+          docs()
+        }}>Overview</NavigationMenu.Link></NavigationMenu.Content>
+      </NavigationMenu.Item>
+      <NavigationMenu.Item value="products"><NavigationMenu.Trigger>Products</NavigationMenu.Trigger>
+        <NavigationMenu.Content><NavigationMenu.Link href="#prod-overview" onClick={event => {
+          event.preventDefault()
+          products()
+        }}>Overview</NavigationMenu.Link></NavigationMenu.Content>
+      </NavigationMenu.Item>
+    </NavigationMenu.List>
+    <NavigationMenu.Portal><NavigationMenu.Positioner><NavigationMenu.Popup>
+      <NavigationMenu.Viewport />
+    </NavigationMenu.Popup></NavigationMenu.Positioner></NavigationMenu.Portal>
+  </NavigationMenu.Root>)
+  const result = await createAgent().act({ steps: [{ ref: "Products", action: "press", args: ["Overview"] }] })
+  expect(result).toMatchObject({ ok: true, steps: [{ result: 'Pressed "Overview", after opening c1.' }] })
+  expect(changed.mock.calls.map(([value]) => value)).toEqual(["products"])
+  expect(products).toHaveBeenCalledOnce()
+  expect(docs).not.toHaveBeenCalled()
+})
+
+test("closes a NavigationMenu item it opened when the requested link is absent there", async () => {
+  const changed = vi.fn()
+  mount(components.navigationMenu(changed))
+  const result = await createAgent().act({ steps: [{ ref: "Products", action: "press", args: ["API reference"] }] })
+  expect(result).toMatchObject({ ok: false, error: { message: 'No button "API reference" in c1. Buttons: Product guide.' } })
+  expect(result.open).toBeUndefined()
+  expect(changed.mock.calls.map(([value]) => value)).toEqual(["products", null])
+})
+
+test("lists items when a press with text names a closed NavigationMenu itself", async () => {
+  const changed = vi.fn()
+  mount(components.navigationMenu(changed))
+  const result = await createAgent().act({ steps: [{ ref: "Site navigation", action: "press", args: ["API reference"] }] })
+  expect(result).toMatchObject({ ok: false, steps: [], error: { message: expect.stringContaining("Documentation, Products") } })
+  expect(changed).not.toHaveBeenCalled()
+})
+
+test.each([false, true])("a NavigationMenu miss never opens an unrequested item (named item: %s)", async named => {
+  const changed = vi.fn()
+  function Site() {
+    const [value, setValue] = useState<string | null>(null)
+    return <NavigationMenu.Root aria-label="Site" value={value} onValueChange={(next, details) => {
+      changed(next)
+      if (next === null) details.cancel()
+      else setValue(next)
+    }}>
+      <NavigationMenu.List>
+        <NavigationMenu.Item value="docs"><NavigationMenu.Trigger>Documentation</NavigationMenu.Trigger>
+          <NavigationMenu.Content><NavigationMenu.Link href="#guide">Guide</NavigationMenu.Link></NavigationMenu.Content>
+        </NavigationMenu.Item>
+        <NavigationMenu.Item value="billing"><NavigationMenu.Trigger>Billing</NavigationMenu.Trigger>
+          <NavigationMenu.Content><NavigationMenu.Link href="#invoice">Invoices</NavigationMenu.Link></NavigationMenu.Content>
+        </NavigationMenu.Item>
+      </NavigationMenu.List>
+      <NavigationMenu.Portal><NavigationMenu.Positioner><NavigationMenu.Popup>
+        <NavigationMenu.Viewport />
+      </NavigationMenu.Popup></NavigationMenu.Positioner></NavigationMenu.Portal>
+    </NavigationMenu.Root>
+  }
+  mount(<Site />)
+  const agent = createAgent()
+  const step = named ? { ref: "Billing", action: "press", args: ["Missing"] } : { ref: "Site > Missing", action: "press" }
+  const result = await agent.act({ steps: [step] })
+  expect(result).toMatchObject({ ok: false, steps: [] })
+  expect(changed.mock.calls.map(([value]) => value)).toEqual(named ? ["billing", null] : [])
+  expect(agent.snapshot()[0]).toMatchObject({ open: named, value: named ? "Billing" : null })
+  if (named) {
+    expect(result.open).toMatchObject([{ label: "Site", value: "Billing", open: true }])
+    expect(result.error?.message).toContain('"Billing" is still open.')
+  } else {
+    expect(result.open).toBeUndefined()
+    expect(result.error?.message).toContain('No "Missing" in a section or tab named like "Site".')
+  }
+})
+
 test("guards the link trigger while opening a NavigationMenu to press a content link", async () => {
   mount(<NavigationMenu.Root aria-label="Site navigation">
     <NavigationMenu.List><NavigationMenu.Item value="rankings">
@@ -948,7 +1083,7 @@ test("guards the link trigger while opening a NavigationMenu to press a content 
     </NavigationMenu.Popup></NavigationMenu.Positioner></NavigationMenu.Portal>
   </NavigationMenu.Root>)
   const { result, cancelled } = await leaving(() =>
-    createAgent().act({ steps: [{ ref: "Site navigation", action: "press", args: ["Pricing"] }] }))
+    createAgent().act({ steps: [{ ref: "Rankings", action: "press", args: ["Pricing"] }] }))
   expect(result).toMatchObject({
     ok: false, error: { message: '"Rankings" leaves this page. Ask the person to open it. Part of this step already ran and was left in place.' },
   })
@@ -965,10 +1100,47 @@ test.each([
     <Menu.Portal><Menu.Positioner><Menu.Popup><Menu.Item onClick={signedOut}>Sign out</Menu.Item></Menu.Popup></Menu.Positioner></Menu.Portal>
   </Menu.Root>)
   const { result, cancelled } = await leaving(() => createAgent().act({ steps: [step] }))
-  const partial = step.action === "press" ? " Part of this step already ran and was left in place." : ""
-  expect(result).toMatchObject({ ok: false, steps: [], error: { message: '"Account" leaves this page. Ask the person to open it.' + partial } })
+  expect(result).toMatchObject({
+    ok: false, steps: [], open: [{ label: "Account", open: true }],
+    error: { message: '"Account" leaves this page. Ask the person to open it. Part of this step already ran and was left in place.' },
+  })
   expect(cancelled).toEqual([true])
   expect(signedOut).not.toHaveBeenCalled()
+})
+
+test("reports the menu left open when its setOpen trigger tries to navigate", async () => {
+  let cancelled = false
+  mount(<Menu.Root><Menu.Trigger nativeButton={false} render={<a href="#account" onClick={event => {
+    event.preventDefault()
+    const navigate = new Event("navigate", { cancelable: true })
+    Object.defineProperty(navigate, "destination", { value: { sameDocument: false } })
+    navigation.dispatchEvent(navigate)
+    cancelled = navigate.defaultPrevented
+  }} />}>Account</Menu.Trigger>
+    <Menu.Portal><Menu.Positioner><Menu.Popup><Menu.Item>Archive</Menu.Item></Menu.Popup></Menu.Positioner></Menu.Portal>
+  </Menu.Root>)
+  const result = await createAgent().act({ steps: [{ ref: "Account", action: "setOpen", args: [true] }] })
+  expect(cancelled).toBe(true)
+  expect(result).toMatchObject({
+    ok: false, steps: [], open: [{ label: "Account", open: true }],
+    error: { message: expect.stringContaining("Part of this step already ran and was left in place.") },
+  })
+})
+
+test("reports the tab left selected when a revealed link tries to navigate", async () => {
+  const root = mount(<Tabs.Root defaultValue="general">
+    <Tabs.List aria-label="Topics"><Tabs.Tab value="general">General</Tabs.Tab><Tabs.Tab value="more">More</Tabs.Tab></Tabs.List>
+    <Tabs.Panel value="general">Summary</Tabs.Panel>
+    <Tabs.Panel value="more"><a href="/bridge-link-canary">Pricing page</a></Tabs.Panel>
+  </Tabs.Root>)
+  const { result, cancelled } = await leaving(() =>
+    createAgent().act({ steps: [{ ref: "Pricing page", action: "press" }] }))
+  expect(cancelled).toEqual([true])
+  expect(get(root, '[role=tab][aria-selected=true]').textContent).toBe("More")
+  expect(result).toMatchObject({
+    ok: false, steps: [], values: { "c1 Topics": "More" },
+    error: { message: expect.stringContaining("Part of this step already ran and was left in place.") },
+  })
 })
 
 test("stops a menu item press after the opener's navigation is cancelled", async () => {
@@ -1043,7 +1215,12 @@ test.each([
     location.assign("/bridge-link-canary")
   }
   const { result, cancelled } = await leaving(() => createAgent().act({ steps: [{ ref: "Setting", action, args: [true] }] }))
-  expect(result).toMatchObject({ ok: false, error: { message: '"Setting" leaves this page. Ask the person to open it.' } })
+  expect(result).toMatchObject({
+    ok: false,
+    error: { message: '"Setting" leaves this page. Ask the person to open it. Part of this step already ran and was left in place.' },
+  })
+  if (action === "setChecked") expect(result).toMatchObject({ values: { "c1 Setting": true } })
+  else expect(result).toMatchObject({ open: [{ label: "Setting", open: true }] })
   expect(cancelled).toEqual([true])
 })
 

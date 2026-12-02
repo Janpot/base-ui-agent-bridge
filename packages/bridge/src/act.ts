@@ -1,12 +1,12 @@
 // Adapted from UI SDK page/agent/agent.ts at b5468c6.
-import { Dispatch } from "./dispatch"
+import { Dispatch, scopedLinkChanged } from "./dispatch"
 import type { Ask, Attribute, WrittenValue } from "./dispatch"
 import { describe, listings } from "./describe"
 import { comboboxValue } from "./drivers/combobox"
 import { itemPanel, search } from "./behind"
 import { frames, task } from "./dom"
 import type { Settling } from "./dom"
-import { actionAlias, find, fromPlace, innermost, matchingLinks, matchPress, openOwner, standalonePress, uniqueLink } from "./find"
+import { actionAlias, find, fromPlace, innermost, itemMatches, matchingLinks, matchPress, openOwner, standalonePress, uniqueLink } from "./find"
 import * as msg from "./messages"
 import { expectation, perform } from "./perform"
 import { ApprovalTimeout } from "./permissions"
@@ -89,8 +89,11 @@ async function resolveTarget(ctx: Dispatch, step: AgentStep, prior: Map<string, 
     return { entry, button, el, restoreLookup, step, skipped: msg.walkSkipNote(skips) }
   }
 
-  const message = scope ? msg.missingIn(scope.name, scope.place) :
-    msg.missing(step.ref, listed(entries), cover, !!looked.outline)
+  const message = scope ? msg.missingIn(scope.name, scope.place, listed(entries).flatMap(entry => {
+    if (entry.secret || !entry.driver.panels?.explicitOnly) return []
+    const items = itemMatches(entry, fromPlace(scope.place)?.name ?? scope.place).filter(item => !item.selected)
+    return items.length ? [`${msg.nameOf(entry)}: ${items.map(item => item.label).join(", ")}`] : []
+  })) : msg.missing(step.ref, listed(entries), cover, !!looked.outline)
   msg.fail(message + looked.outline + msg.walkSkipNote(looked.skips))
 }
 
@@ -146,18 +149,29 @@ export async function act(scanner: Scanner, settling: Settling, input: ActInput,
   for (const [index, step] of sequence.entries()) {
     const ctx = new Dispatch(scanner, settling, signal, lateArrivalDeadline, ask, attribute, written.size ? checkEarlier : undefined)
     let target: Entry | undefined
+    let prior: Map<string, Entry> | undefined
     let skipped = ""
     try {
       if (signal?.aborted) msg.fail(msg.cancelled(step.ref, step.action))
-      const prior = indexed(listed(scanner.scan()))
+      prior = indexed(listed(scanner.scan()))
       const firstFound = new Map(prior)
-      const resolved = await resolveTarget(ctx, step, prior, firstFound, visited)
-      target = resolved.entry
-      skipped = resolved.skipped ?? ""
-      const performed = resolved.button
-        ? await target.driver.actions.press(ctx, target, "press", [resolved.button],
-          { scoped: resolved.step, matched: resolved.el, restoreLookup: resolved.restoreLookup })
-        : await perform(ctx, target, resolved.step, { restoreLookup: resolved.restoreLookup })
+      let performed: Awaited<ReturnType<typeof perform>>
+      for (let retries = 0;; retries++) {
+        const { entry, step: resolved, button, el, restoreLookup, skipped: note } =
+          await resolveTarget(ctx, step, prior, firstFound, visited)
+        target = entry
+        skipped = note ?? ""
+        try {
+          performed = button
+            ? await entry.driver.actions.press(ctx, entry, "press", [button],
+              { scoped: resolved, matched: el, restoreLookup })
+            : await perform(ctx, entry, resolved, { restoreLookup })
+          break
+        } catch (error) {
+          if (error !== scopedLinkChanged) throw error
+          if (retries === 2) msg.fail(msg.changing(entry.ref))
+        }
+      }
       // Verify again after a settle even if the driver already settled before its initial read.
       if (ctx.postcondition) {
         settling.touch()
@@ -184,7 +198,18 @@ export async function act(scanner: Scanner, settling: Settling, input: ActInput,
     } catch (thrown) {
       if (lost) break
       // A failed step waits too: a handler's timer can still navigate after the click.
-      const left = await leftPage(ctx)
+      let left = await leftPage(ctx)
+      if (prior && (left || ctx.dispatched && target?.driver.panels?.explicitOnly)) {
+        const before = prior
+        const after = listed(scanner.scan())
+        const { changes, gone } = stepDiff(after, before, before)
+        const added = after.filter(entry => !before.has(entry.ref))
+        for (const { entry } of changes) touched.add(entry.ref)
+        for (const entry of added) if (entry.state.open) touched.add(entry.ref)
+        if (left && (changes.length || gone.length || added.length) && !left.endsWith(msg.partialNavigation)) {
+          left += msg.partialNavigation
+        }
+      }
       const current = target && scanner.lookup(target.ref)
       const message = current?.hidden ? msg.unavailable(current.ref) : left ?? msg.messageOf(thrown)
       const timedOut = !current?.hidden && thrown instanceof ApprovalTimeout

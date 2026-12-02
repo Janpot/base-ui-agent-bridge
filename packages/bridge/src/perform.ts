@@ -170,7 +170,8 @@ function normalizeAction(entry: Entry, step: AgentStep) {
       ? [args[0], label] : [args[0]]
   }
   // §6.3 lets a named accordion item supply the argument for a bare item action.
-  if (panels && (action === "press" || (panels.exit && accordionAction(action) && !args.length))) {
+  if (panels && (action === "press" && (!panels.explicitOnly || !args.length) ||
+      panels.exit && accordionAction(action) && !args.length)) {
     const ref = compact(step.ref)
     const label = args[0] ?? (fromPlace(ref)?.name ?? ref)
     const matches = args.length ? itemMatches(entry, label) : itemMatches(entry, label, { exactOnly: true })
@@ -349,11 +350,17 @@ export async function openItems(ctx: Dispatch, entry: Entry, action: string, arg
 export function expectation(entry: Entry, arg: unknown) {
   if (entry.secret) return msg.forbiddenCheck(entry)
   const { checked, value, open } = entry.state
-  const held = checked ?? (value !== undefined ? value : typeof arg === "boolean" ? open : undefined)
+  const hasValue = "value" in entry.state || "checked" in entry.state
+  const held = hasValue ? checked ?? value : typeof arg === "boolean" ? open : undefined
   if (held !== undefined) {
     const labels = entry.items?.filter(each => each.selected).map(each => each.label)
     if (expectMatches(held, arg) || (labels?.length && expectMatches(labels, arg))) return
     return msg.expectMismatch(entry, held, arg)
+  }
+  if (hasValue) {
+    // A visible selection proves membership even when the complete value is unavailable.
+    if (typeof arg === "string" && entry.items?.some(item => item.selected && expectMatches(item.label, arg))) return
+    return msg.unreadableValue(entry, open === false)
   }
   if (typeof arg === "string" && wordsMatch(`${entry.label ?? ""} ${entry.rowText ?? ""}`, arg)) return
   return msg.expectMismatch(entry, entry.rowText, arg)

@@ -85,6 +85,8 @@ export const disabled = (entry: Entry, label?: string) =>
 export const unsupported = (entry: Entry, action: string, actions = entry.actions) =>
   `${entry.found.kind} ${entry.ref} takes no ${action} now. It takes: ${actions.join(", ") || "nothing"}.` // 2504
 export const forbiddenCheck = (entry: Entry) => `${nameOf(entry)} is private, so expect can't check it.` // 2361
+export const unreadableValue = (entry: Entry, closed: boolean) =>
+  `${nameOf(entry)} has a value that can't be read now.${closed ? " Open it first." : ""}`
 export const expectMismatch = (entry: Entry, now: unknown, asked: unknown) =>
   `${nameOf(entry)} is ${JSON.stringify(now ?? null)}, not ${JSON.stringify(asked)}.` // 2370
 export const noTake = (entry: Entry, action: string, now: unknown, changedNothing = false) =>
@@ -105,6 +107,7 @@ export const boolType = (entry: Entry, action: string, arg: unknown) =>
 export const onlyItem = (entry: Entry, action: string) => `${action} on ${nameOf(entry)} takes one item, not a list.` // 2520, 2667
 export const itemRequired = (entry: Entry, action: string) =>
   `${action} on ${nameOf(entry)} takes one of its items${entry.secret ? "" : `: ${entry.items?.map(item => item.label).join(", ") || "none"}`}.` // 2514
+export const itemStillOpen = (entry: Entry, label: string) => ` "${privateArg(entry, label)}" is still open.`
 export const noItem = (entry: Entry, arg: unknown, items: readonly { label: string }[] | undefined = entry.items) =>
   entry.secret ? `No matching item in ${nameOf(entry)}.` :
     `No item "${String(arg)}" in ${nameOf(entry)}. Its items: ${items?.slice(0, 20).map(item => item.label).join(", ") || "none"}${(items?.length ?? 0) > 20 ? ", …" : ""}.` // 2784
@@ -120,7 +123,6 @@ export const noButton = (entry: Entry, arg: unknown, buttons: string[]) =>
 export const pressed = (ref: string, label: string, opened: boolean, closed: boolean) =>
   `Pressed "${label}"${opened ? `, after opening ${ref}` : ""}.${closed ? ` ${ref} is closed now.` : ""}` // 3311–3349
 export const leavesPage = (entry: Entry, label: string) => `"${privateArg(entry, label)}" leaves this page. Ask the person to open it.`
-export const numberDisplay = (entry: Entry) => `The visible value in ${nameOf(entry)} didn't show the requested number.`
 export const stepLeavesPage = "This step tried to leave the page. Ask the person to open the destination."
 export const partialNavigation = " Part of this step already ran and was left in place."
 export const cancelled = (ref: string, action: string) => `${action} on ${ref} was cancelled.` // 3442
@@ -152,6 +154,9 @@ export function ambiguous(ref: string, entries: Entry[], labels: string[]) {
   return `"${ref}" names ${entries.length} components: ${labels.join(", ")}. Use a ref${section ? `, or put its section first, like "${section} > ${ref}"` : ""}. A page tells them apart with a word in one label the other lacks, like a verb or the row's name.` // 1313
 }
 
+const openFirst = (closed: string[]) =>
+  closed.length ? ` It may be behind one of these, which a step can open first: ${closed.join("; ")}.` : ""
+
 export function missing(ref: string, entries: Entry[], cover?: Entry, looked = false) {
   const labels = [...new Set(entries.flatMap(entry => entry.label ?? []))].slice(0, 30)
   const closed = entries.flatMap(entry => {
@@ -161,13 +166,13 @@ export function missing(ref: string, entries: Entry[], cover?: Entry, looked = f
     return labels?.length ? [`${nameOf(entry)}: ${labels.join(", ")}`] : []
   })
   const buttons = cover && !cover.secret ? cover.buttons.map(each => each.label) : []
-  const closedHint = closed.length ? ` It may be behind one of these, which a step can open first: ${closed.join("; ")}.` : ""
   const buttonHint = buttons.length ? `, with the buttons ${buttons.join(", ")}` : ""
   const coverHint = cover ? ` ${nameOf(cover)} is open over the rest of the page${buttonHint}: finish it or close it before a step on what it covers.` : ""
-  return `No component "${ref}" on the page. Its labels: ${labels.join(", ") || "none"}.${closedHint}${coverHint}` // 1362–1369
+  return `No component "${ref}" on the page. Its labels: ${labels.join(", ") || "none"}.${openFirst(closed)}${coverHint}` // 1362–1369
 }
 
-export const missingIn = (name: string, place: string) => `No "${name}" in a section or tab named like "${place}".` // 2201
+export const missingIn = (name: string, place: string, closed: string[]) =>
+  `No "${name}" in a section or tab named like "${place}".${openFirst(closed)}` // 2201
 export const ambiguousPlaces = (ref: string, paths: string[][]) =>
   `"${ref}" is in ${paths.length} closed sections: ${paths.map(path => path.join(" > ")).join(", ")}. Put the one you mean first, like "${paths[0].at(-1)} > ${ref}".` // 2091–2228
 export function outline(places: { path: string; labels: string[] }[]) {

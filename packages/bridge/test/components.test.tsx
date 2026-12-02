@@ -401,6 +401,17 @@ test("leaves a closed NavigationMenu untouched after a miss or closed query", as
   expect(changed).not.toHaveBeenCalled()
 })
 
+test("a scoped NavigationMenu miss tells the agent which item to open first", async () => {
+  const changed = vi.fn()
+  mount(components.navigationMenu(changed))
+  await expect(act(createAgent(), "Products > Product guide", "press")).resolves.toMatchObject({
+    ok: false, error: {
+      message: 'No "Product guide" in a section or tab named like "Products". It may be behind one of these, which a step can open first: Site navigation (c1): Products.',
+    },
+  })
+  expect(changed).not.toHaveBeenCalled()
+})
+
 test("keeps the open NavigationMenu item and its edited input during lookup", async () => {
   const changed = vi.fn()
   mount(components.navigationMenu(changed))
@@ -833,7 +844,6 @@ test.each([
   ["unclipped", "", "8", 'id="seats"'],
   ["clipped", clippedNumber, "8", 'id="seats"'],
   ["matching hidden style and value", hiddenNumber, "2", ""],
-  ["different value", hiddenNumber, "8", 'id="seats"'],
   ["different form", hiddenNumber, "2", 'id="seats" name="boxes" form="seats-form"'],
   ["different name", hiddenNumber, "2", 'id="seats" name="seats" form="boxes-form"'],
 ])("a NumberField lookalike cannot adopt another field's numeric input (%s)", async (_, style, original, attributes) => {
@@ -880,29 +890,45 @@ test("sets a NumberField whose format hides the number from its display", async 
   expect(committed.mock.calls.map(([value]) => value)).toEqual([0.25])
 })
 
+test("reads the exact NumberField value when default formatting rounds the display", () => {
+  const root = mount(<NumberField.Root locale="en-US" defaultValue={52.52437}>
+    <NumberField.Input aria-label="Latitude" />
+  </NumberField.Root>)
+  expect(get(root, '[aria-label="Latitude"]')).toHaveProperty("value", "52.524")
+  expect(createAgent().snapshot()).toMatchObject([{ label: "Latitude", value: 52.52437 }])
+})
+
+test("commits an exact NumberField value when default formatting rounds the display", async () => {
+  const committed = vi.fn()
+  const root = mount(<form><NumberField.Root name="latitude" locale="en-US" defaultValue={2} onValueCommitted={committed}>
+    <NumberField.Input aria-label="Latitude" />
+  </NumberField.Root></form>)
+  await expect(act(createAgent(), "Latitude", "setValue", 1.2345)).resolves.toMatchObject({
+    ok: true, values: { "c1 Latitude": 1.2345 },
+  })
+  expect(get(root, '[aria-label="Latitude"]')).toHaveProperty("value", "1.235")
+  expect(new FormData(root.querySelector("form")!).get("latitude")).toBe("1.2345")
+  expect(committed.mock.calls.map(([value]) => value)).toEqual([1.2345])
+})
+
+test("reads and writes a negative NumberField value when formatting omits the sign", async () => {
+  const root = mount(<NumberField.Root locale="en-US" defaultValue={-5} format={{ signDisplay: "never" }}>
+    <NumberField.Input aria-label="Latitude" />
+  </NumberField.Root>)
+  const agent = createAgent()
+  expect(get(root, '[aria-label="Latitude"]')).toHaveProperty("value", "5")
+  expect(agent.snapshot()).toMatchObject([{ label: "Latitude", value: -5 }])
+  await expect(act(agent, "Latitude", "setValue", -7)).resolves.toMatchObject({
+    ok: true, values: { "c1 Latitude": -7 },
+  })
+  expect(get(root, '[aria-label="Latitude"]')).toHaveProperty("value", "7")
+})
+
 test("omits a NumberField with two displays owned by one root", () => {
   mount(<NumberField.Root defaultValue={2}>
     <NumberField.Input aria-label="One" /><NumberField.Input aria-label="Two" />
   </NumberField.Root>)
   expect(createAgent().snapshot()).toEqual([])
-})
-
-test.each([[5, "2"], [1000, "1.000"]])("fails a NumberField write to %s if the settled display shows %s", async (requested, shown) => {
-  const save = vi.fn()
-  const root = mount(<>
-    <NumberField.Root name="quantity" locale="en-US" defaultValue={2} onValueCommitted={() => {
-      requestAnimationFrame(() => { (get(root, '[aria-label="Quantity"]') as HTMLInputElement).value = shown })
-    }}><NumberField.Input aria-label="Quantity" /></NumberField.Root>
-    <button onClick={save}>Save</button>
-  </>)
-  const result = await createAgent().act({ steps: [
-    { ref: "Quantity", action: "setValue", args: [requested] },
-    { ref: "Save", action: "press" },
-  ] })
-  expect(get(root, '[name="quantity"]')).toHaveProperty("value", String(requested))
-  expect(get(root, '[aria-label="Quantity"]')).toHaveProperty("value", shown)
-  expect(result).toMatchObject({ ok: false, error: { step: 0 }, steps: [] })
-  expect(save).not.toHaveBeenCalled()
 })
 
 test("reads and commits a bounded NumberField and reports the clamped number", async () => {
@@ -1091,6 +1117,46 @@ test.each([false, true])("sets a single combobox whose popup-mounted input start
   expect(changed.mock.calls.map(([value]) => value)).toEqual(["Pear"])
   expect(new FormData(get(root, "form") as HTMLFormElement).get("fruit")).toBe(opaque ? "Pear-id" : "Pear")
   expect(agent.snapshot()[0].open).toBe(false)
+})
+
+test("expect reports an unreadable Combobox value even when the row matches", async () => {
+  const opened = vi.fn()
+  mount(<table><tbody><tr><td>Apple</td><td>
+    <Combobox.Root name="fruit" items={["Apple", "Pear"]} defaultValue="Pear" onOpenChange={opened}>
+      <Combobox.Trigger aria-label="Fruit"><Combobox.Value /></Combobox.Trigger>
+      <Combobox.Portal><Combobox.Positioner><Combobox.Popup aria-label="Fruit">
+        <Combobox.Input aria-label="Search fruit" />
+        <Combobox.List>{(name: string) => <Combobox.Item key={name} value={name}>{name}</Combobox.Item>}</Combobox.List>
+      </Combobox.Popup></Combobox.Positioner></Combobox.Portal>
+    </Combobox.Root>
+  </td></tr></tbody></table>)
+  const agent = createAgent()
+  await expect(act(agent, "Fruit", "expect", "Apple")).resolves.toMatchObject({
+    ok: false, error: { message: "Fruit (c1) has a value that can't be read now. Open it first." },
+  })
+  expect(opened).not.toHaveBeenCalled()
+  await expect(act(agent, "Fruit", "setOpen", true)).resolves.toMatchObject({ ok: true })
+  await expect(act(agent, "Fruit", "expect", "Pear")).resolves.toMatchObject({ ok: true })
+})
+
+test("expect can check a selected label in a filtered multiple Combobox", async () => {
+  mount(<Combobox.Root multiple name="fruit" defaultOpen defaultInputValue="Pe" defaultValue={["Pear", "Plum"]}
+    items={["Pear", "Plum"]}>
+    <Combobox.Trigger aria-label="Fruit">Fruit</Combobox.Trigger>
+    <Combobox.Portal><Combobox.Positioner><Combobox.Popup aria-label="Fruit">
+      <Combobox.Input aria-label="Search fruit" />
+      <Combobox.List>{(name: string) => <Combobox.Item key={name} value={name}>{name}</Combobox.Item>}</Combobox.List>
+    </Combobox.Popup></Combobox.Positioner></Combobox.Portal>
+  </Combobox.Root>)
+  const option = await waitForPopup('[role=option][aria-selected=true]')
+  expect(option.textContent).toBe("Pear")
+  expect(get(document, '[aria-label="Search fruit"]')).toHaveProperty("value", "Pe")
+  const agent = createAgent()
+  expect(agent.snapshot()[0].value).toBeUndefined()
+  await expect(act(agent, "Fruit", "expect", "Pear")).resolves.toMatchObject({ ok: true })
+  await expect(act(agent, "Fruit", "expect", ["Pear"])).resolves.toMatchObject({
+    ok: false, error: { message: "Fruit (c1) has a value that can't be read now." },
+  })
 })
 
 test("reports a refused close after verifying a popup combobox's opaque value", async () => {
