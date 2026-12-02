@@ -42,6 +42,29 @@ Example: node ${toolPath} ${port} query '{"text":"Jane"}'`
 const filterRule = `
 - A tool's output longer than about 30,000 characters is cut to a short preview. To read a long output, pipe that same command through grep, head, tail or sed in the same Bash call. That is the one other use of the shell you are allowed.`
 
+// The same task and rules for the arm that calls the browser tools directly, with no shell.
+const directSystem =
+  "You operate a web app for the user through the page tools. Do what the user's message asks and follow its rules exactly."
+
+function directPrompt(instruction, both = false) {
+  const tools = both
+    ? `- Your only way to see or act on the app is the page tools. Use no other tool. There are two kinds, on the same page:
+  - The page's own tools: snapshot, query and act. They work on the page's components by their labels.
+  - Browser tools: browser_snapshot, browser_click, browser_type and browser_press. browser_snapshot gives the page's accessibility tree, with a ref like [ref=e10] on each element. The others act on a ref or a key and return the new tree. A tree can be very long.
+- Try the page's own tools first. Use the browser tools when the page's own tools cannot do something.`
+    : `- Your only way to see or act on the app is the page tools: snapshot, click, type, press and done. Use no other tool.
+- snapshot gives the page's accessibility tree, with a ref like [ref=e10] on each element. click, type and press act on a ref or a key and return the new snapshot.`
+  return `You are an agent operating a web app that is already open in a browser. Your job is a normal user task in that app.
+
+${instruction}
+
+Rules:
+${tools}
+- Check that everything really has the right value before you save.
+- When the task is done, or you give up, call the tool \`done\` exactly once.
+- Your final message: succeeded or not, the number of tool calls you made, and anything that went wrong or was hard. Keep it under 120 words.`
+}
+
 function prompt({ port, tools, task: instruction = task, filters = false }) {
   return `You are an agent operating a web app that is already open in a browser. Your job is a normal user task in that app.
 
@@ -86,4 +109,4 @@ function isCorrect(saved) {
   )
 }
 
-export { isCorrect, prompt, system, task, toolPath }
+export { directPrompt, directSystem, isCorrect, prompt, system, task, toolPath }
