@@ -1,0 +1,567 @@
+{
+  "date": "2026-12-02T17:50:03.504Z",
+  "model": "sonnet",
+  "headless": true,
+  "commit": "3deb5fa6aaab7666653739b713144f37e5fe9fe2",
+  "dirty": false,
+  "sites": [
+    {
+      "id": "mintlify-perplexity",
+      "name": "Mintlify — Perplexity Search the Web",
+      "url": "https://docs.perplexity.ai/api-reference/search-post",
+      "rounds": [
+        [
+          {
+            "library": "Mintlify — Perplexity Search the Web",
+            "tools": "browser-full",
+            "calls": 8,
+            "chars": 269648,
+            "seconds": 27.763,
+            "tokens": 417574,
+            "cost": 0.4931904,
+            "seen": 269658,
+            "correct": true,
+            "detail": "theme=\"dark\", language=\"Python\", playground open=true, query=\"public weather\"",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://docs.perplexity.ai/api-reference/search-post?playground=open",
+            "ariaSnapshotChars": 41492,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "sdk-api-v1.singular.net"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              },
+              {
+                "method": "POST",
+                "host": "sdk-api-v1.singular.net"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              }
+            ]
+          },
+          {
+            "library": "Mintlify — Perplexity Search the Web",
+            "tools": "browser",
+            "calls": 8,
+            "chars": 311514,
+            "seconds": 22.417,
+            "tokens": 62800,
+            "cost": 0.0590204,
+            "seen": 14620,
+            "correct": true,
+            "detail": "theme=\"dark\", language=\"Python\", playground open=true, query=\"public weather\"",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://docs.perplexity.ai/api-reference/search-post?playground=open",
+            "ariaSnapshotChars": 41492,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "sdk-api-v1.singular.net"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              },
+              {
+                "method": "POST",
+                "host": "sdk-api-v1.singular.net"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              }
+            ]
+          },
+          {
+            "library": "Mintlify — Perplexity Search the Web",
+            "tools": "bridge",
+            "calls": 4,
+            "chars": 4394,
+            "seconds": 14.289,
+            "tokens": 23042,
+            "cost": 0.032742099999999996,
+            "seen": 4399,
+            "correct": true,
+            "detail": "theme=\"dark\", language=\"Python\", playground open=true, query=\"public weather\"",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://docs.perplexity.ai/api-reference/search-post?playground=open",
+            "bridgeSnapshotChars": 2734,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "sdk-api-v1.singular.net"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              },
+              {
+                "method": "POST",
+                "host": "sdk-api-v1.singular.net"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              }
+            ]
+          },
+          {
+            "library": "Mintlify — Perplexity Search the Web",
+            "tools": "hybrid",
+            "calls": 4,
+            "chars": 4394,
+            "seconds": 16.644,
+            "tokens": 24225,
+            "cost": 0.022664200000000002,
+            "seen": 4399,
+            "correct": true,
+            "detail": "theme=\"dark\", language=\"Python\", playground open=true, query=\"public weather\"",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://docs.perplexity.ai/api-reference/search-post?playground=open",
+            "bridgeSnapshotChars": 2734,
+            "ariaSnapshotChars": 41492,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "sdk-api-v1.singular.net"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              },
+              {
+                "method": "POST",
+                "host": "sdk-api-v1.singular.net"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "library": "Mintlify — Perplexity Search the Web",
+            "tools": "browser-full",
+            "calls": 7,
+            "chars": 270022,
+            "seconds": 17.845,
+            "tokens": 324202,
+            "cost": 0.26026930000000004,
+            "seen": 270027,
+            "correct": true,
+            "detail": "theme=\"dark\", language=\"Python\", playground open=true, query=\"public weather\"",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://docs.perplexity.ai/api-reference/search-post?playground=open",
+            "ariaSnapshotChars": 41492,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "sdk-api-v1.singular.net"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              },
+              {
+                "method": "POST",
+                "host": "sdk-api-v1.singular.net"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              }
+            ]
+          },
+          {
+            "library": "Mintlify — Perplexity Search the Web",
+            "tools": "browser",
+            "calls": 9,
+            "chars": 363227,
+            "seconds": 25.431,
+            "tokens": 72437,
+            "cost": 0.0637028,
+            "seen": 16369,
+            "correct": true,
+            "detail": "theme=\"dark\", language=\"Python\", playground open=true, query=\"public weather\"",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://docs.perplexity.ai/api-reference/search-post?playground=open",
+            "ariaSnapshotChars": 41492,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "sdk-api-v1.singular.net"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              },
+              {
+                "method": "POST",
+                "host": "sdk-api-v1.singular.net"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              }
+            ]
+          },
+          {
+            "library": "Mintlify — Perplexity Search the Web",
+            "tools": "bridge",
+            "calls": 4,
+            "chars": 4394,
+            "seconds": 15.309,
+            "tokens": 23084,
+            "cost": 0.022198899999999997,
+            "seen": 4399,
+            "correct": true,
+            "detail": "theme=\"dark\", language=\"Python\", playground open=true, query=\"public weather\"",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://docs.perplexity.ai/api-reference/search-post?playground=open",
+            "bridgeSnapshotChars": 2734,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "sdk-api-v1.singular.net"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              },
+              {
+                "method": "POST",
+                "host": "sdk-api-v1.singular.net"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              }
+            ]
+          },
+          {
+            "library": "Mintlify — Perplexity Search the Web",
+            "tools": "hybrid",
+            "calls": 5,
+            "chars": 6924,
+            "seconds": 14.927,
+            "tokens": 32757,
+            "cost": 0.02676,
+            "seen": 6929,
+            "correct": true,
+            "detail": "theme=\"dark\", language=\"Python\", playground open=true, query=\"public weather\"",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://docs.perplexity.ai/api-reference/search-post?playground=open",
+            "bridgeSnapshotChars": 2734,
+            "ariaSnapshotChars": 41492,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "sdk-api-v1.singular.net"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              },
+              {
+                "method": "POST",
+                "host": "sdk-api-v1.singular.net"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "library": "Mintlify — Perplexity Search the Web",
+            "tools": "browser-full",
+            "calls": 7,
+            "chars": 270022,
+            "seconds": 18.084,
+            "tokens": 324228,
+            "cost": 0.4796355,
+            "seen": 270027,
+            "correct": true,
+            "detail": "theme=\"dark\", language=\"Python\", playground open=true, query=\"public weather\"",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://docs.perplexity.ai/api-reference/search-post?playground=open",
+            "ariaSnapshotChars": 41492,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "sdk-api-v1.singular.net"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              },
+              {
+                "method": "POST",
+                "host": "sdk-api-v1.singular.net"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              }
+            ]
+          },
+          {
+            "library": "Mintlify — Perplexity Search the Web",
+            "tools": "browser",
+            "calls": 8,
+            "chars": 311579,
+            "seconds": 28.72,
+            "tokens": 93033,
+            "cost": 0.075937,
+            "seen": 19663,
+            "correct": true,
+            "detail": "theme=\"dark\", language=\"Python\", playground open=true, query=\"public weather\"",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://docs.perplexity.ai/api-reference/search-post?playground=open",
+            "ariaSnapshotChars": 41492,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "sdk-api-v1.singular.net"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              },
+              {
+                "method": "POST",
+                "host": "sdk-api-v1.singular.net"
+              }
+            ]
+          },
+          {
+            "library": "Mintlify — Perplexity Search the Web",
+            "tools": "bridge",
+            "calls": 4,
+            "chars": 4394,
+            "seconds": 15.624,
+            "tokens": 23121,
+            "cost": 0.0335321,
+            "seen": 4399,
+            "correct": true,
+            "detail": "theme=\"dark\", language=\"Python\", playground open=true, query=\"public weather\"",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://docs.perplexity.ai/api-reference/search-post?playground=open",
+            "bridgeSnapshotChars": 2734,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "sdk-api-v1.singular.net"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              },
+              {
+                "method": "POST",
+                "host": "sdk-api-v1.singular.net"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              }
+            ]
+          },
+          {
+            "library": "Mintlify — Perplexity Search the Web",
+            "tools": "hybrid",
+            "calls": 4,
+            "chars": 4371,
+            "seconds": 15.72,
+            "tokens": 24119,
+            "cost": 0.014956200000000001,
+            "seen": 4376,
+            "correct": true,
+            "detail": "theme=\"dark\", language=\"Python\", playground open=true, query=\"public weather\"",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://docs.perplexity.ai/api-reference/search-post?playground=open",
+            "bridgeSnapshotChars": 2734,
+            "ariaSnapshotChars": 41492,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "sdk-api-v1.singular.net"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              },
+              {
+                "method": "POST",
+                "host": "sdk-api-v1.singular.net"
+              },
+              {
+                "method": "POST",
+                "host": "docs.perplexity.ai"
+              }
+            ]
+          }
+        ]
+      ],
+      "medians": [
+        {
+          "library": "Mintlify — Perplexity Search the Web",
+          "tools": "browser-full",
+          "calls": 7,
+          "chars": 270022,
+          "seconds": 18.084,
+          "tokens": 324228,
+          "cost": 0.4796355,
+          "seen": 270027,
+          "correct": "3/3"
+        },
+        {
+          "library": "Mintlify — Perplexity Search the Web",
+          "tools": "browser",
+          "calls": 8,
+          "chars": 311579,
+          "seconds": 25.431,
+          "tokens": 72437,
+          "cost": 0.0637028,
+          "seen": 16369,
+          "correct": "3/3"
+        },
+        {
+          "library": "Mintlify — Perplexity Search the Web",
+          "tools": "bridge",
+          "calls": 4,
+          "chars": 4394,
+          "seconds": 15.309,
+          "tokens": 23084,
+          "cost": 0.032742099999999996,
+          "seen": 4399,
+          "correct": "3/3"
+        },
+        {
+          "library": "Mintlify — Perplexity Search the Web",
+          "tools": "hybrid",
+          "calls": 4,
+          "chars": 4394,
+          "seconds": 15.72,
+          "tokens": 24225,
+          "cost": 0.022664200000000002,
+          "seen": 4399,
+          "correct": "3/3"
+        }
+      ]
+    }
+  ]
+}

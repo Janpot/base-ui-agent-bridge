@@ -1,0 +1,235 @@
+{
+  "date": "2026-12-02T18:34:37.161Z",
+  "model": "sonnet",
+  "headless": true,
+  "commit": "062deb1ac3b497bcf4fbc89fbdff6bfdb4a50976",
+  "dirty": false,
+  "sites": [
+    {
+      "id": "mintlify-claude-code",
+      "name": "Mintlify — Claude Code Overview",
+      "url": "https://code.claude.com/docs/en/overview",
+      "rounds": [
+        [
+          {
+            "library": "Mintlify — Claude Code Overview",
+            "tools": "browser",
+            "calls": 8,
+            "chars": 215393,
+            "seconds": 18.504,
+            "tokens": 43802,
+            "cost": 0.0388482,
+            "seen": 6479,
+            "correct": true,
+            "detail": "selected tabs=[\"VS Code\",\"Homebrew\"], theme=\"dark\", search open=true",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://code.claude.com/docs/en/overview#vs-code",
+            "ariaSnapshotChars": 35121,
+            "abortedRequests": []
+          },
+          {
+            "library": "Mintlify — Claude Code Overview",
+            "tools": "bridge",
+            "calls": 5,
+            "chars": 6483,
+            "seconds": 15.327,
+            "tokens": 33196,
+            "cost": 0.035867,
+            "seen": 6200,
+            "correct": true,
+            "detail": "selected tabs=[\"VS Code\",\"Homebrew\"], theme=\"dark\", search open=true",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://code.claude.com/docs/en/overview",
+            "bridgeSnapshotChars": 5096,
+            "abortedRequests": []
+          },
+          {
+            "library": "Mintlify — Claude Code Overview",
+            "tools": "hybrid",
+            "calls": 3,
+            "chars": 6016,
+            "seconds": 11.005,
+            "tokens": 22088,
+            "cost": 0.024802,
+            "seen": 6084,
+            "correct": false,
+            "detail": "The agent did not call done.",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://code.claude.com/docs/en/overview",
+            "bridgeSnapshotChars": 5096,
+            "ariaSnapshotChars": 35121,
+            "endState": {
+              "correct": true,
+              "detail": "selected tabs=[\"VS Code\",\"Homebrew\"], theme=\"dark\", search open=true"
+            },
+            "abortedRequests": []
+          }
+        ],
+        [
+          {
+            "library": "Mintlify — Claude Code Overview",
+            "tools": "browser",
+            "calls": 8,
+            "chars": 215393,
+            "seconds": 18.397,
+            "tokens": 40477,
+            "cost": 0.0353435,
+            "seen": 4757,
+            "correct": true,
+            "detail": "selected tabs=[\"VS Code\",\"Homebrew\"], theme=\"dark\", search open=true",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://code.claude.com/docs/en/overview#vs-code",
+            "ariaSnapshotChars": 35121,
+            "abortedRequests": []
+          },
+          {
+            "library": "Mintlify — Claude Code Overview",
+            "tools": "bridge",
+            "calls": 4,
+            "chars": 2975,
+            "seconds": 14.571,
+            "tokens": 28111,
+            "cost": 0.0313424,
+            "seen": 2980,
+            "correct": true,
+            "detail": "selected tabs=[\"VS Code\",\"Homebrew\"], theme=\"dark\", search open=true",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://code.claude.com/docs/en/overview",
+            "bridgeSnapshotChars": 5096,
+            "abortedRequests": []
+          },
+          {
+            "library": "Mintlify — Claude Code Overview",
+            "tools": "hybrid",
+            "calls": 3,
+            "chars": 6414,
+            "seconds": 10.298,
+            "tokens": 21731,
+            "cost": 0.0227119,
+            "seen": 6419,
+            "correct": true,
+            "detail": "selected tabs=[\"VS Code\",\"Homebrew\"], theme=\"dark\", search open=true",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://code.claude.com/docs/en/overview",
+            "bridgeSnapshotChars": 5096,
+            "ariaSnapshotChars": 35121,
+            "abortedRequests": []
+          }
+        ],
+        [
+          {
+            "library": "Mintlify — Claude Code Overview",
+            "tools": "browser",
+            "calls": 9,
+            "chars": 247835,
+            "seconds": 20.664,
+            "tokens": 51168,
+            "cost": 0.043053299999999996,
+            "seen": 6916,
+            "correct": true,
+            "detail": "selected tabs=[\"VS Code\",\"Homebrew\"], theme=\"dark\", search open=true",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://code.claude.com/docs/en/overview#vs-code",
+            "ariaSnapshotChars": 35121,
+            "abortedRequests": []
+          },
+          {
+            "library": "Mintlify — Claude Code Overview",
+            "tools": "bridge",
+            "calls": 5,
+            "chars": 6270,
+            "seconds": 14.344,
+            "tokens": 30726,
+            "cost": 0.0353818,
+            "seen": 5809,
+            "correct": true,
+            "detail": "selected tabs=[\"VS Code\",\"Homebrew\"], theme=\"dark\", search open=true",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://code.claude.com/docs/en/overview",
+            "bridgeSnapshotChars": 5096,
+            "abortedRequests": []
+          },
+          {
+            "library": "Mintlify — Claude Code Overview",
+            "tools": "hybrid",
+            "calls": 3,
+            "chars": 6414,
+            "seconds": 9.945,
+            "tokens": 21745,
+            "cost": 0.0218337,
+            "seen": 6419,
+            "correct": true,
+            "detail": "selected tabs=[\"VS Code\",\"Homebrew\"], theme=\"dark\", search open=true",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://code.claude.com/docs/en/overview",
+            "bridgeSnapshotChars": 5096,
+            "ariaSnapshotChars": 35121,
+            "abortedRequests": []
+          }
+        ]
+      ],
+      "medians": [
+        {
+          "library": "Mintlify — Claude Code Overview",
+          "tools": "browser",
+          "calls": 8,
+          "chars": 215393,
+          "seconds": 18.504,
+          "tokens": 43802,
+          "cost": 0.0388482,
+          "seen": 6479,
+          "correct": "3/3"
+        },
+        {
+          "library": "Mintlify — Claude Code Overview",
+          "tools": "bridge",
+          "calls": 5,
+          "chars": 6270,
+          "seconds": 14.571,
+          "tokens": 30726,
+          "cost": 0.0353818,
+          "seen": 5809,
+          "correct": "3/3"
+        },
+        {
+          "library": "Mintlify — Claude Code Overview",
+          "tools": "hybrid",
+          "calls": 3,
+          "chars": 6414,
+          "seconds": 10.298,
+          "tokens": 21745,
+          "cost": 0.0227119,
+          "seen": 6419,
+          "correct": "2/3"
+        }
+      ]
+    }
+  ]
+}

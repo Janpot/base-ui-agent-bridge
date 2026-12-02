@@ -3,7 +3,9 @@ import { execFileSync, spawn } from "node:child_process"
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { prompt, system, toolPath } from "./task.mjs"
+import { directPrompt, directSystem, prompt, system, toolPath } from "./task.mjs"
+
+const mcpPath = path.join(import.meta.dirname, "mcp.mjs")
 
 export function checkout() {
   const gitOptions = { cwd: import.meta.dirname, encoding: "utf8" }
@@ -81,7 +83,44 @@ function fromStream(output) {
 
 // Each arm gets the same system prompt and only Bash, limited to the one
 // command, in an empty folder.
-export function runTask(claude, { port, tools, task, token, signal, stream, filters }) {
+export function runTask(claude, { port, tools, task, token, signal, stream, filters, direct }) {
+  const options = {
+    cwd: mkdtempSync(path.join(tmpdir(), "agent-benchmark-cwd-")),
+    ...(signal && { signal }),
+    ...(stream && { stream }),
+  }
+  if (direct) {
+    // No shell and no built-in tools: the browser tools are MCP tools, and Claude Code
+    // puts each result in the model's context whole instead of cutting it to a preview.
+    const both = !!tools
+    const names = both
+      ? [...tools.map((tool) => tool.name), "browser_snapshot", "browser_click", "browser_type", "browser_press", "done"]
+      : ["snapshot", "click", "type", "press", "done"]
+    const server = {
+      command: "node",
+      args: [mcpPath, String(port)],
+      env: { AGENT_BENCHMARK_TOKEN: token, ...(both && { AGENT_BENCHMARK_PAGE_TOOLS: JSON.stringify(tools) }) },
+    }
+    return claude(
+      [
+        "-p",
+        directPrompt(task, both),
+        "--system-prompt",
+        directSystem,
+        "--tools",
+        "",
+        "--disable-slash-commands",
+        "--strict-mcp-config",
+        "--mcp-config",
+        JSON.stringify({ mcpServers: { page: server } }),
+        "--allowedTools",
+        ...names.map((name) => `mcp__page__${name}`),
+        "--max-budget-usd",
+        "4",
+      ],
+      { ...options, env: { ...process.env, MAX_MCP_OUTPUT_TOKENS: "1000000" } }
+    )
+  }
   return claude(
     [
       "-p",
@@ -95,12 +134,7 @@ export function runTask(claude, { port, tools, task, token, signal, stream, filt
       "--allowedTools",
       `Bash(node ${toolPath}:*)`,
     ],
-    {
-      cwd: mkdtempSync(path.join(tmpdir(), "agent-benchmark-cwd-")),
-      env: { ...process.env, AGENT_BENCHMARK_TOKEN: token },
-      ...(signal && { signal }),
-      ...(stream && { stream }),
-    }
+    { ...options, env: { ...process.env, AGENT_BENCHMARK_TOKEN: token } }
   )
 }
 
