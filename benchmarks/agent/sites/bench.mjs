@@ -175,7 +175,12 @@ async function operate(site, tools, round, roundAbort) {
       port: server.port, tools: described, task: site.task, token, signal, stream: true, filters: true,
       direct: tools === "browser-full" || hybrid,
     })
-    run = { started, ended: Date.now(), result, finalUrl: page.url(), ...snapshotSize }
+    // An agent that finishes without calling done still left the page in some state: record it, apart from `correct`.
+    let endState
+    if (!stats.done && !signal.aborted) {
+      endState = await site.check(page).catch(() => ({ correct: false, detail: "The site check threw an error." }))
+    }
+    run = { started, ended: Date.now(), result, finalUrl: page.url(), ...snapshotSize, ...(endState && { endState }) }
   } finally {
     const closed = server?.close()
     await browser.close()
