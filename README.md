@@ -26,7 +26,7 @@ This repo tests whether the component library is the part that matters. On the t
 
 - **Speed.** Its `act` call returned in about 1.2 s, and this bridge's takes about 2.3 s (it was 4.6 s in the first version). UI SDK calls component methods directly. This bridge clicks through the page, waits for it to settle and checks each change again.
 - **Certainty.** UI SDK reads state from the components themselves. This bridge infers it from the DOM, so it depends on how Base UI 1.9.0 renders, and its safety checks are best effort.
-- **Coverage.** UI SDK's tools work with any component built on it, in six frameworks. This bridge handles text fields, selects, menus, dialogs, tabs, accordions, collapsibles, switches, checkboxes, radio groups and buttons, in React, tested in Chromium only. Combobox, number field, slider and others are [not handled yet](docs/spec.md#11-mvp-scope-and-what-is-deferred).
+- **Coverage.** UI SDK's tools work with any component built on it, in six frameworks. This bridge handles text and number fields, sliders, selects, comboboxes, autocomplete, menus, dialogs, tabs, accordions, collapsibles, switches, checkboxes, radio groups and buttons. It is tested in Chromium with React. [Deferred components](docs/spec.md#11-mvp-scope-and-what-is-deferred) include multiple Select, grouped checkboxes and tooltips.
 - **Evidence.** One task on a screen the bridge was developed against, and ten tasks on real sites that it was then fixed against. It has not been measured on pages it has not seen.
 
 So the claim is narrow: you do not have to move to a new component library to get UI SDK's agent tools. If you are starting from nothing and want the faster, first-party version, UI SDK is the better fit today.

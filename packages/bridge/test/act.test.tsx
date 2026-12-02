@@ -53,7 +53,7 @@ test.each([
   ["radio", '<input type="radio">', "setValue"],
   ["tabs", '<div role="tablist"><button role="tab">One</button></div>', "setValue"],
   ["accordion", '<div><div data-index="0"><button data-index="0" aria-expanded="false">More</button></div></div>', "open, close, toggle"],
-  ["collapsible", '<button aria-expanded="false">More</button>', "setOpen"],
+  ["collapsible", '<button aria-expanded="false">More</button>', "setOpen, press"],
   ["menu", '<button aria-haspopup="menu">Actions</button>', "press, setOpen"],
   ["dialog", '<button aria-haspopup="dialog">Open</button>', "press, setOpen"],
   ["alert-dialog", '<div role="alertdialog"><button>Close</button></div>', "press, setOpen"],

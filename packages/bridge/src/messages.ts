@@ -96,6 +96,8 @@ export const wrongTake = (entry: Entry, action: string, now: unknown, asked: unk
     `${action} on ${nameOf(entry)} took ${JSON.stringify(now)}, not ${JSON.stringify(asked)}. It is ${JSON.stringify(now)} now.` // 3243
 const privateArg = (entry: Entry, arg: unknown) => entry.secret ? "[redacted]" : arg
 export const textType = (entry: Entry, arg: unknown) => `setValue on ${nameOf(entry)} takes text, not ${quoted(privateArg(entry, arg))}.` // 2574
+export const numberType = (entry: Entry, arg: unknown, count = 1) =>
+  `setValue on ${nameOf(entry)} takes ${count === 1 ? "a number" : `a list of ${count} numbers`}, not ${quoted(privateArg(entry, arg))}.`
 export const maxLength = (entry: Entry, max: number, length: number) =>
   `setValue on ${nameOf(entry)} takes at most ${max} characters, not ${length}.` // 2585
 export const boolType = (entry: Entry, action: string, arg: unknown) =>

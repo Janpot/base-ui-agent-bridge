@@ -20,7 +20,7 @@ export const nativeRadio: Driver = {
     // The first member anchors the group even if an earlier pass claimed it.
     if (members[0] !== el) return
     let fieldset = el.closest<HTMLElement>("fieldset")
-    while (fieldset && (!fieldset.querySelector(":scope > legend") || members.some(member => !fieldset!.contains(member)))) fieldset = fieldset.parentElement?.closest("fieldset") ?? null
+    while (fieldset && (!fieldset.matches("[aria-label],[aria-labelledby],:has(> legend)") || members.some(member => !fieldset!.contains(member)))) fieldset = fieldset.parentElement?.closest("fieldset") ?? null
     return { ...single("radio", el), named: fieldset ?? undefined, members, parts: members }
   },
   read: (found, reader) => ({ value: items(found, reader).find(each => each.selected)?.value ?? null, required: found.parts.some(required) || undefined }),

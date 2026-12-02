@@ -2,6 +2,7 @@
 import { Dispatch } from "./dispatch"
 import type { Ask, Attribute, WrittenValue } from "./dispatch"
 import { describe, listings } from "./describe"
+import { comboboxValue } from "./drivers/combobox"
 import { itemPanel, search } from "./behind"
 import { frames, task } from "./dom"
 import type { Settling } from "./dom"
@@ -102,22 +103,22 @@ export async function act(scanner: Scanner, settling: Settling, input: ActInput,
   let lastDispatchPressed = false
   let error: ActResult["error"] = invalid
   let lost: LostChange | undefined
-  const findLostChange = (entries: Entry[]) => {
+  const findLostChange = (entries: Entry[], superseded?: string) => {
     let first: LostChange | undefined
     for (const entry of entries) {
       const write = written.get(entry.ref)
-      if (!write || !entry.listed || entry.secret || (first && write.step >= first.step)) continue
+      if (!write || entry.ref === superseded || !entry.listed || entry.secret || (first && write.step >= first.step)) continue
       const { key, expected, step } = write
       const selected = key === "option" ? entry.items?.find(item => item.selected) : undefined
       if (key === "option" && !selected && entry.rawItems?.some(item => item.selected)) continue
-      const now = key === "option" ? selected?.value ?? null : entry.state[key === "display" ? "value" : key]
-      const holds = key === "display" && typeof now === "string" ? fold(now) === fold(expected) : now === expected
-      if (!holds) first = { step, entry, now }
+      const now = key === "option" ? selected?.value ?? null : entry.state[key === "checked" ? "checked" : "value"]
+      const holds = key === "display" && typeof now === "string" ? fold(now) === fold(expected) : same(now, expected)
+      if (!holds || write.key === "combobox" && comboboxValue(entry.found) !== write.committed) first = { step, entry, now }
     }
     return first
   }
-  const checkEarlier = (entries: Entry[]) => {
-    lost = findLostChange(entries)
+  const checkEarlier = (entries: Entry[], superseded?: string) => {
+    lost = findLostChange(entries, superseded)
     if (lost) throw lost
   }
   for (const [index, step] of sequence.entries()) {

@@ -36,6 +36,9 @@ export function describe(entry: Entry): AgentComponent {
     if (listing.value != null && listing.value !== "") listing.value = "[redacted]"
     if (listing.checked !== undefined) listing.checked = "[redacted]"
     delete listing.placeholder
+    delete listing.min
+    delete listing.max
+    delete listing.step
   } else if (entry.items) {
     if (entry.items.length > 20) listing.more = entry.items.length
     else listing.items = entry.items.map(({ value, label }) => ({ value, label }))

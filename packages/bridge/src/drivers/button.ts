@@ -11,7 +11,11 @@ export function popupButtons({ popup }: Found, claimed: ReadonlySet<Element>) {
 }
 export const button: Driver = {
   selector: buttonSelector,
-  group: el => ({ ...single("button", el), trigger: el }),
+  group(el) {
+    // Base UI internal Dismiss buttons use visuallyHiddenInput.
+    if (el.matches('span[role=button][aria-label=Dismiss]') && el.style.clipPath === "inset(50%)" && el.style.width === "1px") return
+    return { ...single("button", el), trigger: el }
+  },
   read: () => ({}),
   actions: { press },
 }

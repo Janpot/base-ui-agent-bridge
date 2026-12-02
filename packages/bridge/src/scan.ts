@@ -1,8 +1,9 @@
 import { backdrops, elements, guarded, Reader, shown } from "./dom"
-import { Marks, portalOf } from "./marks"
+import { byLinks, Marks, menuTrigger, portalOf } from "./marks"
 import { identity, rowOf, sectionsOf } from "./describe"
 import { button } from "./drivers/button"
 import { controls } from "./drivers/controls"
+import { menu } from "./drivers/menu"
 import { dialog, dialogPopup } from "./drivers/dialog"
 import { single } from "./drivers/driver"
 import type { Driver, Found, Item } from "./drivers/driver"
@@ -73,6 +74,12 @@ export class Scanner {
         ...single(popup.matches('[role=alertdialog]') ? "alert-dialog" : "dialog", popup), popup,
       })
     }
+    for (const popup of elements(doc, "[role=menu]")) {
+      if (claimed.has(popup) || !shown(popup, { seen: true })) continue
+      const labelledBy = byLinks(popup, "aria-labelledby")
+      if (labelledBy.some(el => el.matches('[role^=menuitem][aria-haspopup=menu]') && !el.matches(menuTrigger))) continue
+      claim(menu, { ...single("menu", popup), popup })
+    }
     for (const group of found) {
       group.buttons = group.driver.buttons?.(group.found, claimed) ?? []
       for (const el of group.buttons) claimed.add(el)
@@ -124,7 +131,7 @@ export class Scanner {
     const choices = rawItems?.filter(each => !marks.hidden(each.el) && (secret || !marks.privateText(each.el)))
     const row = rowOf(group, reader)
     // An unnamed secret Select trigger can contain the selected item's label.
-    const name = group.named && reader.nameOf(group.named, { useContent: !(secret && driver === select) })
+    const name = group.named && reader.nameOf(group.named, { useContent: !(secret && (driver === select || group.kind === "combobox")), naming: group.kind === "combobox" && !!group.popup })
     const placeholderName = !name && !secret && driver === text
       ? compact(group.anchor.getAttribute("placeholder") ?? "").slice(0, 80) || undefined : undefined
     const label = name || placeholderName

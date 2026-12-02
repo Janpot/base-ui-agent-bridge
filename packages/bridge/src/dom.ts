@@ -48,14 +48,16 @@ export function companion(el: Element, type: string) {
   return next instanceof HTMLInputElement && next.type === type && next.matches(hidden) ? next : undefined
 }
 
-const unread = 'input,select,textarea,[hidden],[aria-hidden=true],[data-ending-style],script,style'
+const unreadContent = 'input,select,textarea,[hidden],[data-ending-style],script,style'
+const unread = `${unreadContent},${hidden}`
 const byContent = 'button,a[href],h1,h2,h3,h4,h5,h6,option,[role=button],[role=tab],[role^=menuitem],[role=option],[role=heading],[role=link]'
 export class Reader {
   constructor(readonly marks: Marks) {}
 
-  textOf(el: Element, { skip, own = false, separate = false }: { skip?: ReadonlySet<Element>; own?: boolean; separate?: boolean } = {}): string {
+  textOf(el: Element, { skip, own = false, separate = false, naming = false }: { skip?: ReadonlySet<Element>; own?: boolean; separate?: boolean; naming?: boolean } = {}): string {
     if (this.marks.hidden(el) || this.marks.privateNodes.has(el) || (!own && this.marks.privateText(el)) ||
-      el.matches(unread) || el.closest(`${leaving},[hidden],${hidden}:not([data-base-ui-inert])`)) return ""
+      el.matches(naming ? unreadContent : unread) ||
+      el.closest(naming ? `${leaving},[hidden]` : `${leaving},[hidden],${hidden}:not([data-base-ui-inert])`)) return ""
     const walk = (parent: Element): string => {
       let text = ""
       for (const node of parent.childNodes) {
@@ -75,14 +77,14 @@ export class Reader {
     return compact(walk(el))
   }
 
-  nameOf(el: Element, { useContent = true } = {}): string {
+  nameOf(el: Element, { useContent = true, naming = false } = {}): string {
     if (this.marks.hidden(el) || this.marks.privateNodes.has(el)) return ""
     const skip = useContent ? undefined : new Set([el])
     const sources = (links: Element[]) => links.map(source => {
       const region = this.marks.marked(source, "data-agent-secret")
       if (this.marks.hidden(source) || this.marks.privateNodes.has(source) || (region && (source === region || !region.contains(el)))) return ""
       if (!useContent && el.contains(source)) return ""
-      return source.getAttribute("aria-label") || this.textOf(source, { skip, own: !!region })
+      return source.getAttribute("aria-label") || this.textOf(source, { skip, own: !!region, naming })
     }).filter(Boolean).join(" ")
     const legend = el.matches("fieldset") ? el.querySelector(":scope > legend") : null
     const wrap = el.matches('[role=switch],[role=checkbox],[role=radio]') ? el.closest("label") : null
@@ -226,8 +228,8 @@ export function click(el: Element) {
 export const escape = (el: HTMLElement) => el.dispatchEvent(new KeyboardEvent("keydown", {
   key: "Escape", bubbles: true, cancelable: true, composed: true,
 }))
-export function setNativeValue(el: HTMLElement, value: string) {
+export function setNativeValue(el: HTMLElement, value: string, event?: Event) {
   const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value")?.set
   setter?.call(el, value)
-  el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? "change" : "input", { bubbles: true }))
+  el.dispatchEvent(event ?? new Event(el instanceof HTMLSelectElement ? "change" : "input", { bubbles: true }))
 }
