@@ -1,0 +1,783 @@
+import { Accordion } from "@base-ui/react/accordion"
+import { AlertDialog } from "@base-ui/react/alert-dialog"
+import { Checkbox } from "@base-ui/react/checkbox"
+import { Collapsible } from "@base-ui/react/collapsible"
+import { Dialog } from "@base-ui/react/dialog"
+import { Menu } from "@base-ui/react/menu"
+import { Radio } from "@base-ui/react/radio"
+import { RadioGroup } from "@base-ui/react/radio-group"
+import { Switch } from "@base-ui/react/switch"
+import { Tabs } from "@base-ui/react/tabs"
+import { useState } from "react"
+import { expect, test, vi } from "vitest"
+import { createAgent } from "../src"
+import { escape, until, visible } from "../src/dom"
+import { get, html, mount } from "./fixtures/dom"
+import { Country } from "./fixtures/popups"
+
+type Agent = ReturnType<typeof createAgent>
+const set = (agent: Agent, ref: string, action: string, ...args: unknown[]) =>
+  agent.act({ steps: [{ ref, action, args }] })
+const sized = { display: "inline-block", width: 20, height: 20 }
+const popupStyle = { position: "fixed", left: 140, top: 90, padding: 20 } as const
+
+function afterFramePairs(pairs: number, run: () => void) {
+  let remaining = pairs * 2
+  let frame = requestAnimationFrame(tick)
+  function tick() {
+    if (--remaining === 0) run()
+    else frame = requestAnimationFrame(tick)
+  }
+  return () => cancelAnimationFrame(frame)
+}
+
+test.each([20, 45])("verifies a controlled field that takes after %s frame pairs", async pairs => {
+  const changed = vi.fn()
+  let cancel: (() => void) | undefined
+  function Field() {
+    const [value, setValue] = useState("Before")
+    return <input aria-label="Name" value={value} onChange={event => {
+      changed()
+      const next = event.target.value
+      cancel = afterFramePairs(pairs, () => setValue(next))
+    }} />
+  }
+  const root = mount(<Field />)
+  const field = get(root, "input") as HTMLInputElement
+  try {
+    const result = await set(createAgent(), "Name", "setValue", "After")
+    expect(changed).toHaveBeenCalledTimes(1)
+    if (pairs === 20) {
+      expect(result.ok).toBe(true)
+      expect(field.value).toBe("After")
+    } else {
+      expect(result.error?.message).toBe('setValue on Name (c1) didn\'t take: it is still "Before".')
+      expect(field.value).toBe("Before")
+      expect(await until(() => field.value === "After")).toBe(true)
+    }
+  } finally {
+    cancel?.()
+  }
+})
+
+test.each([40, 80])("waits for a dialog scheduled to open after %s frame pairs", async pairs => {
+  const opened = vi.fn()
+  const pressed = vi.fn()
+  let cancel: (() => void) | undefined
+  function Example() {
+    const [open, setOpen] = useState(false)
+    return <Dialog.Root modal={false} open={open} onOpenChange={next => {
+      opened(next)
+      if (next) cancel = afterFramePairs(pairs, () => setOpen(true))
+      else setOpen(false)
+    }}>
+      <Dialog.Trigger>Open details</Dialog.Trigger>
+      <Dialog.Portal><Dialog.Popup style={popupStyle}>
+        <Dialog.Title>Details</Dialog.Title><Dialog.Close onClick={pressed}>Apply</Dialog.Close>
+      </Dialog.Popup></Dialog.Portal>
+    </Dialog.Root>
+  }
+  mount(<Example />)
+  try {
+    const result = await set(createAgent(), "Open details", "press", "Apply")
+    if (pairs === 40) {
+      expect(result.ok).toBe(true)
+      expect(pressed).toHaveBeenCalledTimes(1)
+      expect(opened.mock.calls).toEqual([[true], [false]])
+    } else {
+      expect(result.error?.message).toBe('press on Open details (c1) didn\'t take: it is still false.')
+      expect(pressed).not.toHaveBeenCalled()
+      expect(opened.mock.calls).toEqual([[true]])
+      expect(document.querySelector("[role=dialog]")).toBeNull()
+      expect(await until(() => !!document.querySelector("[role=dialog]"))).toBe(true)
+    }
+  } finally {
+    cancel?.()
+    const popup = document.querySelector<HTMLElement>("[role=dialog]")
+    if (popup) {
+      escape(popup)
+      await until(() => !document.querySelector("[role=dialog]"))
+    }
+  }
+})
+
+test.each(["input", "textarea"] as const)("%s writes once per new value and skips satisfied writes", async tag => {
+  const Field = tag
+  const changed = vi.fn((event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => event.target.value)
+  const root = mount(<Field aria-label="Field" maxLength={3} onChange={changed} />)
+  const field = get(root, tag)
+  const nativeInput = vi.fn()
+  field.addEventListener("input", nativeInput)
+  const agent = createAgent()
+  expect((await set(agent, "Field", "clear")).ok).toBe(true)
+  expect((await set(agent, "Field", "setValue", "abc")).ok).toBe(true)
+  expect((await set(agent, "Field", "setValue", "abc")).ok).toBe(true)
+  expect((await set(agent, "Field", "setValue", false)).ok).toBe(false)
+  expect((await set(agent, "Field", "setValue")).ok).toBe(false)
+  expect((await set(agent, "Field", "setValue", "abcd")).ok).toBe(false)
+  expect((await set(agent, "Field", "toggle")).ok).toBe(false)
+  expect((await set(agent, "Field", "clear")).ok).toBe(true)
+  expect(changed.mock.results.map(call => call.value)).toEqual(["abc", ""])
+  expect(nativeInput.mock.calls.map(([event]) => event.bubbles)).toEqual([true, true])
+})
+
+test("writes a current secret value through the input event anyway", async () => {
+  const root = html('<input type="password" aria-label="Password" value="private">')
+  const input = vi.fn()
+  get(root, "input").addEventListener("input", input)
+  const result = await set(createAgent(), "Password", "setValue", "private")
+  expect(result.ok).toBe(true)
+  expect(input).toHaveBeenCalledTimes(1)
+  expect(Object.values(result.values)).toEqual(["[redacted]"])
+})
+
+test.each(["native checkbox", "checkbox", "switch"] as const)("%s changes in both directions and skips satisfied checks", async kind => {
+  const changed = vi.fn()
+  const root = mount(kind === "checkbox" ? <Checkbox.Root aria-label="Flag" style={sized} onCheckedChange={changed} />
+    : kind === "switch" ? <Switch.Root aria-label="Flag" style={sized} onCheckedChange={changed} />
+      : <input type="checkbox" aria-label="Flag" onChange={changed} />)
+  const control = get(root, '[aria-label="Flag"]')
+  const clicks = vi.fn()
+  control.addEventListener("click", clicks)
+  const agent = createAgent()
+  for (const [value, count] of [[false, 0], [true, 1], [true, 1], [false, 2]] as const) {
+    expect((await set(agent, "Flag", "setChecked", value)).ok).toBe(true)
+    expect(control instanceof HTMLInputElement ? control.checked : control.getAttribute("aria-checked") === "true").toBe(value)
+    expect(changed).toHaveBeenCalledTimes(count)
+    expect(clicks).toHaveBeenCalledTimes(count)
+  }
+  expect((await set(agent, "Flag", "setChecked", "true")).ok).toBe(false)
+  expect((await set(agent, "Flag", "setChecked")).ok).toBe(false)
+  expect((await set(agent, "Flag", "toggle")).ok).toBe(false)
+  expect(changed).toHaveBeenCalledTimes(2)
+  expect(clicks).toHaveBeenCalledTimes(2)
+})
+
+test.each(["native select", "select", "native radio", "radio", "tabs"] as const)("%s dispatches the resolved item once", async kind => {
+  const changed = vi.fn()
+  const opened = vi.fn()
+  const root = mount(kind === "native select" ? <select aria-label="Choice" defaultValue="one" onChange={changed}>
+    <option value="one">First</option><option value="two">Second</option>
+  </select> : kind === "select" ? Country({ defaultValue: "us", onValueChange: changed, onOpenChange: opened }, { label: "Choice" })
+    : kind === "native radio" ? <fieldset><legend>Choice</legend>
+      <label>First<input type="radio" name="choice" value="one" defaultChecked onChange={changed} /></label>
+      <label>Second<input type="radio" name="choice" value="two" onChange={changed} /></label>
+    </fieldset> : kind === "radio" ? <RadioGroup aria-label="Choice" defaultValue="one" onValueChange={changed}>
+      <Radio.Root aria-label="First" value="one" style={sized} /><Radio.Root aria-label="Second" value="two" style={sized} />
+    </RadioGroup> : <Tabs.Root defaultValue="one" onValueChange={changed}>
+      <Tabs.List aria-label="Choice"><Tabs.Tab value="one">First</Tabs.Tab><Tabs.Tab value="two">Second</Tabs.Tab></Tabs.List>
+      <Tabs.Panel value="one">First panel</Tabs.Panel><Tabs.Panel value="two">Second panel</Tabs.Panel>
+    </Tabs.Root>)
+  const option = kind === "select" ? "Germany" : "Second"
+  const agent = createAgent()
+  const target = kind === "native select" ? get(root, "select") : root
+  const events = vi.fn()
+  for (const type of ["click", "input", "change"]) target.addEventListener(type, events)
+  expect((await set(agent, "Choice", "setValue", option.toUpperCase())).ok).toBe(true)
+  expect(agent.snapshot().find(entry => entry.label === "Choice")?.value)
+    .toBe(kind.endsWith("radio") ? "two" : option)
+  expect(changed).toHaveBeenCalledTimes(1)
+  const dispatches = events.mock.calls.length
+  if (kind === "native select") expect(events.mock.calls.map(([event]) => [event.type, event.bubbles])).toEqual([["change", true]])
+  if (kind === "tabs") expect(visible(get(root, "[role=tabpanel]"))).toBe(true)
+  if (kind !== "select") {
+    expect((await set(agent, "Choice", "setValue", option)).ok).toBe(true)
+    expect(events).toHaveBeenCalledTimes(dispatches)
+  }
+  for (const args of [[[option]], ...(kind === "select" ? [] : [[false]])]) {
+    expect((await set(agent, "Choice", "setValue", ...args)).ok).toBe(false)
+  }
+  expect((await set(agent, "Choice", "setValue")).ok).toBe(false)
+  expect((await set(agent, "Choice", "setChecked", true)).ok).toBe(false)
+  expect(changed).toHaveBeenCalledTimes(1)
+  expect(events).toHaveBeenCalledTimes(dispatches)
+  if (kind === "select") expect(opened.mock.calls.map(([open]) => open)).toEqual([true, false])
+})
+
+test.each([false, true])("accordion actions operate on the named panels with multiple=%s", async multiple => {
+  const changed = vi.fn()
+  const root = mount(<Accordion.Root multiple={multiple} onValueChange={changed}>
+    {["First", "Second"].map(label => <Accordion.Item key={label} value={label}>
+      <Accordion.Header><Accordion.Trigger>{label}</Accordion.Trigger></Accordion.Header>
+      <Accordion.Panel>{label} content</Accordion.Panel>
+    </Accordion.Item>)}
+  </Accordion.Root>)
+  const agent = createAgent()
+  const calls = [
+    { action: "close", item: "First", open: [], count: 0 },
+    { action: "open", item: "First", open: ["First"], count: 1 },
+    { action: "open", item: "Second", open: multiple ? ["First", "Second"] : ["Second"], count: 2 },
+    { action: "close", item: "Second", open: multiple ? ["First"] : [], count: 3 },
+    { action: "toggle", item: "Second", open: multiple ? ["First", "Second"] : ["Second"], count: 4 },
+    { action: "toggle", item: "Second", open: multiple ? ["First"] : [], count: 5 },
+  ]
+  for (const { action, item, open, count } of calls) {
+    expect((await set(agent, "accordion", action, item)).ok).toBe(true)
+    expect(agent.snapshot().find(entry => entry.component === "accordion")?.value).toEqual(open)
+    expect([...root.querySelectorAll<HTMLElement>("[role=region]")].filter(visible).map(panel => panel.textContent))
+      .toEqual(open.map(label => label + " content"))
+    expect(changed).toHaveBeenCalledTimes(count)
+  }
+  for (const action of ["open", "close", "toggle"]) {
+    for (const args of [[], [false]]) {
+      expect((await set(agent, "accordion", action, ...args)).ok).toBe(false)
+    }
+    expect(await set(agent, "accordion", action, ["First", "Second"])).toMatchObject({
+      ok: false, error: { message: `${action} on accordion (c1) takes one item, not a list.` },
+    })
+  }
+  expect((await set(agent, "accordion", "setOpen", true)).ok).toBe(false)
+  expect(changed).toHaveBeenCalledTimes(5)
+  if (multiple) expect((await set(agent, "accordion", "close", "First")).ok).toBe(true)
+})
+
+test("a click alias opens an accordion item and leaves an already-open panel alone", async () => {
+  const changed = vi.fn()
+  mount(<Accordion.Root onValueChange={changed}><Accordion.Item value="notes">
+    <Accordion.Header><Accordion.Trigger>Notes</Accordion.Trigger></Accordion.Header>
+    <Accordion.Panel>Content</Accordion.Panel>
+  </Accordion.Item></Accordion.Root>)
+  const agent = createAgent()
+  expect((await set(agent, "Notes", "click")).ok).toBe(true)
+  expect((await set(agent, "accordion", "press", "Notes")).ok).toBe(true)
+  expect(agent.snapshot()[0].value).toEqual(["Notes"])
+  expect(changed).toHaveBeenCalledTimes(1)
+  expect((await set(agent, "Notes", "close")).ok).toBe(true)
+})
+
+test.each(["collapsible", "select", "menu", "dialog", "alert dialog"] as const)("%s opens and closes once per absolute action", async kind => {
+  const changed = vi.fn()
+  mount(kind === "collapsible" ? <Collapsible.Root onOpenChange={changed}>
+    <Collapsible.Trigger>Panel</Collapsible.Trigger><Collapsible.Panel>Content</Collapsible.Panel>
+  </Collapsible.Root> : kind === "select" ? Country({ onOpenChange: changed }, { label: "Panel" })
+    : kind === "menu" ? <Menu.Root onOpenChange={changed}><Menu.Trigger>Panel</Menu.Trigger>
+      <Menu.Portal><Menu.Positioner><Menu.Popup><Menu.Item>Run</Menu.Item></Menu.Popup></Menu.Positioner></Menu.Portal>
+    </Menu.Root> : kind === "dialog" ? <Dialog.Root onOpenChange={changed}><Dialog.Trigger>Panel</Dialog.Trigger>
+      <Dialog.Portal><Dialog.Popup style={popupStyle}><Dialog.Title>Details</Dialog.Title></Dialog.Popup></Dialog.Portal>
+    </Dialog.Root> : <AlertDialog.Root onOpenChange={changed}><AlertDialog.Trigger>Panel</AlertDialog.Trigger>
+      <AlertDialog.Portal><AlertDialog.Popup style={popupStyle}><AlertDialog.Title>Details</AlertDialog.Title></AlertDialog.Popup></AlertDialog.Portal>
+    </AlertDialog.Root>)
+  const agent = createAgent()
+  const ref = agent.snapshot().find(entry => entry.label === "Panel")!.ref
+  for (const args of [[], ["true"]]) expect((await set(agent, ref, "setOpen", ...args)).ok).toBe(false)
+  expect((await set(agent, ref, "toggle")).ok).toBe(false)
+  expect(changed).not.toHaveBeenCalled()
+  for (const [open, count] of [[false, 0], [true, 1], [true, 1], [false, 2], [false, 2]] as const) {
+    expect((await set(agent, ref, "setOpen", open)).ok).toBe(true)
+    expect(agent.snapshot().find(entry => entry.ref === ref)?.open).toBe(open)
+    expect(changed).toHaveBeenCalledTimes(count)
+  }
+  expect(changed.mock.calls.map(([open]) => open)).toEqual([true, false])
+})
+
+test("an open alert without a trigger can be satisfied or pressed closed", async () => {
+  const changed = vi.fn()
+  const dismissed = vi.fn()
+  mount(<AlertDialog.Root defaultOpen onOpenChange={changed}><AlertDialog.Portal>
+    <AlertDialog.Popup style={popupStyle}><AlertDialog.Title>Warning</AlertDialog.Title>
+      <AlertDialog.Close onClick={dismissed}>Dismiss</AlertDialog.Close>
+    </AlertDialog.Popup>
+  </AlertDialog.Portal></AlertDialog.Root>)
+  const agent = createAgent()
+  const opened = await set(agent, "Warning", "setOpen", true)
+  expect(opened.open).toMatchObject([{ component: "alert-dialog", open: true }])
+  expect(changed).not.toHaveBeenCalled()
+  expect((await set(agent, "Warning", "press", "Dismiss")).ok).toBe(true)
+  expect(dismissed).toHaveBeenCalledTimes(1)
+  expect(changed.mock.calls.map(([open]) => open)).toEqual([false])
+  expect(document.querySelector("[role=alertdialog]")).toBeNull()
+})
+
+test.each(["press", "click", "setValue"])("a button %s dispatches one native click", async action => {
+  const clicked = vi.fn()
+  const root = html("<button>Run</button>")
+  const button = get(root, "button")
+  button.onclick = clicked
+  button.click = vi.fn()
+  const agent = createAgent()
+  expect((await set(agent, "Run", action, ...(action === "setValue" ? ["Run"] : []))).steps)
+    .toEqual([{ ref: "c1", step: 0, result: 'Pressed "Run".' }])
+  expect(clicked).toHaveBeenCalledTimes(1)
+  expect(button.click).not.toHaveBeenCalled()
+  expect((await set(agent, "Run", "setValue", false)).ok).toBe(false)
+  expect((await set(agent, "Run", "clear")).ok).toBe(false)
+  expect(clicked).toHaveBeenCalledTimes(1)
+})
+
+test.each(["input", "textarea", "native checkbox", "checkbox", "switch", "native select", "native radio", "radio", "tabs", "accordion", "collapsible"] as const)(
+  "reports an unchanged %s when its controlled parent refuses the action", async kind => {
+    const changed = vi.fn()
+    const fixture = {
+      input: <input aria-label="Target" value="Before" onChange={changed} />,
+      textarea: <textarea aria-label="Target" value="Before" onChange={changed} />,
+      "native checkbox": <input aria-label="Target" type="checkbox" checked={false} onChange={changed} />,
+      checkbox: <Checkbox.Root aria-label="Target" style={sized} checked={false} onCheckedChange={changed} />,
+      switch: <Switch.Root aria-label="Target" style={sized} checked={false} onCheckedChange={changed} />,
+      "native select": <select aria-label="Target" value="before" onChange={changed}><option value="before">Before</option><option value="after">After</option></select>,
+      "native radio": <fieldset><legend>Target</legend><label>Before<input name="controlled" type="radio" value="before" checked onChange={changed} /></label>
+        <label>After<input name="controlled" type="radio" value="after" checked={false} onChange={changed} /></label></fieldset>,
+      radio: <RadioGroup aria-label="Target" value="before" onValueChange={changed}>
+        <Radio.Root aria-label="Before" value="before" style={sized} /><Radio.Root aria-label="After" value="after" style={sized} />
+      </RadioGroup>,
+      tabs: <Tabs.Root value="before" onValueChange={changed}><Tabs.List aria-label="Target">
+        <Tabs.Tab value="before">Before</Tabs.Tab><Tabs.Tab value="after">After</Tabs.Tab>
+      </Tabs.List><Tabs.Panel value="before">Before panel</Tabs.Panel><Tabs.Panel value="after">After panel</Tabs.Panel></Tabs.Root>,
+      accordion: <Accordion.Root value={[]} onValueChange={changed}><Accordion.Item value="after">
+        <Accordion.Header><Accordion.Trigger>After</Accordion.Trigger></Accordion.Header><Accordion.Panel>Panel</Accordion.Panel>
+      </Accordion.Item></Accordion.Root>,
+      collapsible: <Collapsible.Root open={false} onOpenChange={changed}>
+        <Collapsible.Trigger>Target</Collapsible.Trigger><Collapsible.Panel>Panel</Collapsible.Panel>
+      </Collapsible.Root>,
+    }[kind]
+    mount(fixture)
+    const agent = createAgent()
+    const ref = kind === "accordion" ? "accordion" : "Target"
+    const flag = kind.includes("checkbox") || kind === "switch"
+    const action = flag ? "setChecked" : kind === "collapsible" ? "setOpen" : kind === "accordion" ? "open" : "setValue"
+    const before = agent.snapshot()
+    const result = await set(agent, ref, action, flag || kind === "collapsible" ? true : "After")
+    expect(result.error?.message).toContain("didn't take")
+    expect(changed).toHaveBeenCalledTimes(1)
+    expect(agent.snapshot()).toEqual(before)
+  },
+)
+
+test.each(["select", "menu", "dialog", "alert dialog"] as const)(
+  "reports a veto when a controlled %s refuses to open", async kind => {
+    const changed = vi.fn()
+    mount(kind === "select" ? Country({ open: false, onOpenChange: changed }, { label: "Target" })
+      : kind === "menu" ? <Menu.Root open={false} onOpenChange={changed}><Menu.Trigger>Target</Menu.Trigger>
+        <Menu.Portal><Menu.Positioner><Menu.Popup><Menu.Item>Run</Menu.Item></Menu.Popup></Menu.Positioner></Menu.Portal>
+      </Menu.Root> : kind === "dialog" ? <Dialog.Root open={false} onOpenChange={changed}><Dialog.Trigger>Target</Dialog.Trigger>
+        <Dialog.Portal><Dialog.Popup><Dialog.Title>Target</Dialog.Title></Dialog.Popup></Dialog.Portal>
+      </Dialog.Root> : <AlertDialog.Root open={false} onOpenChange={changed}><AlertDialog.Trigger>Target</AlertDialog.Trigger>
+        <AlertDialog.Portal><AlertDialog.Popup><AlertDialog.Title>Target</AlertDialog.Title></AlertDialog.Popup></AlertDialog.Portal>
+      </AlertDialog.Root>)
+    const agent = createAgent()
+    const result = await set(agent, "Target", "setOpen", true)
+    expect(result.error?.message).toContain("didn't take")
+    expect(changed.mock.calls.map(([open]) => open)).toEqual([true])
+    expect(agent.snapshot()[0].open).toBe(false)
+  }, 8000,
+)
+
+test("distinguishes a controlled text transformation from a veto", async () => {
+  function Field() {
+    const [value, setValue] = useState("Before")
+    return <input aria-label="Field" value={value} onChange={event => setValue(event.target.value.toUpperCase())} />
+  }
+  mount(<Field />)
+  const result = await set(createAgent(), "Field", "setValue", "after")
+  expect(result.error?.message).toContain('took "AFTER", not "after"')
+  expect(result.values).toEqual({ "c1 Field": "AFTER" })
+})
+
+test("distinguishes a different chosen tab from an unchanged selection", async () => {
+  function Chooser() {
+    const [value, setValue] = useState("before")
+    return <Tabs.Root value={value} onValueChange={() => setValue("other")}>
+      <Tabs.List aria-label="Choice">
+        <Tabs.Tab value="before">Before</Tabs.Tab><Tabs.Tab value="after">After</Tabs.Tab><Tabs.Tab value="other">Other</Tabs.Tab>
+      </Tabs.List>
+      <Tabs.Panel value="before">Before panel</Tabs.Panel><Tabs.Panel value="after">After panel</Tabs.Panel>
+      <Tabs.Panel value="other">Other panel</Tabs.Panel>
+    </Tabs.Root>
+  }
+  mount(<Chooser />)
+  const result = await set(createAgent(), "Choice", "setValue", "After")
+  expect(result.error?.message).toContain('took "Other", not "After"')
+  expect(result.values).toEqual({ "c1 Choice": "Other" })
+})
+
+test("keeps a person-opened Select open when the requested option is refused", async () => {
+  const changed = vi.fn()
+  const opened = vi.fn()
+  const root = mount(Country({ defaultValue: "us", onValueChange: changed, onOpenChange: opened }))
+  get(root, "button").click()
+  expect(await until(() => !![...document.querySelectorAll<HTMLElement>("[role=listbox]")].some(visible))).toBe(true)
+  get(document, "[role=option]:last-child").setAttribute("aria-disabled", "true")
+  try {
+    expect((await set(createAgent(), "Country", "setValue", "Germany")).ok).toBe(false)
+    expect(changed).not.toHaveBeenCalled()
+    expect(opened.mock.calls.map(([open]) => open)).toEqual([true])
+    expect(document.querySelector("[role=listbox]")).not.toBeNull()
+  } finally {
+    escape(get(document, "[role=listbox]"))
+    expect(await until(() => ![...document.querySelectorAll<HTMLElement>("[role=listbox]")].some(visible))).toBe(true)
+  }
+})
+
+test("verifies Select choice while a controlled popup remains open", async () => {
+  const changed = vi.fn()
+  const opened = vi.fn()
+  function OpenSelect() {
+    const [open, setOpen] = useState(false)
+    return Country({ defaultValue: "us", open, onValueChange: changed, onOpenChange: (next, details) => {
+      opened(next)
+      if (next || details.reason !== "item-press") setOpen(next)
+    } })
+  }
+  mount(<OpenSelect />)
+  const result = await set(createAgent(), "Country", "setValue", "Germany")
+  expect(result.ok).toBe(true)
+  expect(changed).toHaveBeenCalledExactlyOnceWith("de", expect.any(Object))
+  expect(opened.mock.calls.map(([open]) => open)).toEqual([true, false, false])
+  expect([...document.querySelectorAll<HTMLElement>("[role=listbox]")].some(visible)).toBe(false)
+})
+
+test("uses a radio's form owner and keeps unnamed native radios independent", async () => {
+  const root = html(`
+    <form id="first"><input type="radio" name="mode" value="on" checked aria-label="On"></form>
+    <form id="second"><input type="radio" name="mode" value="on" checked aria-label="On"></form>
+    <input type="radio" name="mode" form="first" value="off" aria-label="Off">
+    <input type="radio" name="mode" form="second" value="off" aria-label="Off">
+    <input type="radio" value="a" checked aria-label="A">
+    <input type="radio" value="b" aria-label="B">`)
+  const radios = [...root.querySelectorAll("input")]
+  const callbacks = radios.map(el => {
+    const changed = vi.fn()
+    el.addEventListener("change", changed)
+    return changed
+  })
+  const agent = createAgent()
+  const entries = agent.snapshot()
+  expect(entries).toHaveLength(4)
+  expect(entries.map(entry => entry.items?.map(item => item.value))).toEqual([["on", "off"], ["on", "off"], ["a"], ["b"]])
+  expect((await set(agent, entries[0].ref, "setValue", "off")).ok).toBe(true)
+  expect((await set(agent, entries[3].ref, "setValue", "b")).ok).toBe(true)
+  expect(radios.map(el => el.checked)).toEqual([false, true, true, false, true, true])
+  expect(callbacks.map(fn => fn.mock.calls.length)).toEqual([0, 0, 1, 0, 0, 1])
+})
+
+test("uses the nearest legend containing the entire native radio group", async () => {
+  const root = html(`
+    <fieldset><legend>Outer</legend>
+      <fieldset><legend>Inner</legend><label>First<input type="radio" name="mode" checked></label></fieldset>
+      <label>Second<input type="radio" name="mode" value="second"></label>
+    </fieldset>`)
+  const radio = get(root, '[value="second"]') as HTMLInputElement
+  const changed = vi.fn()
+  radio.onchange = changed
+  expect((await set(createAgent(), "Outer", "setValue", "Second")).ok).toBe(true)
+  expect(radio.checked).toBe(true)
+  expect(changed).toHaveBeenCalledTimes(1)
+})
+
+test("prefers an exact item value, refuses duplicate labels and guards disabled options", async () => {
+  const root = html(`
+    <select aria-label="Choice">
+      <option value="before">Before</option>
+      <option value="same">Exact value</option>
+      <option value="x">Same</option>
+      <option value="y">Same</option>
+      <optgroup disabled label="Inactive"><option value="disabled">Inactive item</option></optgroup>
+      <option value="dupe">First duplicate value</option>
+      <option value="dupe">Second duplicate value</option>
+    </select>`)
+  const select = get(root, "select") as HTMLSelectElement
+  const changed = vi.fn()
+  select.onchange = changed
+  const agent = createAgent()
+  expect((await set(agent, "Choice", "setValue", "same")).ok).toBe(true)
+  expect(select.selectedOptions[0].label).toBe("Exact value")
+  for (const arg of ["SAME", "Inactive item", "dupe", "Second duplicate value"]) {
+    expect((await set(agent, "Choice", "setValue", arg)).ok).toBe(false)
+    expect(select.selectedOptions[0].label).toBe("Exact value")
+  }
+  expect(changed).toHaveBeenCalledTimes(1)
+})
+
+test("checks a selected item's label, folded values, empty forms, array order and row words", async () => {
+  const root = html(`
+    <input aria-label="Text" value="  NiÑo  ">
+    <input aria-label="Empty"><input type="checkbox" aria-label="Flag" checked>
+    <select aria-label="Missing"><option>Unchosen</option></select>
+    <select aria-label="Choice"><option value="de">Germany</option></select>
+    <fieldset><legend>Shipping</legend>
+      <label>Express <input type="radio" name="shipping" value="exp" checked></label>
+      <label>Standard <input type="radio" name="shipping" value="std"></label>
+    </fieldset>
+    <div><div data-index="0"><button data-index="0" aria-expanded="true">First</button></div>
+      <div data-index="1"><button data-index="1" aria-expanded="true">Second</button></div></div>
+    <ul><li>Active account <button>Manage</button></li></ul>`)
+  const missing = get(root, '[aria-label="Missing"]') as HTMLSelectElement
+  missing.selectedIndex = -1
+  const dispatch = vi.fn()
+  for (const type of ["click", "input", "change"]) root.addEventListener(type, dispatch)
+  const agent = createAgent()
+  for (const [ref, wanted] of [
+    ["Text", ["niño"]], ["Choice", "GERMANY"], ["Empty", null], ["Empty", []], ["Missing", ""],
+    ["accordion", ["FIRST", "second"]], ["Manage", "active account"], ["Flag", true], ["Shipping", "Express"],
+  ] as const) {
+    expect((await set(agent, ref, "expect", wanted)).ok).toBe(true)
+  }
+  for (const [ref, wanted] of [["Manage", "act"], ["Flag", false], ["Shipping", "Standard"],
+    ["accordion", ["Second", "First"]], ["accordion", ["First", "Second", "Third"]]]) {
+    expect((await set(agent, String(ref), "expect", wanted)).ok).toBe(false)
+  }
+  expect(dispatch).not.toHaveBeenCalled()
+})
+
+test.each(["tabs", "accordion", "collapsible"] as const)("%s waits for the controlled panel to be shown", async kind => {
+  const shell = kind === "tabs"
+    ? '<div role="tablist" aria-label="Target"><button role="tab" aria-selected="false" aria-controls="panel">After</button></div>'
+    : kind === "accordion" ? '<div><div data-index="0"><button data-index="0" aria-expanded="false" aria-controls="panel">After</button></div></div>'
+      : '<button id="panel-trigger" aria-expanded="false">Target</button>'
+  const role = kind === "tabs" ? "tabpanel" : kind === "accordion" ? "region" : "group"
+  const label = kind === "collapsible" ? ' aria-labelledby="unknown panel-trigger"' : ""
+  const root = html(shell + '<div id="panel" hidden role="' + role + '"' + label + '>Content</div>')
+  const panel = get(root, "#panel")
+  const button = get(root, "button")
+  const clicked = vi.fn(() => {
+    button.setAttribute(kind === "tabs" ? "aria-selected" : "aria-expanded", "true")
+    let frame = 0
+    const reveal = () => {
+      if (!panel.isConnected) return
+      if (++frame < 14) requestAnimationFrame(reveal)
+      else panel.hidden = false
+    }
+    requestAnimationFrame(reveal)
+  })
+  button.onclick = clicked
+  const result = await set(createAgent(), kind === "accordion" ? "accordion" : "Target",
+    kind === "tabs" ? "setValue" : kind === "accordion" ? "open" : "setOpen", kind === "collapsible" ? true : "After")
+  expect(result.ok).toBe(true)
+  expect(visible(panel)).toBe(true)
+  expect(clicked).toHaveBeenCalledTimes(1)
+})
+
+test.each(["accordion", "collapsible"] as const)("%s waits for its previous panel after the trigger drops aria-controls", async kind => {
+  const button = '<button aria-expanded="true" aria-controls="panel"' + (kind === "accordion" ? ' data-index="0"' : "") + '>Target</button>'
+  const root = html((kind === "accordion" ? '<div><div data-index="0">' + button + '</div></div>' : button) + '<div id="panel" role="region">Content</div>')
+  const panel = get(root, "#panel")
+  const trigger = get(root, "button")
+  const clicked = vi.fn(() => {
+    trigger.setAttribute("aria-expanded", "false")
+    trigger.removeAttribute("aria-controls")
+    let frame = 0
+    const hide = () => {
+      if (!panel.isConnected) return
+      if (++frame < 14) requestAnimationFrame(hide)
+      else panel.hidden = true
+    }
+    requestAnimationFrame(hide)
+  })
+  trigger.onclick = clicked
+  expect((await set(createAgent(), kind === "accordion" ? "accordion" : "Target",
+    kind === "accordion" ? "close" : "setOpen", kind === "accordion" ? "Target" : false)).ok).toBe(true)
+  expect(panel.hidden).toBe(true)
+  expect(clicked).toHaveBeenCalledTimes(1)
+})
+
+test("reports a menu checkbox that refuses to invert", async () => {
+  const changed = vi.fn()
+  mount(<Menu.Root><Menu.Trigger>Actions</Menu.Trigger><Menu.Portal><Menu.Positioner>
+    <Menu.Popup><Menu.CheckboxItem checked onCheckedChange={changed}>Flag</Menu.CheckboxItem></Menu.Popup>
+  </Menu.Positioner></Menu.Portal></Menu.Root>)
+  const agent = createAgent()
+  const result = await set(agent, "Actions", "press", "Flag")
+  expect(result.error?.message).toContain('changed nothing: it is still true')
+  expect(changed).toHaveBeenCalledTimes(1)
+  expect((await set(agent, "Actions", "setOpen", false)).ok).toBe(true)
+})
+
+test.each(["menu", "dialog"] as const)("%s presses its trigger and accepts aliases for a popup action", async kind => {
+  const opened = vi.fn()
+  const pressed = vi.fn()
+  mount(kind === "menu" ? <Menu.Root onOpenChange={opened}><Menu.Trigger>Actions</Menu.Trigger>
+    <Menu.Portal><Menu.Positioner><Menu.Popup><Menu.Item onClick={pressed}>Run</Menu.Item></Menu.Popup></Menu.Positioner></Menu.Portal>
+  </Menu.Root> : <Dialog.Root onOpenChange={opened}><Dialog.Trigger>Actions</Dialog.Trigger>
+    <Dialog.Portal><Dialog.Popup style={popupStyle}><Dialog.Title>Details</Dialog.Title>
+      <Dialog.Close onClick={pressed}>Run</Dialog.Close>
+    </Dialog.Popup></Dialog.Portal>
+  </Dialog.Root>)
+  const agent = createAgent()
+  const ref = agent.snapshot()[0].ref
+  expect((await set(agent, ref, "press")).open).toMatchObject([{ ref, open: true }])
+  expect(pressed).not.toHaveBeenCalled()
+  expect((await set(agent, ref, "click", "Run")).ok).toBe(true)
+  expect((await set(agent, ref, "setValue", "Run")).ok).toBe(true)
+  expect(opened.mock.calls.map(([open]) => open)).toEqual([true, false, true, false])
+  expect(pressed).toHaveBeenCalledTimes(2)
+  expect(agent.snapshot().find(entry => entry.ref === ref)?.open).toBe(false)
+})
+
+test.each(["tabs", "accordion"] as const)("%s requires the panel to have the expected role", async kind => {
+  const shell = kind === "tabs"
+    ? '<div role="tablist" aria-label="Target"><button role="tab" aria-selected="false" aria-controls="panel">After</button></div>'
+    : '<div><div data-index="0"><button data-index="0" aria-expanded="false" aria-controls="panel">After</button></div></div>'
+  const root = html(shell + '<div id="panel" role="group">Content</div>')
+  const button = get(root, "button")
+  const clicked = vi.fn(() => button.setAttribute(kind === "tabs" ? "aria-selected" : "aria-expanded", "true"))
+  button.onclick = clicked
+  const result = await set(createAgent(), kind === "tabs" ? "Target" : "accordion",
+    kind === "tabs" ? "setValue" : "open", "After")
+  expect(result.ok).toBe(false)
+  expect(clicked).toHaveBeenCalledTimes(1)
+})
+
+test("verifies the chosen Base UI radio state even when there is no companion input", async () => {
+  const changed = vi.fn()
+  const root = mount(<RadioGroup aria-label="Mode" onValueChange={changed}>
+    <Radio.Root aria-label="Public" value="public" style={sized} />
+  </RadioGroup>)
+  const radio = get(root, "[role=radio]")
+  radio.nextElementSibling?.removeAttribute("aria-hidden")
+  const agent = createAgent()
+  expect(agent.snapshot()[0].items).toEqual([{ label: "Public", value: "Public" }])
+  expect((await set(agent, "Mode", "setValue", "Public")).ok).toBe(true)
+  expect(radio.getAttribute("aria-checked")).toBe("true")
+  expect(changed).toHaveBeenCalledExactlyOnceWith("public", expect.any(Object))
+})
+
+// §5 cleanup: press.ts:45 only records a trigger click after the open wait succeeds.
+test.fails("closes a menu this step opened when its open wait times out", async () => {
+  const opened = vi.fn()
+  const pressed = vi.fn()
+  mount(<>
+    <style>{'[role=menu] { opacity:0 !important }'}</style>
+    <Menu.Root onOpenChange={opened}><Menu.Trigger>Actions</Menu.Trigger><Menu.Portal><Menu.Positioner>
+      <Menu.Popup><Menu.Item onClick={pressed}>Run</Menu.Item></Menu.Popup>
+    </Menu.Positioner></Menu.Portal></Menu.Root>
+  </>)
+  const result = await set(createAgent(), "Actions", "press", "Run")
+  expect(result.error?.message).toContain("didn't take")
+  expect(pressed).not.toHaveBeenCalled()
+  const expanded = get(document, "[aria-haspopup=menu]").getAttribute("aria-expanded")
+  if (expanded === "true") {
+    escape(get(document, "[role=menu]"))
+    await until(() => get(document, "[aria-haspopup=menu]").getAttribute("aria-expanded") === "false")
+  }
+  expect(expanded).toBe("false")
+}, 8000)
+
+// §5 collapsible close postcondition: perform.ts:112 accepts a missing trigger without reading the prior panel.
+test.fails("requires the old panel to close even when a collapsible trigger is removed", async () => {
+  const root = html('<button aria-expanded="true" aria-controls="panel">Target</button><div id="panel">Content</div>')
+  const panel = get(root, "#panel")
+  const trigger = get(root, "button")
+  const clicked = vi.fn(() => trigger.remove())
+  trigger.onclick = clicked
+  const result = await set(createAgent(), "Target", "setOpen", false)
+  expect(clicked).toHaveBeenCalledTimes(1)
+  expect(visible(panel)).toBe(true)
+  expect(result.ok).toBe(false)
+})
+
+test.each(["select", "menu", "dialog"] as const)("%s closes with Escape on the popup and never clicks the trigger to close", async kind => {
+  const change = vi.fn()
+  mount(kind === "select" ? Country({ onOpenChange: change }, { label: "Target" })
+    : kind === "menu" ? <Menu.Root onOpenChange={change}><Menu.Trigger>Target</Menu.Trigger><Menu.Portal><Menu.Positioner>
+      <Menu.Popup><Menu.Item>Run</Menu.Item></Menu.Popup>
+    </Menu.Positioner></Menu.Portal></Menu.Root> : <Dialog.Root onOpenChange={change}>
+      <Dialog.Trigger>Target</Dialog.Trigger><Dialog.Portal><Dialog.Popup style={popupStyle}>
+        <Dialog.Title>Details</Dialog.Title>
+      </Dialog.Popup></Dialog.Portal>
+    </Dialog.Root>)
+  const agent = createAgent()
+  const ref = agent.snapshot()[0].ref
+  expect((await set(agent, ref, "setOpen", true)).ok).toBe(true)
+  const role = kind === "select" ? "listbox" : kind
+  const popup = get(document, "[role=" + role + "]")
+  const keys = vi.fn()
+  popup.addEventListener("keydown", keys)
+  const clicks = vi.fn()
+  get(document, "[aria-haspopup=" + role + "]").addEventListener("click", clicks)
+  expect((await set(agent, ref, "setOpen", false)).ok).toBe(true)
+  expect(keys).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ key: "Escape", target: popup, bubbles: true }))
+  expect(clicks).not.toHaveBeenCalled()
+  expect(change.mock.calls.map(([open]) => open)).toEqual([true, false])
+  expect(visible(popup)).toBe(false)
+})
+
+test("reports a menu close that its controlled parent refuses", async () => {
+  const changed = vi.fn()
+  function Example() {
+    const [open, setOpen] = useState(true)
+    return <>
+      <button onClick={() => setOpen(false)}>Reset</button>
+      <Menu.Root open={open} onOpenChange={changed} modal={false}><Menu.Trigger>Target</Menu.Trigger>
+        <Menu.Portal><Menu.Positioner><Menu.Popup><Menu.Item>Run</Menu.Item></Menu.Popup></Menu.Positioner></Menu.Portal>
+      </Menu.Root>
+    </>
+  }
+  const root = mount(<Example />)
+  try {
+    expect((await set(createAgent(), "Target", "setOpen", false)).error?.message).toContain("didn't take")
+    expect(changed.mock.calls.map(([open]) => open)).toEqual([false])
+    expect(visible(get(document, "[role=menu]"))).toBe(true)
+  } finally {
+    get(root, "button").click()
+    expect(await until(() => !document.querySelector("[role=menu]"))).toBe(true)
+  }
+}, 8000)
+
+test("refuses a Select argument of the wrong type without selecting an option", async () => {
+  const changed = vi.fn()
+  const opened = vi.fn()
+  mount(Country({ defaultValue: "us", onValueChange: changed, onOpenChange: opened }))
+  const agent = createAgent()
+  expect((await set(agent, "Country", "setValue", false)).ok).toBe(false)
+  expect(changed).not.toHaveBeenCalled()
+  expect(opened.mock.calls.map(([open]) => open)).toEqual([true, false])
+  expect(agent.snapshot()[0]).toMatchObject({ label: "Country", open: false, value: "United States" })
+})
+
+test("skips a Select option click if the option becomes selected before dispatch", async () => {
+  const change = vi.fn()
+  mount(Country({ defaultValue: "us", onValueChange: change }))
+  const optionClick = vi.fn()
+  const agent = createAgent({ allow() {
+    const option = document.querySelector<HTMLElement>("[role=option]:last-child")
+    if (option) {
+      option.setAttribute("aria-selected", "true")
+      option.addEventListener("click", optionClick)
+    }
+    return true
+  } })
+  expect((await set(agent, "Country", "setValue", "Germany")).ok).toBe(true)
+  expect(change).not.toHaveBeenCalled()
+  expect(optionClick).not.toHaveBeenCalled()
+  expect(agent.snapshot()[0].open).toBe(false)
+})
+
+test("fails selection when the clicked radio disappears before verification", async () => {
+  const root = html('<fieldset><legend>Mode</legend><label>Before<input name="mode" type="radio" value="before" checked></label><label>After<input name="mode" type="radio" value="after"></label></fieldset>')
+  const before = get(root, '[value="before"]') as HTMLInputElement
+  const after = get(root, '[value="after"]') as HTMLInputElement
+  after.onclick = () => {
+    before.checked = true
+    after.remove()
+  }
+  expect((await set(createAgent(), "Mode", "setValue", "after")).error?.message).toContain("didn't take")
+  expect(before.checked).toBe(true)
+})
+
+test.each(["text", "radio"] as const)("cancels the %s take wait when the signal is aborted after dispatch", async kind => {
+  const controller = new AbortController()
+  const root = html(kind === "text" ? '<input aria-label="Target" value="Before">'
+    : '<fieldset><legend>Target</legend><label>Before<input type="radio" name="mode" value="before" checked></label><label>After<input type="radio" name="mode" value="after"></label></fieldset>')
+  const input = get(root, "input:last-of-type") as HTMLInputElement
+  const dispatched = vi.fn(() => {
+    if (kind === "text") input.value = "Before"
+    else (get(root, '[value="before"]') as HTMLInputElement).checked = true
+    requestAnimationFrame(() => controller.abort())
+  })
+  get(root, kind === "text" ? "input" : '[value="after"]').addEventListener(kind === "text" ? "input" : "click", dispatched)
+  const result = await createAgent().act({ steps: [
+    { ref: "Target", action: "setValue", args: [kind === "text" ? "After" : "after"] },
+  ] }, { signal: controller.signal })
+  expect(result.error?.message).toContain("was cancelled")
+  expect(dispatched).toHaveBeenCalledTimes(1)
+})
+
+test("closes a reopened custom-display Select when the option never becomes selected", async () => {
+  const changed = vi.fn()
+  const opened = vi.fn()
+  mount(Country({ value: "us", onValueChange: changed, onOpenChange: opened }, { display: true }))
+  const result = await set(createAgent(), "Country", "setValue", "Germany")
+  expect(result.error?.message).toContain("didn't take")
+  expect(changed).toHaveBeenCalledExactlyOnceWith("de", expect.any(Object))
+  expect(opened.mock.calls.map(([open]) => open)).toEqual([true, false, true, false])
+  expect([...document.querySelectorAll<HTMLElement>("[role=listbox]")].some(visible)).toBe(false)
+})

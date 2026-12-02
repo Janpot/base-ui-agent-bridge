@@ -66,6 +66,11 @@ test("runs the unchanged golden call on the benchmark screen", { timeout: 15_000
   page.__saved = []
   const screen = await benchmark()
   const agent = createAgent()
+  const labelsByRef = new Map<string, string>()
+  const recordLabel = () => {
+    const step = currentAgentStep()
+    if (step?.label) labelsByRef.set(step.ref, step.label)
+  }
   const priyaRows: (string | undefined)[] = []
   const tabs: string[] = []
   for (const tab of screen.querySelectorAll('[role=tab]')) tab.addEventListener("click", () => tabs.push(tab.textContent!))
@@ -74,7 +79,14 @@ test("runs the unchanged golden call on the benchmark screen", { timeout: 15_000
     if (target.closest('[aria-label="Actions for Priya Shah"]') &&
       currentAgentStep()?.action === "press") priyaRows.push(agent.snapshot().find(entry => entry.label === "Actions for Priya Shah")?.row)
   })
-  const result = await agent.act(golden.input)
+  document.addEventListener("click", recordLabel, true)
+  document.addEventListener("input", recordLabel, true)
+  document.addEventListener("change", recordLabel, true)
+  const result = await agent.act(golden.input).finally(() => {
+    document.removeEventListener("click", recordLabel, true)
+    document.removeEventListener("input", recordLabel, true)
+    document.removeEventListener("change", recordLabel, true)
+  })
   expect(result.error).toBeUndefined()
   expect(result.ok).toBe(true)
   expect(page.__saved).toHaveLength(1)
@@ -82,11 +94,11 @@ test("runs the unchanged golden call on the benchmark screen", { timeout: 15_000
   expect(priyaRows).toEqual(["Priya Shah Member"])
   expect(tabs).toEqual(["Members", "General", "Notifications", "General", "Members",
     "General", "Members", "Notifications", "Members", "Notifications"])
-  expect(result.steps.map(step => step.step)).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
-  expect(result.steps).toMatchObject([
-    { changes: [{ component: "input", label: "Project name", key: "value", value: "Atlas" }] },
-    { changes: [{ component: "select", label: "Visibility", key: "value", value: "Internal" }] },
+  expect(result.steps.map(step => ({ ...step, ref: labelsByRef.get(step.ref) }))).toEqual([
+    { step: 0, ref: "Project name", changes: [{ component: "input", label: "Project name", key: "value", value: "Atlas" }] },
+    { step: 1, ref: "Visibility", changes: [{ component: "select", label: "Visibility", key: "value", value: "Internal" }] },
     {
+      step: 2, ref: "Actions for Priya Shah",
       result: expect.stringMatching(/^Pressed "Make admin", after opening c\d+\. c\d+ is closed now\.$/),
       changes: [
         { component: "tabs", label: "Settings", key: "value", value: "Members" },
@@ -94,13 +106,15 @@ test("runs the unchanged golden call on the benchmark screen", { timeout: 15_000
       ],
       gone: ["c2 Project name", "c3 Visibility"],
     },
-    { result: expect.stringMatching(/^Pressed "Remove", after opening c\d+\. c\d+ is closed now\.$/) },
+    { step: 3, ref: "Actions for Tom Becker", result: expect.stringMatching(/^Pressed "Remove", after opening c\d+\. c\d+ is closed now\.$/) },
     {
+      step: 4, ref: "Remove Tom Becker?",
       result: expect.stringMatching(/^Pressed "Remove"\. c\d+ is closed now\.$/),
       changes: [{ component: "alert-dialog", label: "Remove Tom Becker?", key: "open", value: false }],
       gone: [expect.stringMatching(/^c\d+ Actions for Tom Becker, Tom Becker Member$/), expect.stringMatching(/^c\d+ Remove Tom Becker\?$/)],
     },
     {
+      step: 5, ref: "Deploy failures",
       changes: [
         { component: "tabs", label: "Settings", key: "value", value: "Notifications" },
         { component: "accordion", key: "value", value: ["Email"] },
@@ -108,8 +122,8 @@ test("runs the unchanged golden call on the benchmark screen", { timeout: 15_000
       ],
       gone: ["c5", "c6", "c7", "c8", "c9", "c10", "c11", "c12", "c13", "c14", "and 13 more"],
     },
-    { changes: [{ component: "switch", label: "Weekly digest", key: "checked", value: false }] },
-    { result: 'Pressed "Save settings".' },
+    { step: 6, ref: "Weekly digest", changes: [{ component: "switch", label: "Weekly digest", key: "checked", value: false }] },
+    { step: 7, ref: "Save settings", result: 'Pressed "Save settings".' },
   ])
   expect(result.appeared).toMatchObject([
     { component: "accordion", value: ["Email"], actions: ["open", "close", "toggle"],
