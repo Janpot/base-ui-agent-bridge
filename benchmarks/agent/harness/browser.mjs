@@ -138,7 +138,7 @@ async function openScreen({
     .goto(`${app}/?${query}${agent}`)
     .catch(closeOnError)
   await page
-    .getByRole("textbox", { name: "Project name" })
+    .getByRole("heading", { name: "Project settings" })
     .waitFor()
     .catch(closeOnError)
 

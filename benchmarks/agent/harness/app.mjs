@@ -22,6 +22,16 @@ const frameworks = {
         ...(tools === "agent" && { bridge: "base-ui" }),
       }))
     ),
+    // Five screens written by an agent that had not seen aria-batch, its
+    // development runs or this benchmark's other docs: a held-out check.
+    ...["blind-1", "blind-2", "blind-3", "blind-4", "blind-5"].flatMap((name) =>
+      ["browser", "agent", "aria-batch"].map((tools) => ({
+        screen: `react-base-ui-${name}`,
+        tools,
+        library: `Base UI ${name}`,
+        ...(tools === "agent" && { bridge: "base-ui" }),
+      }))
+    ),
     // The same screens built with UI SDK, against UI SDK's own agent tools.
     ...["roles", "continue", "submenu", "combobox", "collapsible", "toggle-group", "popover-confirm", "paginated", "mix"].map((name) => ({
       screen: `react-ui-sdk-${name}`,
