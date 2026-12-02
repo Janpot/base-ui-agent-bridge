@@ -386,9 +386,9 @@ const rollbacks = [
 ] as const
 
 test.each(rollbacks.flatMap(([kind, action, arg, before, frame]) =>
-  [{ kind, action, arg, before, frame: 1 }, { kind, action, arg, before, frame }]))(
-  "stops before Save when $kind rolls back on frame $frame",
-  async ({ kind, action, arg, before, frame }) => {
+  [1, frame, "2 frames", "3 frames", "40 ms"].map(when => ({ kind, action, arg, before, when }))))(
+  "stops before Save when $kind rolls back after $when",
+  async ({ kind, action, arg, before, when }) => {
     const changed = vi.fn()
     const save = vi.fn()
     const initial = kind === "select" ? "us" : kind === "input" || kind === "textarea" ? "Before" : "before"
@@ -397,10 +397,15 @@ test.each(rollbacks.flatMap(([kind, action, arg, before, frame]) =>
       const take = () => {
         changed()
         setAccepted(true)
-        let remaining = frame
+        if (when === "40 ms") {
+          setTimeout(() => setAccepted(false), 40)
+          return
+        }
+        let remaining = typeof when === "number" ? when : parseInt(when, 10)
         const revert = () => {
           if (--remaining) requestAnimationFrame(revert)
-          else flushSync(() => setAccepted(false))
+          else if (typeof when === "number") flushSync(() => setAccepted(false))
+          else setAccepted(false)
         }
         requestAnimationFrame(revert)
       }
@@ -461,6 +466,302 @@ test.each(rollbacks.flatMap(([kind, action, arg, before, frame]) =>
     }
   },
 )
+
+test.each(["dialog", "menu", "Select", "native dialog", "native dialog marked during rollback"] as const)(
+  "stops before Save when an explicitly opened %s rolls back",
+  async kind => {
+    const save = vi.fn()
+    if (kind === "native dialog" || kind === "native dialog marked during rollback") {
+      const root = html('<button aria-haspopup="dialog" aria-controls="details">Target</button>' +
+        '<dialog id="details">Details</dialog><button>Save</button>')
+      const dialog = root.querySelector("dialog")!
+      const trigger = get(root, "button")
+      trigger.onclick = () => {
+        dialog.show()
+        requestAnimationFrame(() => {
+          if (kind === "native dialog marked during rollback") trigger.setAttribute("data-agent-secret", "")
+          dialog.close()
+        })
+      }
+      get(root, "button:last-child").onclick = save
+    } else {
+      function Example() {
+        const [open, setOpen] = useState(false)
+        const onOpenChange = (next: boolean) => {
+          setOpen(next)
+          if (next) requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => setOpen(false))))
+        }
+        const popup = kind === "dialog" ?
+          <Dialog.Root open={open} onOpenChange={onOpenChange}><Dialog.Trigger>Target</Dialog.Trigger>
+            <Dialog.Portal><Dialog.Popup style={popupStyle}><Dialog.Title>Details</Dialog.Title></Dialog.Popup></Dialog.Portal>
+          </Dialog.Root> : kind === "menu" ?
+            <Menu.Root open={open} onOpenChange={onOpenChange}><Menu.Trigger>Target</Menu.Trigger>
+              <Menu.Portal><Menu.Positioner><Menu.Popup><Menu.Item>Run</Menu.Item></Menu.Popup></Menu.Positioner></Menu.Portal>
+            </Menu.Root> : Country({ open, onOpenChange }, { label: "Target" })
+        return <>{popup}<button onClick={save}>Save</button></>
+      }
+      mount(<Example />)
+    }
+    const result = await createAgent().act({ steps: [
+      { ref: "Target", action: "setOpen", args: [true] }, { ref: "Save", action: "press" },
+    ] })
+    expect(result).toMatchObject({ ok: false, steps: [], error: { step: 0, message: expect.stringContaining("didn't take") } })
+    expect(save).not.toHaveBeenCalled()
+    if (kind === "native dialog marked during rollback") {
+      expect(result.error?.message).toContain("[redacted]")
+      expect(result.error?.message).not.toContain("Target")
+    }
+  },
+)
+
+test("fails an explicit popup open when its trigger disconnects during dispatch", async () => {
+  const root = html('<button aria-haspopup="dialog" aria-controls="details">Target</button>' +
+    '<dialog id="details">Details</dialog>')
+  const trigger = get(root, "button")
+  trigger.onclick = () => trigger.remove()
+  const result = await set(createAgent(), "Target", "setOpen", true)
+  expect(result.error?.message).toContain("didn't take")
+})
+
+test.each(["checkbox", "switch", "collapsible", "Select"] as const)(
+  "verifies a secret %s that refuses a change",
+  async kind => {
+    const change = vi.fn()
+    const save = vi.fn()
+    mount(<><div data-agent-secret>{{
+      checkbox: <Checkbox.Root aria-label="Target" style={sized} checked={false} onCheckedChange={change} />,
+      switch: <Switch.Root aria-label="Target" style={sized} checked={false} onCheckedChange={change} />,
+      collapsible: <Collapsible.Root open={false} onOpenChange={change}>
+        <Collapsible.Trigger>Target</Collapsible.Trigger><Collapsible.Panel>Private panel</Collapsible.Panel>
+      </Collapsible.Root>,
+      Select: Country({ value: "us", onValueChange: change }, { label: "Target" }),
+    }[kind]}</div><button onClick={save}>Save</button></>)
+    const action = kind === "Select" ? "setValue" : kind === "collapsible" ? "setOpen" : "setChecked"
+    const result = await createAgent().act({ steps: [
+      { ref: "Target", action, args: [kind === "Select" ? "Germany" : true] }, { ref: "Save", action: "press" },
+    ] })
+    expect(result).toMatchObject({ ok: false, steps: [], error: { step: 0, message: expect.stringContaining("[redacted]") } })
+    expect(result.error?.message).not.toMatch(/Germany|United States|Private panel/)
+    expect(change).toHaveBeenCalledTimes(1)
+    expect(save).not.toHaveBeenCalled()
+  },
+)
+
+test.each([
+  { asked: "A", holds: false },
+  { asked: ["A"], holds: false },
+  { asked: ["A", "B"], holds: true },
+])("expects the entire accordion selection ($asked)", async ({ asked, holds }) => {
+  mount(<Accordion.Root aria-label="Sections" multiple defaultValue={["a", "b"]}>
+    {["a", "b"].map(value => <Accordion.Item key={value} value={value}><Accordion.Header>
+      <Accordion.Trigger>{value.toUpperCase()}</Accordion.Trigger></Accordion.Header>
+      <Accordion.Panel>Panel {value}</Accordion.Panel>
+    </Accordion.Item>)}
+  </Accordion.Root>)
+  const result = await set(createAgent(), "Sections", "expect", asked)
+  expect(result.ok).toBe(holds)
+})
+
+test.each([false, true])("checks Select evidence after closing a verification reopen (wrapped: %s)", async wrapped => {
+  const save = vi.fn()
+  function Example() {
+    const [value, setValue] = useState("us")
+    const [reverted, setReverted] = useState(false)
+    const trigger = <Select.Trigger aria-label="Country"><Select.Value>{() => reverted ? "United States" : "Germany"}</Select.Value></Select.Trigger>
+    return <><Select.Root name="country" items={countries} value={value} onValueChange={next => {
+      if (next) setValue(next)
+    }} onOpenChange={(open, details) => {
+      if (!open && details.reason === "escape-key") {
+        setValue("us")
+        if (wrapped) setReverted(true)
+      }
+    }}>
+      {wrapped ? <span>{trigger}</span> : trigger}
+      <CountryOptions />
+    </Select.Root><button onClick={save}>Save</button></>
+  }
+  const root = mount(<Example />)
+  const result = await createAgent().act({ steps: [
+    { ref: "Country", action: "setValue", args: ["Germany"] }, { ref: "Save", action: "press" },
+  ] })
+  expect(root.querySelector<HTMLInputElement>("input[name=country]")?.value).toBe("us")
+  expect(result).toMatchObject({ ok: false, steps: [], error: {
+    step: 0, message: expect.stringContaining("didn't last after closing the verification popup"),
+  } })
+  expect(save).not.toHaveBeenCalled()
+})
+
+test.each([false, true])("checks the menu trigger after closing a verification reopen (delayed: %s)", async delayed => {
+  const save = vi.fn()
+  function Example() {
+    const [checked, setChecked] = useState(false)
+    return <><Menu.Root modal={false} onOpenChange={(open, details) => {
+      if (!open && details.reason === "escape-key") {
+        if (delayed) afterFramePairs(2, () => requestAnimationFrame(() => setChecked(false)))
+        else setChecked(false)
+      }
+    }}><Menu.Trigger aria-label="View">{checked ? "Enabled" : "Disabled"}</Menu.Trigger>
+      <Menu.Portal><Menu.Positioner><Menu.Popup>
+        <Menu.CheckboxItem checked={checked} closeOnClick onCheckedChange={setChecked}>Grid</Menu.CheckboxItem>
+      </Menu.Popup></Menu.Positioner></Menu.Portal>
+    </Menu.Root><button onClick={save}>Save</button></>
+  }
+  const root = mount(<Example />)
+  const result = await createAgent().act({ steps: [
+    { ref: "View", action: "press", args: ["Grid"] }, { ref: "Save", action: "press" },
+  ] })
+  expect(get(root, "[aria-haspopup=menu]").textContent).toBe("Disabled")
+  expect(result).toMatchObject({ ok: false, steps: [], error: {
+    step: 0, message: expect.stringContaining("didn't last after closing the verification popup"),
+  } })
+  expect(save).not.toHaveBeenCalled()
+})
+
+test("accepts a kept choice when the menu trigger text only changes while open", async () => {
+  function Example() {
+    const [checked, setChecked] = useState(false)
+    const [open, setOpen] = useState(true)
+    return <Menu.Root modal={false} open={open} onOpenChange={setOpen}>
+      <Menu.Trigger aria-label="View" style={{ width: 140 }}>{open ? "Hide options" : checked ? "Grid enabled" : "Grid disabled"}</Menu.Trigger>
+      <Menu.Portal><Menu.Positioner><Menu.Popup style={{ minWidth: 140 }}>
+        <Menu.CheckboxItem checked={checked} onCheckedChange={next => { setChecked(next); setOpen(false) }}>Grid</Menu.CheckboxItem>
+      </Menu.Popup></Menu.Positioner></Menu.Portal>
+    </Menu.Root>
+  }
+  const root = mount(<Example />)
+  expect(await until(() => !!document.querySelector("[role=menuitemcheckbox]"))).toBe(true)
+  expect((await set(createAgent(), "View", "press", "Grid")).error).toBeUndefined()
+  expect(get(root, "[aria-haspopup=menu]").textContent).toBe("Grid enabled")
+})
+
+test("accepts a kept choice when a custom Select display only changes while open", async () => {
+  function Example() {
+    const [open, setOpen] = useState(false)
+    return <Select.Root items={countries} defaultValue="us" open={open} onOpenChange={setOpen}>
+      <Select.Trigger aria-label="Country"><Select.Value>{value => open ? "Choose a country" : value}</Select.Value></Select.Trigger>
+      <CountryOptions />
+    </Select.Root>
+  }
+  const root = mount(<Example />)
+  expect((await set(createAgent(), "Country", "setValue", "Germany")).error).toBeUndefined()
+  expect(get(root, "[role=combobox]").textContent).toBe("de")
+})
+
+test.each([false, true])("reads the pressed menu checkbox after it renames itself (accepted: %s)", async accepted => {
+  const before = accepted ? "Enable grid" : "Grid"
+  const after = accepted ? "Disable grid" : "Unavailable"
+  function Example() {
+    const [renamed, setRenamed] = useState(false)
+    return <Menu.Root defaultOpen modal={false}><Menu.Trigger>View</Menu.Trigger>
+      <Menu.Portal><Menu.Positioner><Menu.Popup>
+        <Menu.CheckboxItem checked={accepted && renamed} onCheckedChange={() => setRenamed(true)}>
+          {renamed ? after : before}
+        </Menu.CheckboxItem>
+        {!accepted && <Menu.CheckboxItem checked>Grid labels</Menu.CheckboxItem>}
+      </Menu.Popup></Menu.Positioner></Menu.Portal>
+    </Menu.Root>
+  }
+  mount(<Example />)
+  expect(await until(() => !!document.querySelector("[role=menuitemcheckbox]"))).toBe(true)
+  const result = await set(createAgent(), "View", "press", before)
+  expect(result.ok).toBe(accepted)
+  expect(get(document, "[role=menuitemcheckbox]").textContent).toBe(after)
+})
+
+test.each(["same", "moved", "renamed", "unmounted", "hidden", "other group"] as const)(
+  "verifies a menu radio through the original group and position (%s)", async variant => {
+  const changed = vi.fn()
+  function Example() {
+    const [selected, setSelected] = useState("list")
+    const updated = selected === "grid"
+    const item = (value: string, label: string) => <Menu.RadioItem key={value} value={value}
+      data-agent-hidden={updated && variant === "hidden" && value === "grid" ? "" : undefined}>{label}</Menu.RadioItem>
+    return <Menu.Root defaultOpen modal={false}><Menu.Trigger>View</Menu.Trigger>
+      <Menu.Portal><Menu.Positioner>{(!updated || variant !== "unmounted") && <Menu.Popup>
+        <Menu.RadioGroup aria-label={updated && variant === "renamed" ? "Other view" : "Layout"}
+          key={variant === "same" || variant === "hidden" || variant === "other group" ? "layout" : selected}
+          value={selected} onValueChange={value => { changed(value); setSelected(value) }}>
+          {updated && variant === "other group" ? null :
+            updated && variant === "moved" ? [item("list", "List"), item("grid", "Grid")] :
+            <div key={variant === "same" ? selected : "items"}>{item("grid", "Grid")}{item("list", "List")}</div>}
+        </Menu.RadioGroup>
+        {updated && variant === "other group" && <Menu.RadioGroup aria-label="Layout" value="grid">
+          {item("grid", "Grid")}
+        </Menu.RadioGroup>}
+      </Menu.Popup>}</Menu.Positioner></Menu.Portal>
+    </Menu.Root>
+  }
+  mount(<Example />)
+  expect(await until(() => !!document.querySelector("[role=menuitemradio]"))).toBe(true)
+  const result = await set(createAgent(), "View", "press", "Grid")
+  expect(changed).toHaveBeenCalledExactlyOnceWith("grid")
+  expect(result.ok).toBe(variant === "same")
+})
+
+test("reads the accepted option from a reclaimed custom-display Select", async () => {
+  function Example() {
+    const [value, setValue] = useState("us")
+    return <div key={value}>{Country({ value, onValueChange: next => { if (next) setValue(next) } }, { display: true })}</div>
+  }
+  mount(<Example />)
+  const agent = createAgent()
+  const { ref } = agent.snapshot()[0]
+  const result = await set(agent, ref, "setValue", "Germany")
+  expect(agent.snapshot()[0]).toMatchObject({ ref, value: "de", open: false })
+  expect(result.error).toBeUndefined()
+  expect(result.ok).toBe(true)
+})
+
+test("reuses approval for verification after choosing from a person-opened Select", async () => {
+  const root = mount(Country({ defaultValue: "us", defaultOpen: true }, { display: true }))
+  expect(await until(() => !!document.querySelector("[role=option]"))).toBe(true)
+  const allow = vi.fn().mockReturnValueOnce(true).mockReturnValue(false)
+  const result = await set(createAgent({ allow }), "Country", "setValue", "Germany")
+  expect(get(root, "[role=combobox]").textContent).toBe("de")
+  expect(allow).toHaveBeenCalledTimes(1)
+  expect(result.error).toBeUndefined()
+  expect(result.ok).toBe(true)
+})
+
+test("reuses approval for verification after pressing a person-opened menu checkbox", async () => {
+  function Example() {
+    const [checked, setChecked] = useState(false)
+    return <Menu.Root defaultOpen modal={false}><Menu.Trigger>View</Menu.Trigger>
+      <Menu.Portal><Menu.Positioner><Menu.Popup>
+        <Menu.CheckboxItem checked={checked} onCheckedChange={setChecked} closeOnClick>Grid</Menu.CheckboxItem>
+      </Menu.Popup></Menu.Positioner></Menu.Portal>
+    </Menu.Root>
+  }
+  mount(<Example />)
+  expect(await until(() => !!document.querySelector("[role=menuitemcheckbox]"))).toBe(true)
+  const allow = vi.fn().mockReturnValueOnce(true).mockReturnValue(false)
+  const result = await set(createAgent({ allow }), "View", "press", "Grid")
+  expect(allow).toHaveBeenCalledTimes(1)
+  expect(result.error).toBeUndefined()
+  expect(result.ok).toBe(true)
+})
+
+test("bounds full scans across mutation batches while opening a popup", async () => {
+  const root = html('<button aria-haspopup="dialog" aria-controls="details">Details</button><dialog id="details">Details</dialog>')
+  const dialog = root.querySelector("dialog")!
+  get(root, "button").onclick = () => requestAnimationFrame(() => {
+    let remaining = 20
+    const mutate = () => {
+      if (--remaining) {
+        root.toggleAttribute("data-noise")
+        queueMicrotask(mutate)
+      } else dialog.show()
+    }
+    mutate()
+  })
+  const selectors = vi.spyOn(document, "querySelectorAll")
+  try {
+    expect((await set(createAgent(), "Details", "setOpen", true)).ok).toBe(true)
+    expect(selectors.mock.calls.filter(([selector]) => selector === "[role=tablist]").length).toBeLessThan(12)
+  } finally {
+    selectors.mockRestore()
+  }
+})
 
 test("reports the settled value when an accepted text write is replaced", async () => {
   const save = vi.fn()

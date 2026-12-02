@@ -243,7 +243,7 @@ These rules follow UI SDK (`marks.ts:22–43`, `registry.ts:183–190,231–282`
   - one of its parts matches `/\b(password|current-password|new-password|one-time-code|cc-[a-z-]+)\b/i` against `type + " " + autocomplete` (`registry.ts:231–235`);
   - it is a slot in a Base UI OTP Field, including slots without `autocomplete="one-time-code"`.
 
-  Secret status is sticky for the life of the anchor. Tool results redact filled secret values and omit secret item lists. A secret Select's displayed selection is excluded from its component name. Errors on secret items omit their labels, values and supplied arguments. `expect` refuses secret fields, and `setValue` on secret text skips value comparison.
+  Secret status is sticky for the life of the anchor. Tool results redact filled secret values and omit secret item lists. A secret Select's displayed selection is excluded from its component name. Errors on secret items omit their labels, values and supplied arguments. `expect` refuses secret fields. Text writes in secret inputs and textareas skip value comparison. Other actions on secret controls use their normal postconditions.
 - **Private-node set.** Each scan computes this set once. It holds every element inside `[data-agent-secret]`, plus every element referenced by `aria-describedby` or `aria-errormessage` of a secret field, together with their descendants. Base UI's Field error is such a referenced node (`BUI field/error/FieldError.tsx:59–69`) **(verified)**. `textOf` skips the set wherever it runs (§4.4), so a secret field's error is absent from its name, from the row around it and from a dialog's `text`. A secret field's own `text` reads `"[redacted]"` when it has any.
 - **Final check before returning.** Before a result is returned, every ref it mentions in `steps[].changes`, `gone`, `open`, `appeared`, `values` and error messages is checked against the current scan. A ref that is now off-limits is dropped from all of them. A ref that is now secret is redacted, including earlier captures (`agent.ts:1482–1493`). Text is checked for marks when it is captured, not later (§15).
 - **`data-agent-confirm`.** For each affected element, the closest mark on its owner chain supplies `confirm`. The affected elements are the component root, the pressed button or item, the chosen item, and the displaced items (§8). Each mark is trimmed and cut to 200 characters; an empty mark becomes `This needs a person.` Distinct marks are joined with `; `.
@@ -320,6 +320,7 @@ Each step resolves its target in this order. The order ports `agent.ts:1227–13
 3. **Whitespace split, live** (only when `ref` has no `>`). Try each split into `Place Name` where `Name` is an exact label inside a matching live section.
 4. **Late arrival.** If the immediately preceding step of this call pressed a button or menu item, the step has a deadline of 500 ms after that press step ended. The bridge retries the following checks every frame pair until that deadline.
    - steps 1–3;
+   - a value, checked state or row-text mismatch for `expect` on a resolved target (§6.4);
    - matching the requested button in an owner that is already open (§6.3);
    - a failed hit test on the resolved target (§4.6).
 
@@ -352,7 +353,7 @@ This ports `agent.ts:1621–1735` **(verified)**.
 | `clear` | nothing | — |
 | `expect` | The value, the checked state, or the row text it must have now | `{name} is {now}, not {asked}.` / `{name} is private, so expect can't check it.` |
 
-`expect` compares `checked` first, then `value`. Strings compare folded. A selected item's label stands for its value. Empty string, `null` and `[]` are equal, and a one-element list equals its scalar. When the control has `checked` or `value` state, a mismatch reports that state as `{now}`. For a control without either state, `expect` checks whole words of `label + row`. An action outside the component's intrinsic actions (§4.6) fails with `{component} {ref} takes no {action} now. It takes: {actions|nothing}.` (`agent.ts:2504`). Advisory cover never causes this error.
+`expect` compares `checked` first, then `value`. Strings compare folded. The complete list of selected labels may stand for the selected values. Empty string, `null` and `[]` are equal, and a one-element list equals its scalar. When the control has `checked` or `value` state, a mismatch reports that state as `{now}`. For a control without either state, `expect` checks whole words of `label + row`. An action outside the component's intrinsic actions (§4.6) fails with `{component} {ref} takes no {action} now. It takes: {actions|nothing}.` (`agent.ts:2504`). Advisory cover never causes this error.
 
 ### 6.5 Waits and verification
 
@@ -366,11 +367,12 @@ This ports `agent.ts:1621–1735` **(verified)**.
   The agent creates the observer with the bridge, connects it during `act` or a closed walk, and disconnects it when the operation finishes. Each dispatch marks the page dirty immediately. The wait is capped at 60 frame pairs, about 2 s. At the cap the step proceeds. `quiet()` runs before each step resolves and before the result is assembled.
 
   The original two-pair settle probe took 3 frame pairs for the alert to mount, 3 for it to leave, 2 when idle, and 12 for a 300 ms styled exit (`probes/overlays/quiet.test.tsx:61,112,153`, `docs/research/probe-round-2.md` C1–C6).
-- **Verify.** When `run` returns `expect`, poll `read` every frame pair for up to 30 pairs (`patience`, `agent.ts:173`). A controlled parent can accept within that window. After a step settle, check the postcondition once more before logging success or running the next step. For Select choices, tab and accordion changes, collapsible changes, and menu radio or checkbox presses, allow at least two frame pairs at each of the two settles used for verification. If the value is unchanged or has returned to its prior state, fail with `{action} on {name} didn't take: it is still {json}.` If it changed to something else, fail with `…took {now}, not {asked}. It is {now} now.`
+- **Verify.** When `run` returns `expect`, poll `read` every frame pair for up to 30 pairs (`patience`, `agent.ts:173`). A controlled parent can accept within that window. Verified changes, including explicit popup `setOpen` dispatches, settle for at least two frame pairs and cross a task boundary before checking the postcondition again. A later step starts after another task boundary. Select choices, tab and accordion changes, collapsible changes, and menu radio or checkbox presses also allow at least two frame pairs in their initial settle. If the value is unchanged or has returned to its prior state, fail with `{action} on {name} didn't take: it is still {json}.` If it changed to something else, fail with `…took {now}, not {asked}. It is {now} now.`
 - **Recheck earlier values.** Before running each step and after the final settle, use the current scan to check the text of non-secret inputs and textareas, checkbox and switch state, radio group values, native Select choices, and Base UI Select choices whose trigger text identifies the option. Skip secret controls, controls no longer listed, and Select choices that need the list reopened to verify. Tab selection, accordion and collapsible state, popup open state, menu item state and presses are outside this check. A later action on the same control supersedes the earlier one. `expect` leaves the earlier check in place. If another control changes an earlier requested value, the earlier step fails. For example, unchecking one item may clear an earlier request to check “Select all.” The check adds no wait or dispatch.
 - **Linked panels.** The control's state in §5 decides the result. Within the verification window, wait for a panel linked by `aria-controls` or reverse `aria-labelledby` to be shown on open, or detached or hidden on close. When there is no link or the window ends, the requested control state is enough.
 - **Remounts.** Select and holder verification may read the replacement of a disconnected control when it reclaims the original ref.
-- **Presses.** A press with no state uses `quiet()` to settle the step. Menu radio and checkbox items are verified against their postcondition (§5). A checkbox item that does not invert fails with `press on {name} changed nothing: it is still {json}.`
+- **Presses.** A press with no state uses `quiet()` to settle the step. Menu radio and checkbox readback uses the pressed node while it remains in the menu. A remounted replacement must have a unique exact label and role in the same group and position. A checkbox item that does not invert fails with `press on {name} changed nothing: it is still {json}.`
+- **Verification cleanup.** After closing a menu or Select reopened to verify a choice, allow two frame pairs and a task boundary before checking for changes. Compare the Select companion input before and after the close when available. Compare the Select trigger display or the menu trigger's text, label and row text in the two closed states. Fail the step if cleanup changed that evidence.
 - **Result window.** When the last dispatching step pressed a button or menu item, wait six frame pairs, then run `quiet()` before assembling the result.
 
 ### 6.6 Result assembly
@@ -408,7 +410,7 @@ The algorithm follows UI SDK (`agent.ts:1796–2049`, `[SDK §5]`). The reveal h
 **Each enter** runs through `Dispatch.run` as a speculative op (§8):
 
 1. Ask `setValue [label]` on tabs, or `open [label]` on an accordion. **Approving an enter also approves its exact inverse.**
-2. Read `before`, dispatch, then apply the control and linked-panel waits in §6.5 and wait one animation frame before reading the destination.
+2. Read `before`, dispatch, then apply the control and linked-panel waits in §6.5. After a linked panel is shown, wait one frame pair and cross a task boundary before reading the destination. A place without a shown linked panel waits one animation frame.
 3. Record the transition as `Entered`:
    - `holder`: the holder's node;
    - `before`;
@@ -472,7 +474,7 @@ When a safety guard skips an enter or restore, the closed query appends a `close
   - `displaced`: what it can deselect, close or unmount;
   - `confirm`: the marks of the root, `chosen` and `displaced` (§4.7).
 
-  `displaced` is the selected item for a select, radio or tab; every open item for an accordion, because its mode is not in the DOM (`BUI accordion/root/AccordionRoot.tsx:73–87`) **(verified)**; and the checked `menuitemradio` when another member is pressed. An explicit approval covers its exact key for one step, including a verification reopen. Approval for a walk enter also covers its recorded inverse (§7).
+  `displaced` is the selected item for a select, radio or tab; every open item for an accordion, because its mode is not in the DOM (`BUI accordion/root/AccordionRoot.tsx:73–87`) **(verified)**; and the checked `menuitemradio` when another member is pressed. An explicit approval covers its exact key for one step. The dispatched choice's approval also covers reopening its popup to verify that choice when the anchor and trigger confirmation are unchanged. Approval for a walk enter also covers its recorded inverse (§7).
 - **`Dispatch.run` asks first, then guards and dispatches in one synchronous task.**
   1. **Ask** when the key needs approval.
   2. **After any await,** take a fresh scan and recompute the target and affected items by node. If the operation’s postcondition now holds, return `"satisfied"` with zero dispatches. If the key changed, an explicit step asks again (a third change fails with `{ref} kept changing while it was being approved.`), and a speculative op returns `"skipped"`.
@@ -797,3 +799,11 @@ There is no `open` key, because nothing a step acted on is still open. No entry 
 - **§§6.5 and 10, result window.** When the last dispatching step pressed a button, the bridge waits six frame pairs and settles before assembling the result.
 - **§7, walk timing.** Enter and restore wait one frame after readiness.
 - **§§2.2 and 6.5–6.7, lost changes.** `act` rechecks earlier values before later steps and in the final scan, then reports any lost change and which steps ran.
+- **§6.5, settled verification.** The second check of a verified change, including explicit popup setters, follows two frame pairs and a task boundary. A later step starts in another task.
+- **§6.2, late expectations.** A read-only expectation can retry within the preceding press's late-arrival window.
+- **§7, linked panels.** An enter waits a frame pair and task boundary after its linked panel is shown.
+- **§6.5, verification cleanup.** Read available Select or menu evidence after the cleanup Escape and fail if it changed.
+- **§6.5, menu readback.** Verify the pressed node or its exact replacement in the same group and position.
+- **§4.7, secret verification.** Only text writes skip value comparison.
+- **§6.4, list expectations.** Compare complete lists of selected values or labels.
+- **§8, reopen approval.** The choice's approval can cover a verification reopen on the same anchor with unchanged trigger confirmation.

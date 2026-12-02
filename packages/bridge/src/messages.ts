@@ -89,6 +89,8 @@ export const expectMismatch = (entry: Entry, now: unknown, asked: unknown) =>
   `${nameOf(entry)} is ${JSON.stringify(now ?? null)}, not ${JSON.stringify(asked)}.` // 2370
 export const noTake = (entry: Entry, action: string, now: unknown, changedNothing = false) =>
   `${action} on ${nameOf(entry)} ${changedNothing ? "changed nothing" : "didn't take"}: it is still ${JSON.stringify(entry.secret ? "[redacted]" : now ?? null)}.` // 3223, 3305
+export const cleanupChanged = (ref: string, action: string) =>
+  `${action} on ${ref} didn't last after closing the verification popup.`
 export const wrongTake = (entry: Entry, action: string, now: unknown, asked: unknown) =>
   entry.secret ? noTake(entry, action, now) :
     `${action} on ${nameOf(entry)} took ${JSON.stringify(now)}, not ${JSON.stringify(asked)}. It is ${JSON.stringify(now)} now.` // 3243

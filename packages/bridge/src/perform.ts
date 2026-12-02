@@ -1,9 +1,9 @@
 // Adapted from UI SDK page/agent/agent.ts at b5468c6.
-import { click, companion, panelOf, panelReady, setNativeValue, shown, until } from "./dom"
+import { click, companion, panelOf, panelReady, setNativeValue, shown, task, until } from "./dom"
 import { live, verify } from "./dispatch"
 import type { Dispatch } from "./dispatch"
 import { accordion } from "./drivers/accordion"
-import { isMultiple, select } from "./drivers/select"
+import { isMultiple, select, selectInput } from "./drivers/select"
 import { tabs } from "./drivers/tabs"
 import { actionAlias, holder } from "./find"
 import { changePopup, press } from "./press"
@@ -75,8 +75,13 @@ async function selectValue(ctx: Dispatch, entry: Entry, args: unknown[]) {
     }
     // A standard-looking display that stays unchanged is indistinguishable from a veto.
     const unchanged = selected && fold(selected.label) === fold(String(display)) && same(display, after?.state.value)
-    if (after && (after.state.open || (!unchanged && (alreadyMatched || after.found.anchor === current.found.anchor)))) {
-      if (!after.state.open) opened = await changePopup(ctx, after, action, args, true)
+    if (after && (after.state.open || !unchanged)) {
+      const inputValue = (now?: Entry) => now && selectInput(now.found.anchor)?.value
+      let displayBeforeReopen: string | null | undefined
+      if (!after.state.open) {
+        displayBeforeReopen = after.found.anchor.textContent
+        opened = await changePopup(ctx, after, action, args, true, "verification")
+      }
       const optionState = () => {
         const items = read()?.items
         const original = items?.find(each => each.el === option.el)
@@ -89,14 +94,25 @@ async function selectValue(ctx: Dispatch, entry: Entry, args: unknown[]) {
       let verificationPopup = opened
       opened = undefined
       ctx.postcondition = async () => {
+        let inputBeforeCleanup: string | undefined
         try {
           const now = read()
-          if (now?.state.open === false && !now.secret) {
-            verificationPopup = await changePopup(ctx, now, action, args, true)
+          if (now?.state.open === false) {
+            displayBeforeReopen = now.found.anchor.textContent
+            verificationPopup = await changePopup(ctx, now, action, args, true, "verification")
           }
           check()
+          if (verificationPopup && displayBeforeReopen !== undefined) inputBeforeCleanup = inputValue(read())
         } finally {
           if (verificationPopup) await changePopup(ctx, verificationPopup, action, args, false, "cleanup")
+        }
+        if (verificationPopup && displayBeforeReopen !== undefined) {
+          await ctx.settling.quiet(2)
+          await task()
+          const afterCleanup = read()
+          if (inputBeforeCleanup !== inputValue(afterCleanup) || displayBeforeReopen !== afterCleanup?.found.anchor.textContent) {
+            msg.fail(msg.cleanupChanged(entry.ref, action))
+          }
         }
       }
       return
@@ -187,7 +203,10 @@ async function setText(ctx: Dispatch, entry: Entry, action: string, args: unknow
   if (!secret) {
     ctx.writtenValue = { key: "value", expected: value }
     if (status === "done") {
-      ctx.postcondition = await verify(ctx, entry, action, entry.state.value, value, () => live(ctx, entry)?.state.value)
+      ctx.postcondition = await verify(ctx, entry, action, entry.state.value, value, () => {
+        const current = live(ctx, entry)
+        return current?.secret ? value : current?.state.value
+      })
     }
   }
 }
@@ -263,19 +282,24 @@ async function setItem(ctx: Dispatch, entry: Entry, action: string, args: unknow
 }
 
 
+export function expectation(entry: Entry, arg: unknown) {
+  if (entry.secret) return msg.forbiddenCheck(entry)
+  const held = entry.state.checked ?? entry.state.value
+  if (held !== undefined) {
+    const labels = entry.items?.filter(each => each.selected).map(each => each.label)
+    if (sameValue(held, arg) || (labels?.length && sameValue(labels, arg))) return
+    return msg.expectMismatch(entry, held, arg)
+  }
+  if (typeof arg === "string" && wordsMatch(`${entry.label ?? ""} ${entry.rowText ?? ""}`, arg)) return
+  return msg.expectMismatch(entry, entry.rowText, arg)
+}
+
 export async function perform(ctx: Dispatch, entry: Entry, step: AgentStep) {
   const { action, args } = normalizeAction(entry, step)
-  const arg = args[0]
   if (action === "expect") {
-    if (entry.secret) return msg.fail(msg.forbiddenCheck(entry))
-    const held = entry.state.checked ?? entry.state.value
-    if (held !== undefined) {
-      const label = entry.items?.find(each => each.selected)?.label
-      if (sameValue(held, arg) || (label !== undefined && sameValue(label, arg))) return
-      return msg.fail(msg.expectMismatch(entry, held, arg))
-    }
-    if (typeof arg === "string" && wordsMatch(`${entry.label ?? ""} ${entry.rowText ?? ""}`, arg)) return
-    return msg.fail(msg.expectMismatch(entry, entry.rowText, arg))
+    const mismatch = expectation(entry, args[0])
+    if (mismatch) msg.fail(mismatch)
+    return
   }
   if (!entry.actions.includes(action)) return msg.fail(msg.unsupported(entry, action))
   if (action === "press") return press(ctx, entry, args)
