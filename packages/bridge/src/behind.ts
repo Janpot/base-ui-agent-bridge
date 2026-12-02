@@ -56,16 +56,10 @@ function edited(trigger: HTMLElement) {
   const panels = byLinks(trigger, "aria-controls")
   if (trigger.id) panels.push(...elements(trigger.ownerDocument, "[aria-labelledby]").filter(panel =>
     byLinks(panel, "aria-labelledby").includes(trigger)))
-  return panels.some(panel => Array.from(panel.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
-    "input,textarea,select",
+  return panels.some(panel => Array.from(panel.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+    "input:not([type=checkbox],[type=radio],[type=hidden],[type=button],[type=submit],[type=reset],[type=image]),textarea",
   )).some(field => {
-    if (field instanceof HTMLSelectElement) {
-      // With no `selected` attribute an untouched controlled or first-option select looks the same as an edited one.
-      const options = Array.from(field.options)
-      return options.some(option => option.defaultSelected) && options.some(option => option.selected !== option.defaultSelected)
-    }
     if (!(field instanceof HTMLInputElement)) return field.value !== field.defaultValue.replace(/\r\n?/g, "\n")
-    if (field.matches("[type=checkbox],[type=radio]")) return field.checked !== field.defaultChecked
     if (field.value === field.defaultValue) return false
     // Let the browser apply the input type's value sanitization with the same constraints.
     const pristine = field.ownerDocument.createElement("input")

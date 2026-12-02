@@ -47,7 +47,7 @@ test("keeps the SDK descriptions with the documented changes for this bridge", (
   expect(agentTools.map(({ description }) => description)).toEqual([
     sdkAct.replace(
       "when every change before it is in place",
-      "when earlier value changes the bridge can still verify in place hold",
+      "when readable values set since the previous press still hold",
     ).replace(
       "It finds the component wherever it is, on another tab or in a closed section, and opens what it is behind.",
       "It can look behind closed tabs and sections. When an open popup dismisses on outside interaction, it searches only inside the frontmost such popup. It may skip a place to preserve unsaved input.",

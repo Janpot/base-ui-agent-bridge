@@ -3,13 +3,14 @@ import { AlertDialog } from "@base-ui/react/alert-dialog"
 import { Checkbox } from "@base-ui/react/checkbox"
 import { Collapsible } from "@base-ui/react/collapsible"
 import { Dialog } from "@base-ui/react/dialog"
+import { Input } from "@base-ui/react/input"
 import { Menu } from "@base-ui/react/menu"
 import { Radio } from "@base-ui/react/radio"
 import { RadioGroup } from "@base-ui/react/radio-group"
 import { Select } from "@base-ui/react/select"
 import { Switch } from "@base-ui/react/switch"
 import { Tabs } from "@base-ui/react/tabs"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import { expect, test, vi } from "vitest"
 import { createAgent } from "../src"
@@ -33,7 +34,7 @@ function afterFramePairs(pairs: number, run: () => void) {
   return () => cancelAnimationFrame(frame)
 }
 
-test.each(["before Save", "after the last step"] as const)("reports a delayed checkbox reset %s", async when => {
+test.each(["before Save", "after Preview"] as const)("checks for a delayed checkbox reset %s", async when => {
   const save = vi.fn()
   const preview = vi.fn()
   const duringApproval = when === "before Save"
@@ -68,16 +69,69 @@ test.each(["before Save", "after the last step"] as const)("reports a delayed ch
     { ref: "Image", action: "setChecked", args: [true] },
     { ref: duringApproval ? "Save" : "Preview", action: "press" },
   ] })
-  expect(result).toMatchObject({
-    ok: false,
-    error: { step: 1, message: expect.stringMatching(/Image .*didn't last: it is false now/) },
-    values: { "c2 Image": false },
-  })
+  expect(result).toMatchObject({ ok: !duringApproval, values: { "c2 Image": false } })
   expect(result.steps.map(step => step.step)).toEqual(duringApproval ? [0, 1] : [0, 1, 2])
-  expect(result.error?.message).toContain(duringApproval ? "1 step didn't run." : "Step 3 already ran and was left in place.")
+  if (duringApproval) expect(result.error).toEqual({
+    step: 1, message: expect.stringMatching(/Image .*didn't last: it is false now\. 1 step didn't run\./),
+  })
   expect(save).not.toHaveBeenCalled()
   expect(preview).toHaveBeenCalledTimes(duringApproval ? 0 : 1)
   if (!duringApproval) expect(result.steps[2].changes).toBeUndefined()
+})
+
+test.each([
+  { button: "Add", entries: ["Buy milk"], final: "" },
+  { button: "Add", entries: ["Buy milk", "Walk dog"], final: "" },
+  { button: "Send", entries: ["Hello"], final: "" },
+  { button: "Submit", entries: ["feedback"], final: "" },
+  { button: "+", entries: ["4"], final: "5" },
+])("accepts $button consuming a field ($entries)", async ({ button, entries, final }) => {
+  const pressed = vi.fn()
+  function Form() {
+    const [value, setValue] = useState("")
+    const commit = () => {
+      pressed(value)
+      setValue(button === "+" ? String(Number(value) + 1) : "")
+    }
+    return <form onSubmit={event => { event.preventDefault(); commit() }}>
+      <Input aria-label="Entry" value={value} onValueChange={setValue} />
+      {button === "Submit" ? <button type="submit">{button}</button> :
+        <button type="button" onClick={commit}>{button}</button>}
+    </form>
+  }
+  const root = mount(<Form />)
+  const result = await createAgent().act({ steps: entries.flatMap(value => [
+    { ref: "Entry", action: "setValue", args: [value] },
+    { ref: button, action: "press" },
+  ]) })
+  expect(pressed.mock.calls).toEqual(entries.map(value => [value]))
+  expect(root.querySelector("input")?.value).toBe(final)
+  expect(result).toMatchObject({ ok: true, steps: Array.from({ length: entries.length * 2 }, (_, step) => ({ step })) })
+})
+
+test.each(["menu", "dialog"] as const)("retires prior writes after pressing a %s item", async kind => {
+  const pressed = vi.fn()
+  function Example() {
+    const [value, setValue] = useState("")
+    const commit = () => { pressed(value); setValue("") }
+    return <>
+      <Input aria-label="Entry" value={value} onValueChange={setValue} />
+      {kind === "menu" ? <Menu.Root modal={false}><Menu.Trigger>Options</Menu.Trigger>
+        <Menu.Portal><Menu.Positioner><Menu.Popup><Menu.Item onClick={commit}>Apply</Menu.Item></Menu.Popup></Menu.Positioner></Menu.Portal>
+      </Menu.Root> : <Dialog.Root><Dialog.Trigger>Options</Dialog.Trigger>
+        <Dialog.Portal><Dialog.Popup style={popupStyle}><Dialog.Title>Options</Dialog.Title>
+          <Dialog.Close onClick={commit}>Apply</Dialog.Close>
+        </Dialog.Popup></Dialog.Portal>
+      </Dialog.Root>}
+    </>
+  }
+  mount(<Example />)
+  const result = await createAgent().act({ steps: [
+    { ref: "Entry", action: "setValue", args: ["Draft"] },
+    { ref: "Options", action: "press", args: ["Apply"] },
+  ] })
+  expect(pressed).toHaveBeenCalledExactlyOnceWith("Draft")
+  expect(result).toMatchObject({ ok: true, steps: [{ step: 0 }, { step: 1 }], values: { "c1 Entry": "" } })
 })
 
 test("reports Select all as lost when unchecking its dependent item", async () => {
@@ -113,19 +167,21 @@ test("reports Select all as lost when unchecking its dependent item", async () =
   expect(ask).toHaveBeenCalledTimes(2)
 })
 
-test.each([false, true])("rechecks Select by matching display text only (custom display: %s)", async custom => {
+test.each([false, true])("rechecks Select after a non-press only if the display matches the option label (custom: %s)", async custom => {
   const opened = vi.fn()
   function Settings() {
     const [country, setCountry] = useState<string | null>("us")
     return <>
       {Country({ value: country, onValueChange: setCountry, onOpenChange: opened }, { display: custom })}
-      <button onClick={() => setCountry("us")}>Reset</button>
+      <Collapsible.Root onOpenChange={open => { if (open) setCountry("us") }}>
+        <Collapsible.Trigger>Reset</Collapsible.Trigger><Collapsible.Panel>Reset options</Collapsible.Panel>
+      </Collapsible.Root>
     </>
   }
   mount(<Settings />)
   const result = await createAgent().act({ steps: [
     { ref: "Country", action: "setValue", args: ["Germany"] },
-    { ref: "Reset", action: "press" },
+    { ref: "Reset", action: "setOpen", args: [true] },
   ] })
   expect(result.ok).toBe(custom)
   expect(result.steps.map(step => step.step)).toEqual([0, 1])
@@ -134,34 +190,41 @@ test.each([false, true])("rechecks Select by matching display text only (custom 
 })
 
 test.each([
-  ["input", '<input aria-label="Target" value="Before">', "clear", undefined, "Before"],
-  ["textarea", '<textarea aria-label="Target">Before</textarea>', "setValue", "After", "Before"],
-  ["native checkbox", '<input aria-label="Target" type="checkbox">', "setChecked", true, false],
-  ["native switch", '<input aria-label="Target" type="checkbox" role="switch">', "setChecked", true, false],
+  ["input", '<input aria-label="Target" value="Before">', "clear", undefined],
+  ["textarea", '<textarea aria-label="Target">Before</textarea>', "setValue", "After"],
+  ["native checkbox", '<input aria-label="Target" type="checkbox">', "setChecked", true],
+  ["native switch", '<input aria-label="Target" type="checkbox" role="switch">', "setChecked", true],
   ["native radio", '<fieldset><legend>Target</legend><input type="radio" name="choice" value="before" checked>' +
-    '<input type="radio" name="choice" value="after"></fieldset>', "setValue", "after", "before"],
+    '<input type="radio" name="choice" value="after"></fieldset>', "setValue", "after"],
   ["native Select", '<select aria-label="Target"><option value="before">Same</option>' +
-    '<option value="after">Same</option></select>', "setValue", "after", "before"],
-] as const)("rechecks the value set on %s after a later step", async (_kind, markup, action, arg, before) => {
-  html(`<form>${markup}<button type="reset">Reset</button></form>`)
-  const result = await createAgent().act({ steps: [
+    '<option value="after">Same</option></select>', "setValue", "after"],
+] as const)("accepts a Reset press restoring the default on %s", async (_kind, markup, action, arg) => {
+  const root = html(`<form>${markup}<button type="reset">Reset</button></form>`)
+  const agent = createAgent()
+  const before = agent.snapshot()
+  const reset = vi.fn(() => {
+    const field = root.querySelector<HTMLInputElement>("input[type=radio]:checked") ?? root.querySelector("input,textarea,select")!
+    return field instanceof HTMLInputElement && field.type === "checkbox" ? field.checked : field.value
+  })
+  root.querySelector("form")!.onreset = reset
+  const result = await agent.act({ steps: [
     { ref: "Target", action, args: arg === undefined ? [] : [arg] },
     { ref: "Reset", action: "press" },
   ] })
-  expect(result).toMatchObject({
-    ok: false, error: { step: 0, message: expect.stringContaining(`it is ${JSON.stringify(before)} now`) },
-    steps: [{ step: 0 }, { step: 1 }],
-  })
+  expect(reset).toHaveBeenCalledTimes(1)
+  expect(reset).toHaveReturnedWith(arg ?? "")
+  expect(agent.snapshot()).toEqual(before)
+  expect(result).toMatchObject({ ok: true, steps: [{ step: 0 }, { step: 1 }] })
 })
 
 test.each(["", "private"])("handles a native Select with no readable selection (%s)", async value => {
   const root = html('<select aria-label="Target"><option value="before">Before</option>' +
     '<option value="after">After</option><option value="private" data-agent-secret>Private choice</option>' +
-    '</select><button>Reset</button>')
-  root.querySelector("button")!.onclick = () => { root.querySelector("select")!.value = value }
+    '</select><input aria-label="Reset">')
+  root.querySelector("input")!.oninput = () => { root.querySelector("select")!.value = value }
   const result = await createAgent().act({ steps: [
     { ref: "Target", action: "setValue", args: ["after"] },
-    { ref: "Reset", action: "press" },
+    { ref: "Reset", action: "setValue", args: ["yes"] },
   ] })
   expect(result.steps.map(step => step.step)).toEqual([0, 1])
   if (value) {
@@ -175,7 +238,7 @@ test.each(["", "private"])("handles a native Select with no readable selection (
   }
 })
 
-test.each(["switch", "radio"] as const)("rechecks Base UI %s state after a later step", async kind => {
+test.each(["switch", "radio"] as const)("rechecks Base UI %s state written after a press", async kind => {
   function Settings() {
     const [enabled, setEnabled] = useState(false)
     return <>
@@ -184,26 +247,29 @@ test.each(["switch", "radio"] as const)("rechecks Base UI %s state after a later
         : <RadioGroup aria-label="Target" value={enabled ? "on" : "off"} onValueChange={value => setEnabled(value === "on")}>
           <Radio.Root aria-label="Off" value="off" style={sized} /><Radio.Root aria-label="On" value="on" style={sized} />
         </RadioGroup>}
-      <button onClick={() => setEnabled(false)}>Reset</button>
+      <button>Start</button>
+      <input aria-label="Reset" onChange={() => setEnabled(false)} />
     </>
   }
   mount(<Settings />)
   const result = await createAgent().act({ steps: [
+    { ref: "Start", action: "press" },
     { ref: "Target", action: kind === "switch" ? "setChecked" : "setValue", args: [kind === "switch" ? true : "on"] },
-    { ref: "Reset", action: "press" },
+    { ref: "Reset", action: "setValue", args: ["yes"] },
   ] })
   expect(result).toMatchObject({
-    ok: false, error: { step: 0, message: expect.stringContaining(kind === "switch" ? "it is false now" : 'it is "off" now') },
-    steps: [{ step: 0 }, { step: 1 }],
+    ok: false, error: { step: 1, message: expect.stringContaining(kind === "switch" ? "it is false now" : 'it is "off" now') },
+    steps: [{ step: 0 }, { step: 1 }, { step: 2 }],
   })
 })
 
 test("reports the earliest lost value and identifies the completed later steps", async () => {
-  html('<form><input aria-label="First"><input aria-label="Second"><button type="reset">Reset</button></form>')
+  const root = html('<form><input aria-label="First"><input aria-label="Second"></form><input aria-label="Reset">')
+  root.querySelector<HTMLInputElement>('[aria-label="Reset"]')!.oninput = () => root.querySelector("form")!.reset()
   const result = await createAgent().act({ steps: [
     { ref: "Second", action: "setValue", args: ["Written first"] },
     { ref: "First", action: "setValue", args: ["Written second"] },
-    { ref: "Reset", action: "press" },
+    { ref: "Reset", action: "setValue", args: ["yes"] },
   ] })
   expect(result).toMatchObject({
     ok: false,
@@ -214,22 +280,23 @@ test("reports the earliest lost value and identifies the completed later steps",
 })
 
 test.each(["data-agent-hidden", "data-agent-secret"])("omits a lost value the app later marks %s", async mark => {
-  const root = html('<input aria-label="Target"><button>Reset</button><button>Save</button>')
+  const root = html('<button>Start</button><input aria-label="Target" value="Public"><button>Save</button>')
   const field = root.querySelector("input")!
-  const [reset, save] = root.querySelectorAll("button")
+  const [, save] = root.querySelectorAll("button")
   const clicked = vi.fn()
   save.onclick = clicked
-  reset.onclick = () => {
-    field.value = "private value"
-    afterFramePairs(4, () => field.setAttribute(mark, ""))
-  }
-  const result = await createAgent().act({ steps: [
+  const result = await createAgent({ allow(step) {
+    if (step.label === "Save") {
+      field.value = "private value"
+      afterFramePairs(4, () => field.setAttribute(mark, ""))
+    }
+    return true
+  } }).act({ steps: [
+    { ref: "Start", action: "press" },
     { ref: "Target", action: "setValue", args: ["Public"] },
-    { ref: "Reset", action: "press" },
     { ref: "Save", action: "press" },
   ] })
-  expect(result.error).toEqual({ step: 0, message: "The change at step 1 didn't last. " +
-    "Step 2 already ran and was left in place. 1 step didn't run." })
+  expect(result.error).toEqual({ step: 1, message: "The change at step 2 didn't last. 1 step didn't run." })
   expect(JSON.stringify(result)).not.toContain("private value")
   expect(clicked).not.toHaveBeenCalled()
 })
@@ -645,6 +712,35 @@ test("accepts a kept choice when a custom Select display only changes while open
   const root = mount(<Example />)
   expect((await set(createAgent(), "Country", "setValue", "Germany")).error).toBeUndefined()
   expect(get(root, "[role=combobox]").textContent).toBe("de")
+})
+
+test.each(["code", "wrapped code", "open-dependent"] as const)(
+  "accepts a custom Select choice that commits during the verification reopen (%s)", async mode => {
+  const opened = vi.fn()
+  function Example() {
+    const [value, setValue] = useState<string | null>("us")
+    const [isOpen, setOpen] = useState(false)
+    const pending = useRef<string | null>(null)
+    const trigger = <Select.Trigger aria-label="Country">
+      <Select.Value>{value => mode === "open-dependent" && isOpen ? "Choose a country" : value}</Select.Value>
+    </Select.Trigger>
+    return <Select.Root items={countries} value={value} open={isOpen} onValueChange={next => { pending.current = next }}
+      onOpenChange={open => {
+        opened(open, value)
+        setOpen(open)
+        const next = pending.current
+        if (open && next) requestAnimationFrame(() => { flushSync(() => setValue(next)) })
+      }}>
+      {mode === "wrapped code" ? <span>{trigger}</span> : trigger}
+      <CountryOptions />
+    </Select.Root>
+  }
+  const root = mount(<Example />)
+  const result = await set(createAgent(), "Country", "setValue", "Germany")
+  expect(opened.mock.calls).toEqual([[true, "us"], [false, "us"], [true, "us"], [false, "de"]])
+  expect(get(root, "[role=combobox]").textContent).toBe("de")
+  expect(result.error).toBeUndefined()
+  expect(result).toMatchObject({ ok: true, steps: [{ step: 0 }] })
 })
 
 test.each([false, true])("reads the pressed menu checkbox after it renames itself (accepted: %s)", async accepted => {

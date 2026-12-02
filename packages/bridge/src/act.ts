@@ -148,6 +148,7 @@ export async function act(scanner: Scanner, settling: Settling, input: { steps: 
       break
     } finally {
       if (ctx.dispatched) lastDispatchPressed = ctx.pressed
+      if (ctx.pressed) written.clear()
     }
   }
   if (lastDispatchPressed) for (let i = 0; i < 6; i++) await frames()
