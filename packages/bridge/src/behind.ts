@@ -192,7 +192,8 @@ async function enter(ctx: Dispatch, place: Place, skips: Skips, scope?: string) 
 export function itemPanel(entry: Entry, step: AgentStep) {
   const action = actionAlias(step.action)
   const arg = step.args?.[0]
-  if (typeof arg !== "string" || (action !== "setValue" && !accordionAction(action) && action !== "press") ||
+  if (typeof arg !== "string" || action === "press" && entry.driver.panels?.explicitOnly ||
+      (action !== "setValue" && !accordionAction(action) && action !== "press") ||
       itemMatches(entry, arg, { exactOnly: true }).length) return []
   return itemPlace(entry, step.ref)
 }
@@ -256,13 +257,21 @@ function revealedButtonOwners(entries: Entry[], previous: Map<string, Entry["but
   })
 }
 
+function labelCounts(entries: Entry[]) {
+  const counts = new Map<string, number>()
+  for (const { found, label } of entries) {
+    if (found.kind !== "link" && label) counts.set(label, (counts.get(label) ?? 0) + 1)
+  }
+  return counts
+}
+
 export async function walk(ctx: Dispatch, { match, scope, links = false }: {
   match?: (entries: Entry[], item: HTMLElement, buttonOwners: Entry[]) => Entry | undefined
   scope?: string
   links?: boolean
 } = {}) {
   const captures = new Map<string, Capture>()
-  const initialLabels = new Set(ctx.listed(links).map(entry => entry.label))
+  const initialLabels = labelCounts(ctx.listed(links))
   const outline: { path: string; labels: string[] }[] = []
   const routes: Route[] = []
   const visited: Route[] = []
@@ -286,8 +295,12 @@ export async function walk(ctx: Dispatch, { match, scope, links = false }: {
           const path = next.map(each => each.label)
           const entries = ctx.listed(links)
           const revealed = entries.filter(entry => !previous.has(entry.ref))
-          const labels = revealed.flatMap(entry =>
-            entry.found.kind !== "link" && !initialLabels.has(entry.label) ? entry.label ?? [] : [])
+          const counts = labelCounts(entries)
+          const labels = revealed.flatMap(({ found, label }) => {
+            if (found.kind === "link" || !label || counts.get(label)! <= (initialLabels.get(label) ?? 0)) return []
+            counts.set(label, counts.get(label)! - 1)
+            return [label]
+          })
           if (labels.length) outline.push({ path: path.join(" > "), labels })
           for (const entry of revealed) if (!captures.has(entry.ref)) captures.set(entry.ref, { entry, path })
           const buttonOwners = revealedButtonOwners(entries, before)

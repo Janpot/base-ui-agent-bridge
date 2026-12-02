@@ -46,9 +46,12 @@ function approvalFor(entry: Entry, op: Operation, ref: string, action: string, a
   return { ref, anchor, target, action, confirm: marks.confirm(affected), args: op.args ?? args, chosen, displaced }
 }
 
+export const scopedLinkChanged = Symbol()
+
 type RunOptions = {
   mode?: "explicit" | "speculative" | "inverse" | "cleanup"
   what?: string
+  recheck?: () => boolean
 }
 type Verification = {
   before: unknown
@@ -126,7 +129,7 @@ export class Dispatch {
 
   async run(
     entry: Entry, action: string, args: unknown[], plan: Plan,
-    { mode = "explicit", what = "make this change" }: RunOptions = {},
+    { mode = "explicit", what = "make this change", recheck }: RunOptions = {},
   ): Promise<"done" | "satisfied" | "skipped"> {
     const { ref } = entry
     const skip = mode !== "explicit"
@@ -144,6 +147,7 @@ export class Dispatch {
       if (mode === "explicit" && !this.pressed && !this.settledBeforeVerification) {
         this.checkEarlier?.(this.scanner.scan(), this.dispatched ? ref : undefined)
       }
+      if (recheck?.() === false) throw scopedLinkChanged
       let current = skip ? this.scanner.lookup(entry) : this.current(entry)
       if (!current && rechecking) {
         current = this.scanner.lookup(ref)
@@ -183,7 +187,7 @@ export class Dispatch {
           throw error
         }
         if (mode === "explicit") {
-          this.approvals.push(approved)
+          if (!recheck) this.approvals.push(approved)
           rechecking = true
         }
         // Re-plan after approval because the page may have changed while waiting (§8).

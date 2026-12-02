@@ -211,7 +211,8 @@ export function scopedPopup(entries: Entry[], step: AgentStep, near: boolean) {
   const press = action === "press"
   const set = action === "setValue" || (action === "setChecked" && typeof arg === "boolean")
   if (!press && !set) return
-  const owners = entries.filter(entry => entry.listed && entry.driver.popupPress && (press || entry.driver.popupPress === "menu-items"))
+  const owners = entries.filter(entry => entry.listed && entry.driver.popupPress &&
+    (!entry.driver.panels?.explicitOnly || entry.state.open) && (press || entry.driver.popupPress === "menu-items"))
   const labels = (entry: Entry) => [entry.label, entry.found.trigger && entry.reader.nameOf(entry.found.trigger)]
   const owner = unique(owners.filter(entry => labels(entry).some(label =>
     near ? label && wordsMatch(label, scope.place) : exact(label, scope.place))), scope.place)

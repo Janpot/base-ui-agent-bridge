@@ -1,9 +1,10 @@
 // Adapted from UI SDK page/agent/agent.ts at b5468c6.
+import { scopedLinkChanged } from "./dispatch"
 import type { Dispatch } from "./dispatch"
 import { aria, buttonSelector, click, escape, frames, linkSelector, otherLinkTarget, popupLink, popupSelector,
   sameDocumentFragment, task, until, visible } from "./dom"
-import type { PerformOptions } from "./drivers/driver"
-import { matchPress } from "./find"
+import type { Item, PerformOptions } from "./drivers/driver"
+import { find, findInOwner, fromPlace, itemPlace, matchingLinks, matchPress, scopedPopup } from "./find"
 import * as msg from "./messages"
 import type { Entry } from "./scan"
 import { fold, same } from "./text"
@@ -15,41 +16,52 @@ const groupOf = (item: HTMLElement, popup?: HTMLElement) => {
 const groupsOf = (popup: HTMLElement) => [...popup.querySelectorAll('[role=group]')]
   .filter(group => group.closest(popupSelector) === popup)
 
-type PopupOptions = { open: boolean; mode?: "explicit" | "verification" | "cleanup"; what?: string }
+type PopupOptions = {
+  open: boolean; mode?: "explicit" | "verification" | "cleanup"; what?: string
+  item?: (entry: Entry) => Item | undefined
+}
 
 export async function changePopup(ctx: Dispatch, entry: Entry, action: string, args: unknown[],
-  { open, mode = "explicit", what }: PopupOptions) {
+  { open, mode = "explicit", what, item }: PopupOptions) {
   let opened: Entry | undefined
+  let opening: HTMLElement | undefined
   let closing: HTMLElement | undefined
   const status = await ctx.run(entry, action, args, current => {
-    const target = open ? current.found.trigger : current.found.popup
-    const satisfied = current.state.open === open
+    const member = item?.(current)
+    const target = open ? item ? member?.el : current.found.trigger : current.found.popup
+    const satisfied = item ? !!member?.selected === open : current.state.open === open
     if (!target && !satisfied) return
     const affected = current.found.popup ? [current.found.popup] : []
-    return { target: target ?? current.found.anchor, satisfied, affected, verificationReopen: mode === "verification", run(el) {
-      if (open) {
-        opened = current
-        clickExplicit(ctx, current, el)
-      } else {
-        closing = el
-        if (el instanceof HTMLDialogElement) {
-          if (el.dispatchEvent(new Event("cancel", { cancelable: true }))) el.close()
-        } else escape(el)
-      }
-    } }
+    return {
+      target: target ?? current.found.anchor, satisfied, affected,
+      ...(member && { chosen: [member.el], displaced: current.rawItems!.filter(each => each.selected).map(each => each.el) }),
+      verificationReopen: mode === "verification",
+      run(el) {
+        if (open) {
+          opened = current
+          opening = el
+          clickExplicit(ctx, current, el)
+        } else {
+          closing = el
+          if (el instanceof HTMLDialogElement) {
+            if (el.dispatchEvent(new Event("cancel", { cancelable: true }))) el.close()
+          } else escape(el)
+        }
+      },
+    }
   }, { mode: mode === "cleanup" ? mode : "explicit", what })
   if (status === "done") {
     const holds = () => {
       if (open) {
-        const trigger = opened?.found.trigger
-        if (!trigger?.isConnected) return false
+        const trigger = opening
+        if (!trigger?.isConnected || item && !aria(trigger, "aria-expanded")) return false
         // Check the trigger's popup before scanning, including while it positions at opacity zero.
         const popup = entry.driver.group(trigger, new Set())?.popup
         if (!popup?.checkVisibility({ opacityProperty: true })) return false
       }
       const current = ctx.live(entry)
       if (open) return current?.found.popup !== undefined
-      return !current?.found.popup && (!closing || (closing instanceof HTMLDialogElement
+      return (item && current ? !item(current)?.selected : !current?.found.popup) && (!closing || (closing instanceof HTMLDialogElement
         ? !closing.isConnected || !closing.open : !visible(closing)))
     }
     const ready = await until(holds, { pairs: 60, watchFirstPair: open })
@@ -60,7 +72,7 @@ export async function changePopup(ctx: Dispatch, entry: Entry, action: string, a
     }
     if (ready && opened) ctx.deadline = Math.max(ctx.deadline, performance.now() + 500)
     if (!ready && mode !== "cleanup") {
-      if (opened) await closeOpenedPopup(ctx, opened, action, args)
+      if (opened) await changePopup(ctx, opened, action, args, { open: false, mode: "cleanup", item })
       fail()
     }
     if (action === "setOpen" && mode === "explicit") ctx.postcondition = () => {
@@ -128,9 +140,17 @@ export function clickExplicit(ctx: Dispatch, entry: Entry, el: HTMLElement, name
 }
 
 export async function press(ctx: Dispatch, entry: Entry, action: string, args: unknown[],
-  { scoped, matched, restoreLookup }: PerformOptions = {}) {
+  { scoped, originalRef, matched, restoreLookup }: PerformOptions = {}) {
   let opened: Entry | undefined
   const what = args.length && !entry.secret ? `press "${String(args[0])}"` : "make this change"
+  const explicitItems = entry.driver.panels?.explicitOnly
+  const ref = originalRef ?? entry.ref
+  const item = (fresh: Entry) => {
+    const matches = itemPlace(fresh, ref)
+    if (matches.length > 1) msg.fail(msg.ambiguousItem(fresh, ref, matches.map(each => each.label)))
+    return matches[0]
+  }
+  const named = explicitItems && args.length ? item(entry) : undefined
   const matchedLink = !!matched && popupLink(matched)
   const match = (fresh: Entry) => {
     if (matched) return { buttons: fresh.buttons, match: fresh.buttons.find(button => button.el === matched &&
@@ -138,13 +158,25 @@ export async function press(ctx: Dispatch, entry: Entry, action: string, args: u
     if (entry.found.kind === "link" && (fresh.found.kind !== "link" || fresh.found.anchor !== entry.found.anchor)) {
       return { buttons: fresh.buttons }
     }
+    if (named) {
+      if (item(fresh)?.el !== named.el || fresh.found.trigger !== named.el || !fresh.found.popup) return { buttons: [] }
+      return matchPress({ ...fresh, buttons: fresh.buttons.filter(button => popupLink(button.el)) }, args[0], { scoped: true })
+    }
     return matchPress(fresh, args[0], { scoped: !!scoped })
   }
   try {
     let current = entry
     let matching = match(current)
     const opensPopup = scoped || entry.driver.popupPress
-    if (!matching.match && args.length && !entry.state.open && entry.found.trigger && opensPopup) {
+    if (!matching.match && named && !named.selected) {
+      const currentItem = (fresh: Entry) => {
+        const current = item(fresh)
+        if (current?.el === named.el) return current
+      }
+      opened = await changePopup(ctx, entry, action, args, { open: true, what, item: currentItem })
+    } else if (explicitItems && !entry.state.open) {
+      msg.fail(msg.itemRequired(entry, action))
+    } else if (!matching.match && args.length && !entry.state.open && entry.found.trigger && opensPopup) {
       opened = await changePopup(ctx, entry, action, args, { open: true, what })
     }
     for (let tries = 0; tries < 60 && !matching.match && (opened || performance.now() < ctx.deadline); tries++) {
@@ -155,6 +187,28 @@ export async function press(ctx: Dispatch, entry: Entry, action: string, args: u
     const missing = (fresh: Entry, arg: unknown, buttons: Entry["buttons"]) =>
       scoped?.action === "setValue" ? msg.noItem(fresh, arg, buttons) : msg.noButton(fresh, arg, buttons.map(each => each.label))
     let button = matching.match ?? msg.fail(missing(current, args[0], matching.buttons))
+    const scopedRef = scoped?.ref ?? ref
+    const scope = fromPlace(scopedRef)
+    const linkElement = button.el
+    const recheck = scope && (entry.found.kind === "link" || scoped && popupLink(linkElement)) ? () => {
+      const entries = ctx.listed(true)
+      if (find(entries, scopedRef, "press")) return false
+      if (scoped && !matched) {
+        for (const near of [false, true]) {
+          if (findInOwner(entries, scope, "press", { near })) return false
+          const owner = scopedPopup(entries, scoped, near)
+          if (owner) {
+            const link = matchPress(owner.entry, owner.button, { scoped: true }).match
+            return link?.el === linkElement && popupLink(linkElement)
+          }
+        }
+        return false
+      }
+      const popupButtons = !scoped?.args?.length && (entry.found.kind !== "link" || !args.length)
+      const exact = matchingLinks(entries, scopedRef, { popupButtons })
+      const links = exact.length ? exact : matchingLinks(entries, scopedRef, { popupButtons, near: true })
+      return links.length === 1 && links[0].el === linkElement
+    } : undefined
     let wasChecked = false
     let role: string | null = null
     let group: Element | null = null
@@ -204,7 +258,7 @@ export async function press(ctx: Dispatch, entry: Entry, action: string, args: u
           chosen.getAttribute("aria-checked") === String(radio || checked),
         disabledMessage: msg.disabled(fresh, fresh.secret ? undefined : item.label),
       }
-    }, { what })
+    }, { what, recheck })
     if (status === "satisfied") {
       if (opened) await closeOpenedPopup(ctx, opened, action, args)
       return
@@ -278,10 +332,19 @@ export async function press(ctx: Dispatch, entry: Entry, action: string, args: u
     else await ctx.settling.quiet()
     return radio || checkbox ? result : result()
   } catch (error) {
-    if (opened) await closeOpenedPopup(ctx, opened, action, args)
+    if (opened) {
+      if (named) {
+        const openedItem = (fresh: Entry) => fresh.items?.find(each => each.el === named.el)
+        await changePopup(ctx, opened, action, args, { open: false, mode: "cleanup", item: openedItem })
+        const current = ctx.live(entry)
+        if (current && openedItem(current)?.selected) {
+          msg.fail(msg.messageOf(error) + msg.itemStillOpen(current, named.label))
+        }
+      } else await closeOpenedPopup(ctx, opened, action, args)
+    }
     if (restoreLookup && !ctx.pressed) {
       const current = ctx.live(entry)
-      if (!current?.listed || !match(current).match) await restoreLookup()
+      if (error === scopedLinkChanged || !current?.listed || !match(current).match) await restoreLookup()
     }
     throw error
   }
