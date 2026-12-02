@@ -133,6 +133,13 @@ try {
       label,
     })
     try {
+      if (arm.adversarial) {
+        // harness/screens.mjs proves these screens; here only the tools come up.
+        assert.match(await call(screen.port, "snapshot"), /Project name/, label)
+        assert.equal(await call(screen.port, "done"), "Done.", label)
+        console.log(`OK ${label}`)
+        continue
+      }
       const playwrightMcp = arm.tools.startsWith("pw-mcp")
       const ariaBatch = arm.tools.startsWith("aria-batch")
       const snapshot = await call(screen.port, playwrightMcp ? "browser_snapshot" : "snapshot")
@@ -146,13 +153,6 @@ try {
         // Informational: what the bridge does with its usual call here.
         const result = JSON.parse(await call(screen.port, "act", [JSON.stringify(golden)]))
         console.log(`  bridge's usual call on the continue screen: ok=${result.ok}`, JSON.stringify(result.error ?? "").slice(0, 300))
-      }
-      if (continued && arm.tools.startsWith("aria-batch-")) {
-        const steps = ariaBatchPlanSteps.map((step) =>
-          step.target === "dialog > Remove" ? { ...step, target: "dialog > Continue" } : step
-        )
-        const result = await call(screen.port, "batch", [JSON.stringify({ steps })])
-        assert.match(result, /All 8 steps done/, `${label}:\n${result}`)
       }
       if (roles && arm.bridge === "base-ui") {
         // Informational: what the bridge does with its usual call here.
@@ -188,6 +188,13 @@ try {
         if (process.env.SMOKE_VERBOSE) {
           console.log(`  survey: ${listed.length} characters\n${listed}`)
         }
+      }
+      if (continued && arm.tools.startsWith("aria-batch-")) {
+        const steps = ariaBatchPlanSteps.map((step) =>
+          step.target === "dialog > Remove" ? { ...step, target: "dialog > Continue" } : step
+        )
+        const result = await call(screen.port, "batch", [JSON.stringify({ steps })])
+        assert.match(result, /All 8 steps done/, `${label}:\n${result}`)
       }
       if (roles && arm.tools.startsWith("aria-batch-")) {
         const result = await call(screen.port, "batch", [JSON.stringify({ steps: rolesPlanSteps })])
