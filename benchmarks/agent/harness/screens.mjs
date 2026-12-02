@@ -85,9 +85,12 @@ async function doTask(page, { role = "menu", remove = "dialog", confirm = "Remov
 const app = await startApp()
 const browser = await chromium.launch()
 try {
-  for (const [name, options] of Object.entries(screens)) {
+  for (const [screen, options] of Object.entries(screens).flatMap(([name, options]) =>
+    ["react-base-ui", "react-ui-sdk"].map((library) => [`${library}-${name}`, options])
+  )) {
+    const name = screen
     const page = await browser.newPage({ viewport: { width: 480, height: 900 } })
-    await page.goto(`${app.url}/?screen=react-base-ui-${name}`)
+    await page.goto(`${app.url}/?screen=${screen}`)
     await page.getByRole("textbox", { name: "Project name" }).waitFor()
     await doTask(page, options)
     const saved = await page.evaluate(() => window.__saved ?? [])

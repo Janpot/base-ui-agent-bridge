@@ -22,6 +22,12 @@ const frameworks = {
         ...(tools === "agent" && { bridge: "base-ui" }),
       }))
     ),
+    // The same screens built with UI SDK, against UI SDK's own agent tools.
+    ...["roles", "continue", "submenu", "combobox", "collapsible", "toggle-group", "popover-confirm", "paginated", "mix"].map((name) => ({
+      screen: `react-ui-sdk-${name}`,
+      tools: "agent",
+      library: `ui-sdk ${name}`,
+    })),
   ],
 }
 
