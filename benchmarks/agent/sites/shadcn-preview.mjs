@@ -30,14 +30,11 @@ export default {
   },
   golden: {
     steps: [
-      { ref: currency, action: "setOpen", args: [true] },
       { ref: currency, action: "setValue", args: [euros] },
       { ref: publicStatistics, action: "setChecked", args: [false] },
       { ref: emailNotifications, action: "setChecked", args: [false] },
       { ref: taxFaq, action: "open" },
     ],
   },
-  limits: [
-    'Calling setValue("EUR — Euro") first on the closed Default Currency select fails with "c11 isn\'t available to agents now." The bridge hit-tests the option while the listbox is still positioned offscreen. An explicit setOpen(true) before setValue succeeds.',
-  ],
+  limits: [],
 }

@@ -15,11 +15,15 @@ export const nativeSelect: Driver = {
     return { value, required: required(select) }
   },
   items({ anchor }, reader) {
-    return [...(anchor as HTMLSelectElement).options].map(option => ({
-      ...item(option, reader, option.selected, option.value),
-      label: labelOf(option, reader).trim().slice(0, 80),
-      disabled: option.disabled || (option.parentElement instanceof HTMLOptGroupElement && option.parentElement.disabled),
-    }))
+    return [...(anchor as HTMLSelectElement).options].map(option => {
+      const markedText = !option.hasAttribute("value") && [...option.querySelectorAll("*")]
+        .some(el => reader.marks.hidden(el) || reader.marks.privateText(el))
+      return {
+        ...item(option, reader, option.selected, markedText ? reader.textOf(option, undefined, true) : option.value),
+        label: labelOf(option, reader).trim().slice(0, 80),
+        disabled: option.disabled || (option.parentElement instanceof HTMLOptGroupElement && option.parentElement.disabled),
+      }
+    })
   },
   actions: ["setValue"],
 }

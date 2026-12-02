@@ -38,6 +38,5 @@ export default {
   },
   limits: [
     'Calling setOpen(false) by the label "Teams" fails with an ambiguity error because the bridge also matches both "Unlimited sub-teams" triggers. Targeting the Teams ref succeeds.',
-    'In a grouped act after collapsing Teams, setOpen(true) on Integrations reported "it is still false" even though the comparison panel opened in the DOM.',
   ],
 }

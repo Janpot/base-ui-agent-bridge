@@ -40,7 +40,5 @@ export default {
     { ref: "Time zone", action: "setValue", args: ["UTC"] },
     { ref: "Theme: system. Activate to switch to light.", action: "press" },
   ] },
-  limits: [
-    "On /history, after opening Type, setValue(\"Incident\") applied ?type=incident but the routed rerender replaced the trigger. The bridge reported that the old ref \"isn't available to agents now\" and skipped the remaining steps.",
-  ],
+  limits: [],
 }

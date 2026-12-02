@@ -275,12 +275,30 @@ test("omits marked descendant text from a native option's label and selected dis
   }])
 })
 
-// §4.7: src/drivers/native-select.ts reads option.value, which is the option's whole text when it has no value attribute.
-test.fails("omits marked descendant text from the value of a native option that has no value attribute", () => {
+test("omits marked descendant text from the value of a native option that has no value attribute", () => {
   const root = html('<select aria-label="Choice"><option>Public</option></select>')
   const secret = document.createElement("span")
   secret.setAttribute("data-agent-secret", "")
   secret.textContent = " private text"
   get(root, "option").append(secret)
   expect(JSON.stringify(createAgent().snapshot())).not.toContain("private text")
+})
+
+test("sets a native option by its implicit DOM value while publishing the public text", async () => {
+  const root = html('<select aria-label="Choice"><option>Start</option><option>Public</option></select>')
+  const option = root.querySelectorAll("option")[1]
+  const secret = document.createElement("span")
+  secret.setAttribute("data-agent-hidden", "")
+  secret.textContent = " private text"
+  option.append(secret)
+  const agent = createAgent()
+  expect(await agent.query({ within: "Choice", text: "Public" })).toMatchObject([{
+    items: [{ label: "Public", value: "Public" }],
+  }])
+  for (const arg of [option.value, "Start", "Public"]) {
+    const result = await agent.act({ steps: [{ ref: "Choice", action: "setValue", args: [arg] }] })
+    expect(result.ok).toBe(true)
+    expect(JSON.stringify(result)).not.toContain("private text")
+  }
+  expect((root.querySelector("select")!).value).toBe("Public private text")
 })

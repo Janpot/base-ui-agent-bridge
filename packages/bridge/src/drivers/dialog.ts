@@ -4,7 +4,7 @@ import { popupButtons } from "./button"
 import { single } from "./driver"
 import type { Driver } from "./driver"
 
-export const dialogPopup = ':is([role=dialog],[role=alertdialog]):not([aria-modal=false])'
+export const dialogPopup = 'dialog[open],:is([role=dialog],[role=alertdialog]):not(dialog,[aria-modal=false])'
 export const dialog: Driver = {
   selector: '[aria-haspopup=dialog]',
   group(el) {

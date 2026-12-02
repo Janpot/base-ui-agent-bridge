@@ -40,7 +40,5 @@ export default {
     { ref: "Top Weekly", action: "setValue", args: ["Pricing: Low to High"] },
     { ref: "Providers", action: "open", args: ["Providers"] },
   ] },
-  limits: [
-    'Calling setValue("Table view") on "Models display format" selects the tab and renders the table. The bridge reports \'took "Table view", not "Table view"\' because the tab has no linked tabpanel.',
-  ],
+  limits: [],
 }

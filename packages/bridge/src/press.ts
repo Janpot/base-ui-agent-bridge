@@ -21,7 +21,9 @@ export async function changePopup(ctx: Dispatch, entry: Entry, action: string, a
         click(el)
       } else {
         closing = el
-        escape(el)
+        if (el instanceof HTMLDialogElement) {
+          if (el.dispatchEvent(new Event("cancel", { cancelable: true }))) el.close()
+        } else escape(el)
       }
     } }
   }, mode, what)
@@ -30,8 +32,10 @@ export async function changePopup(ctx: Dispatch, entry: Entry, action: string, a
       const current = live(ctx, entry)
       // Base UI mounts anchored popups at the viewport origin with opacity 0 before positioning them.
       if (open) return !!current?.found.popup?.checkVisibility({ opacityProperty: true })
-      return !current?.found.popup && (!closing || !visible(closing))
+      return !current?.found.popup && (!closing || (closing instanceof HTMLDialogElement
+        ? !closing.isConnected || !closing.open : !visible(closing)))
     }, 60)
+    if (ready && opened) ctx.deadline = Math.max(ctx.deadline, performance.now() + 500)
     if (!ready && mode === "explicit") {
       if (opened) await changePopup(ctx, opened, action, args, false, "cleanup")
       msg.fail(msg.noTake(entry, action, !open))

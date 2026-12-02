@@ -30,6 +30,7 @@ async function enter(ctx: Dispatch, place: Place) {
   const entry = at(ctx, place.ref)
   if (!entry || !entry.actions.length) return
   const tabs = entry.found.kind === "tabs"
+  const stateAttr = tabs ? "aria-selected" : "aria-expanded"
   const action = tabs ? "setValue" : "open"
   let destination: HTMLElement | undefined
   let before: HTMLElement[] = []
@@ -50,13 +51,13 @@ async function enter(ctx: Dispatch, place: Place) {
   if (status === "skipped" || !destination) return
   const item = destination
   let after: HTMLElement[] = []
-  const ready = await until(() => {
+  await until(() => {
     const current = at(ctx, entry)
-    if (!current?.items?.some(each => each.el === item && each.selected)) return false
-    after = selected(current)
-    return panelReady(item, true, tabs ? "tabpanel" : "region")
+    after = current?.items?.some(each => each.el === item && each.selected) ? selected(current) : []
+    return !!after.length && panelReady(item, true)
   })
-  if (ready) await quiet()
+  if (after.length) await quiet()
+  const ready = !!after.length && item.getAttribute(stateAttr) === "true"
   if (status === "satisfied") return { ready, alreadySelected: true, restore: async () => {} }
   if (!after.length) return
   const displaced = before.filter(el => !after.includes(el))
@@ -70,14 +71,15 @@ async function enter(ctx: Dispatch, place: Place) {
     if (!target || affected.some(el => !el.isConnected) || current.reader.marks.confirm(affected)) return
     if (tabs && current.items?.filter(each => each.el === target).length !== 1) return
     const labelOf = (el: HTMLElement) => current.items?.find(each => each.el === el)?.label ?? ""
-    const panel = panelOf(item)
+    const panel = panelOf(target)
     const inverseStatus = await ctx.run(current, tabs ? "setValue" : "close", [labelOf(target)], fresh => {
       const currentItems = selected(fresh)
       if (!currentItems.includes(item) || currentItems.some(el => !after.includes(el))) return
       return { target, affected, run: click }
     }, "inverse")
     if (inverseStatus !== "done") return
-    await until(() => tabs ? panelReady(target, true, "tabpanel") : panelReady(item, false, "region", panel))
+    await until(() => target.getAttribute(stateAttr) === String(tabs) &&
+      panelReady(target, tabs, panel))
     if (!tabs) {
       for (const el of displaced) {
         const status = await ctx.run(current, "open", [labelOf(el)], fresh => {
@@ -85,7 +87,7 @@ async function enter(ctx: Dispatch, place: Place) {
           if (selectedNow.some(each => !before.includes(each)) || !fresh.items?.some(each => each.el === el)) return
           return { target: el, affected, satisfied: selectedNow.includes(el), run: click }
         }, "inverse")
-        if (status === "done") await until(() => panelReady(el, true, "region"))
+        if (status === "done") await until(() => el.getAttribute("aria-expanded") === "true" && panelReady(el, true))
       }
     }
     await quiet()

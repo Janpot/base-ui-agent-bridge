@@ -20,7 +20,7 @@ export class Marks {
       }
       for (const popup of links) {
         const portal = portalOf(popup)
-        if (!portal || portal.contains(trigger) || !popup.closest('[role=menu],[role=listbox],[role=dialog],[role=alertdialog]')) continue
+        if (!portal || portal.contains(trigger) || !popup.closest('[role=menu],[role=listbox],[role=dialog],[role=alertdialog],dialog[open]')) continue
         this.owners.set(portal, this.owners.has(portal) && this.owners.get(portal) !== trigger ? null : trigger)
       }
     }
