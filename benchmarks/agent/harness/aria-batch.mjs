@@ -554,7 +554,7 @@ async function popups(page, scope, focus, budget) {
   const opened = []
   let skipped = 0
   for (const entry of found) {
-    if (!entry.focused && budget.left <= 0) {
+    if (!entry.focused && (budget.focusOnly || budget.left <= 0)) {
       skipped++
       continue
     }
@@ -595,8 +595,11 @@ function popupLines(opened) {
     }
     const [common] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]
     const same = entries.filter((entry) => entry.items.join(", ") === common)
-    if (same.length > 1) {
+    if (same.length > 3) {
       lines.push(`The ${same[0].role} on each row of the list (${same.length} rows) opens: ${common}`)
+    } else if (same.length > 1) {
+      const rows = same.map((entry) => `"${entry.row}"`).join(" and ")
+      lines.push(`The ${same[0].role} on rows ${rows} opens: ${common}`)
     } else {
       lines.push(...same.map((entry) => `${entry.role} "${entry.name}" in row "${entry.row}" opens: ${common}`))
     }
@@ -608,7 +611,7 @@ function popupLines(opened) {
 }
 
 
-async function survey(page, input, { deep = false } = {}) {
+async function survey(page, input, { deep = false, focusOnly = false } = {}) {
   if (await popupOpen(page)) {
     return "A popup is open. Close it, or finish what it is for, before a survey."
   }
@@ -618,7 +621,7 @@ async function survey(page, input, { deep = false } = {}) {
   } catch {
     focus = input ? [String(input).toLowerCase()] : []
   }
-  const budget = { left: 30 }
+  const budget = { left: 30, focusOnly }
   let skipped = 0
   async function menusIn(scope) {
     if (!deep) {
@@ -676,7 +679,12 @@ async function survey(page, input, { deep = false } = {}) {
     await settle(page)
   }
   if (skipped) {
-    out.push("", `${skipped} more menus were not opened. Survey again with focus words to open the ones you need.`)
+    out.push(
+      "",
+      focusOnly
+        ? `${skipped} menus and dropdowns did not match a focus word and were not opened.`
+        : `${skipped} more menus were not opened. Survey again with focus words to open the ones you need.`
+    )
   }
   // Element snapshots cleared the page's refs; the snapshot tool's refs work again.
   await page.locator("body").ariaSnapshot({ mode: "ai" })
@@ -685,7 +693,7 @@ async function survey(page, input, { deep = false } = {}) {
 
 // The plan variant's descriptions ask for the whole task in one call, planned
 // from the task's words, as the bridge's `act` description does.
-const planDescriptions = ({ surveyFirst, deepSurvey }) => ({
+const planDescriptions = ({ surveyFirst, deepSurvey, focusSurvey }) => ({
   snapshot:
     "The page's accessibility tree, with a ref like [ref=e10] on each element. batch needs no snapshot first: use this only when a batch failed and its tree is not enough, or when your task depends on what is on the page now.",
   find:
@@ -702,7 +710,9 @@ const planDescriptions = ({ surveyFirst, deepSurvey }) => ({
     "Returns each step with its element's state after it.",
     'Example: {"steps": [{"action": "fill", "target": "Display name", "value": "Acme"}, {"action": "click", "target": "Jane Doe > Delete"}, {"action": "click", "target": "dialog > Delete"}, {"action": "check", "target": "Billing > Auto renew", "value": false}, {"action": "click", "target": "Save"}]}.',
   ].join(" "),
-  survey: deepSurvey
+  survey: focusSurvey
+    ? "Lists the whole page in one call: the current view, then every other tab and every collapsed section, each opened in turn and put back as it was. It also opens the menus and dropdowns whose row or label matches a focus word, lists their items and closes them without choosing one; it opens no others. Dialogs are not opened. It shows names, not refs: name targets as batch describes. Call it once, before your first batch, with focus: the names and words from your task, like the rows you will change and the fields you will set."
+    : deepSurvey
     ? "Lists the whole page in one call: the current view, then every other tab and every collapsed section, each opened in turn and put back as it was. It also opens the menus and dropdowns there, lists their items and closes them without choosing one; identical menus on the rows of a list are listed once. It opens up to 30, those whose row or label matches a focus word first and always. Dialogs are not opened. It shows names, not refs: name targets as batch describes. Call it once, before your first batch, with focus: the names and words from your task, like the rows you will change and the items you will choose."
     : "Lists the whole page in one call: the current view, then every other tab and every collapsed section, each opened in turn and put back as it was. Menus and dialogs are not opened, so their items are not listed. It shows names, not refs: name targets as batch describes. Call it once, before your first batch.",
 })
@@ -713,7 +723,7 @@ const planTargetSchema = {
   type: "string",
 }
 
-function ariaBatchTools(page, { revealHidden, plan = false, surveyFirst = false, deepSurvey = false }) {
+function ariaBatchTools(page, { revealHidden, plan = false, surveyFirst = false, deepSurvey = false, focusSurvey = false }) {
   const batchDescription = [
     "Runs steps on the page in order and reports each one with the element's state after it.",
     "It stops at the first step that fails and then returns the page's accessibility tree.",
@@ -770,7 +780,7 @@ function ariaBatchTools(page, { revealHidden, plan = false, surveyFirst = false,
     .filter((tool) => tool.name !== "survey" || surveyFirst)
     .map((tool) => ({
     ...tool,
-    ...(plan && { description: planDescriptions({ surveyFirst, deepSurvey })[tool.name] }),
+    ...(plan && { description: planDescriptions({ surveyFirst, deepSurvey, focusSurvey })[tool.name] }),
     source,
     example: deepSurvey
       ? `survey '{"focus":["Jane Doe","Delete"]}'`
@@ -786,7 +796,7 @@ function ariaBatchTools(page, { revealHidden, plan = false, surveyFirst = false,
   }
   const options = { revealHidden, names: plan }
   const available = {
-    ...(surveyFirst && { survey: (input) => survey(page, input, { deep: deepSurvey }) }),
+    ...(surveyFirst && { survey: (input) => survey(page, input, { deep: deepSurvey, focusOnly: focusSurvey }) }),
     snapshot: () => snapshotOf(page),
     find: (input) => find(page, input),
     batch: (input) => batch(page, input, options),
@@ -800,6 +810,7 @@ const ariaBatchVariants = {
   "aria-batch-plan": { revealHidden: true, plan: true },
   "aria-batch-survey": { revealHidden: true, plan: true, surveyFirst: true },
   "aria-batch-survey-deep": { revealHidden: true, plan: true, surveyFirst: true, deepSurvey: true },
+  "aria-batch-survey-focus": { revealHidden: true, plan: true, surveyFirst: true, deepSurvey: true, focusSurvey: true },
 }
 
 export { ariaBatchTools, ariaBatchVariants, prune }

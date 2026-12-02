@@ -149,7 +149,19 @@ try {
       if (arm.tools.startsWith("aria-batch-survey")) {
         // Survey lists what is hidden and leaves the page as it was.
         const deep = arm.tools === "aria-batch-survey-deep"
-        const listed = await call(screen.port, "survey", deep ? [JSON.stringify({ focus: ["Priya Shah", "Tom Becker"] })] : [])
+        const focused = arm.tools === "aria-batch-survey-focus"
+        const listed = await call(
+          screen.port,
+          "survey",
+          deep || focused ? [JSON.stringify({ focus: ["Priya Shah", "Tom Becker", "Visibility"] })] : []
+        )
+        if (focused) {
+          // Only the menus on the named rows and the named dropdown.
+          const items = roles ? /rows "Priya Shah[^"]*" and "Tom Becker[^"]*" opens: Admin, Member/ : /rows "Priya Shah[^"]*" and "Tom Becker[^"]*" opens: Make admin, Remove/
+          assert.match(listed, items, `${label}:\n${listed}`)
+          assert.match(listed, /"Visibility" opens: Private, Internal, Public/, `${label}:\n${listed}`)
+          assert.match(listed, roles ? /22 menus and dropdowns did not match/ : /22 menus and dropdowns did not match/, `${label}:\n${listed}`)
+        }
         if (deep) {
           const items = roles ? /Admin, Member/ : /each row of the list \(23 rows\) opens: Make admin, Remove/
           assert.match(listed, items, `${label}: deep survey lacks the row menus:\n${listed}`)
@@ -217,6 +229,7 @@ try {
           "aria-batch-plan": ariaBatchPlanSteps,
           "aria-batch-survey": ariaBatchPlanSteps,
           "aria-batch-survey-deep": ariaBatchPlanSteps,
+          "aria-batch-survey-focus": ariaBatchPlanSteps,
         }[arm.tools]
         const result = await call(screen.port, "batch", [JSON.stringify({ steps })])
         assert.match(result, new RegExp(`All ${steps.length} steps done`), `${label}:\n${result}`)
