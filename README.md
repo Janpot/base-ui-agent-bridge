@@ -4,7 +4,7 @@ An agent bridge for [Base UI](https://base-ui.com): `snapshot`, `query` and `act
 
 It is modelled on the agent bridge in [UI SDK](https://github.com/vercel-labs/ui) and aims to work the same way, on unmodified Base UI components.
 
-**Status: experimental and unpublished.** The first version implemented revision 4 of the plan, which no review round approved. Since then it has been tested on ten real sites and changed in response, with three rounds of independent review of those changes. See the [known limits](docs/spec.md#15-maturity-known-limitations-and-open-questions).
+**Status: experimental and unpublished.** The first version implemented revision 4 of the plan, which no review round approved. Since then it has been tested on ten real sites and changed in response, with five rounds of independent review of those changes. See the [known limits](docs/spec.md#15-maturity-known-limitations-and-open-questions).
 
 ## You don't need UI SDK to give agents these tools
 
@@ -45,18 +45,19 @@ These are from the rerun on 2 December, after the fixes described below; in the 
 
 ### On real sites
 
-The same comparison on ten public pages that use Base UI in production (Cloudflare, Intercom, Cal.com, OpenRouter, Zed, shadcn/ui, and docs hosted by Mintlify), with the bridge injected into the page:
+The same model on ten public pages that use Base UI in production (Cloudflare, Intercom, Cal.com, OpenRouter, Zed, shadcn/ui, and docs hosted by Mintlify), with the bridge injected into the page. Four ways to give it the page:
 
-| | Browser tools | Bridge |
-| --- | --- | --- |
-| Runs correct | 30 of 30 | 30 of 30 |
-| Tool calls | 95 | 48 |
-| Tokens | 756.5k | 387.0k |
-| Time | 248 s | 201 s |
+| | Browser tools, whole page in context | Browser tools, filtered with grep | The bridge | Both |
+| --- | --- | --- | --- | --- |
+| Runs correct | 26 of 30 | 28 of 30 | 28 of 30 | 27 of 30 |
+| Tool calls | 79 | 95 | 51 | 46 |
+| Tokens | 4.33M | 754.0k | 390.1k | 470.1k |
+| Time | 208 s | 238 s | 193 s | 171 s |
+| Cost | $4.87 | $0.57 | $0.46 | $0.50 |
 
-Half the calls and half the tokens, and 19% less time: a real gain, and much smaller than on the settings screen. On two of the ten pages the bridge used more tokens than browser tools.
+Against an agent that puts every page snapshot into its context, which is how browser tools are usually used, the bridge used 11 times fewer tokens. Against a careful agent that filters each snapshot with `grep`, it took about half the calls and tokens and 19% less time: a real gain, and much smaller than on the settings screen.
 
-A first run on these pages, before any fixes, went worse: 38% fewer tokens, the same time, and two failed runs. The fixes that followed were written from what went wrong on these same pages, so the table above is not an independent test of them. The [real-site report](docs/benchmark-sites.md) has both runs, every page, the method, and what the bridge still cannot do there.
+The bridge was fixed against these same pages, so this is not an independent test. The [real-site report](docs/benchmark-sites.md) has every page, the method, what the runs found in the bridge, and what it still cannot do there.
 
 ## Use the bridge
 

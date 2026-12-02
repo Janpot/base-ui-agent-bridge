@@ -1,0 +1,384 @@
+{
+  "date": "2026-12-02T18:43:48.766Z",
+  "model": "sonnet",
+  "headless": true,
+  "commit": "062deb1ac3b497bcf4fbc89fbdff6bfdb4a50976",
+  "dirty": false,
+  "sites": [
+    {
+      "id": "zed-theme-builder",
+      "name": "Zed Theme Builder",
+      "url": "https://zed.dev/theme-builder",
+      "rounds": [
+        [
+          {
+            "library": "Zed Theme Builder",
+            "tools": "browser",
+            "calls": 8,
+            "chars": 279688,
+            "seconds": 20.242,
+            "tokens": 43633,
+            "cost": 0.0349238,
+            "seen": 6932,
+            "correct": true,
+            "detail": "{\"selected\":true,\"panels\":[{\"group\":\"Comments & Docs\",\"expanded\":true,\"visible\":true},{\"group\":\"Strings & Literals\",\"expanded\":true,\"visible\":true},{\"group\":\"Numbers & Constants\",\"expanded\":true,\"visible\":true}],\"picker\":{\"open\":true,\"token\":\"Comment\",\"channels\":[{\"label\":\"R\",\"value\":\"162\"},{\"label\":\"G\",\"value\":\"163\"},{\"label\":\"B\",\"value\":\"167\"},{\"label\":\"A%\",\"value\":\"100%\"}]}}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://zed.dev/theme-builder",
+            "ariaSnapshotChars": 41430,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "zed.dev"
+              },
+              {
+                "method": "POST",
+                "host": "zed.dev"
+              },
+              {
+                "method": "POST",
+                "host": "pagead2.googlesyndication.com"
+              },
+              {
+                "method": "POST",
+                "host": "zed-us-east-1-zed-production.c15t.dev"
+              }
+            ]
+          },
+          {
+            "library": "Zed Theme Builder",
+            "tools": "bridge",
+            "calls": 7,
+            "chars": 29082,
+            "seconds": 34.165,
+            "tokens": 72626,
+            "cost": 0.07646770000000001,
+            "seen": 19219,
+            "correct": true,
+            "detail": "{\"selected\":true,\"panels\":[{\"group\":\"Comments & Docs\",\"expanded\":true,\"visible\":true},{\"group\":\"Strings & Literals\",\"expanded\":true,\"visible\":true},{\"group\":\"Numbers & Constants\",\"expanded\":true,\"visible\":true}],\"picker\":{\"open\":true,\"token\":\"Comment\",\"channels\":[{\"label\":\"R\",\"value\":\"162\"},{\"label\":\"G\",\"value\":\"163\"},{\"label\":\"B\",\"value\":\"167\"},{\"label\":\"A%\",\"value\":\"100%\"}]}}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://zed.dev/theme-builder",
+            "bridgeSnapshotChars": 9903,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "zed.dev"
+              },
+              {
+                "method": "POST",
+                "host": "zed.dev"
+              },
+              {
+                "method": "POST",
+                "host": "pagead2.googlesyndication.com"
+              },
+              {
+                "method": "POST",
+                "host": "zed-us-east-1-zed-production.c15t.dev"
+              }
+            ]
+          },
+          {
+            "library": "Zed Theme Builder",
+            "tools": "hybrid",
+            "calls": 7,
+            "chars": 90074,
+            "seconds": 31.756,
+            "tokens": 155821,
+            "cost": 0.1898975,
+            "seen": 90079,
+            "correct": true,
+            "detail": "{\"selected\":true,\"panels\":[{\"group\":\"Comments & Docs\",\"expanded\":true,\"visible\":true},{\"group\":\"Strings & Literals\",\"expanded\":true,\"visible\":true},{\"group\":\"Numbers & Constants\",\"expanded\":true,\"visible\":true}],\"picker\":{\"open\":true,\"token\":\"Comment\",\"channels\":[{\"label\":\"R\",\"value\":\"162\"},{\"label\":\"G\",\"value\":\"163\"},{\"label\":\"B\",\"value\":\"167\"},{\"label\":\"A%\",\"value\":\"100%\"}]}}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://zed.dev/theme-builder",
+            "bridgeSnapshotChars": 9903,
+            "ariaSnapshotChars": 41430,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "zed.dev"
+              },
+              {
+                "method": "POST",
+                "host": "zed.dev"
+              },
+              {
+                "method": "POST",
+                "host": "pagead2.googlesyndication.com"
+              },
+              {
+                "method": "POST",
+                "host": "zed-us-east-1-zed-production.c15t.dev"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "library": "Zed Theme Builder",
+            "tools": "browser",
+            "calls": 8,
+            "chars": 279688,
+            "seconds": 20.896,
+            "tokens": 42264,
+            "cost": 0.0346939,
+            "seen": 6594,
+            "correct": true,
+            "detail": "{\"selected\":true,\"panels\":[{\"group\":\"Comments & Docs\",\"expanded\":true,\"visible\":true},{\"group\":\"Strings & Literals\",\"expanded\":true,\"visible\":true},{\"group\":\"Numbers & Constants\",\"expanded\":true,\"visible\":true}],\"picker\":{\"open\":true,\"token\":\"Comment\",\"channels\":[{\"label\":\"R\",\"value\":\"162\"},{\"label\":\"G\",\"value\":\"163\"},{\"label\":\"B\",\"value\":\"167\"},{\"label\":\"A%\",\"value\":\"100%\"}]}}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://zed.dev/theme-builder",
+            "ariaSnapshotChars": 41430,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "zed.dev"
+              },
+              {
+                "method": "POST",
+                "host": "zed.dev"
+              },
+              {
+                "method": "POST",
+                "host": "pagead2.googlesyndication.com"
+              },
+              {
+                "method": "POST",
+                "host": "zed-us-east-1-zed-production.c15t.dev"
+              }
+            ]
+          },
+          {
+            "library": "Zed Theme Builder",
+            "tools": "bridge",
+            "calls": 6,
+            "chars": 18663,
+            "seconds": 36.512,
+            "tokens": 48873,
+            "cost": 0.0564057,
+            "seen": 10774,
+            "correct": true,
+            "detail": "{\"selected\":true,\"panels\":[{\"group\":\"Comments & Docs\",\"expanded\":true,\"visible\":true},{\"group\":\"Strings & Literals\",\"expanded\":true,\"visible\":true},{\"group\":\"Numbers & Constants\",\"expanded\":true,\"visible\":true}],\"picker\":{\"open\":true,\"token\":\"Comment\",\"channels\":[{\"label\":\"R\",\"value\":\"162\"},{\"label\":\"G\",\"value\":\"163\"},{\"label\":\"B\",\"value\":\"167\"},{\"label\":\"A%\",\"value\":\"100%\"}]}}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://zed.dev/theme-builder",
+            "bridgeSnapshotChars": 9903,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "zed.dev"
+              },
+              {
+                "method": "POST",
+                "host": "zed.dev"
+              },
+              {
+                "method": "POST",
+                "host": "pagead2.googlesyndication.com"
+              },
+              {
+                "method": "POST",
+                "host": "zed-us-east-1-zed-production.c15t.dev"
+              }
+            ]
+          },
+          {
+            "library": "Zed Theme Builder",
+            "tools": "hybrid",
+            "calls": 6,
+            "chars": 90136,
+            "seconds": 28.819,
+            "tokens": 149185,
+            "cost": 0.1871235,
+            "seen": 90141,
+            "correct": true,
+            "detail": "{\"selected\":true,\"panels\":[{\"group\":\"Comments & Docs\",\"expanded\":true,\"visible\":true},{\"group\":\"Strings & Literals\",\"expanded\":true,\"visible\":true},{\"group\":\"Numbers & Constants\",\"expanded\":true,\"visible\":true}],\"picker\":{\"open\":true,\"token\":\"Comment\",\"channels\":[{\"label\":\"R\",\"value\":\"162\"},{\"label\":\"G\",\"value\":\"163\"},{\"label\":\"B\",\"value\":\"167\"},{\"label\":\"A%\",\"value\":\"100%\"}]}}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://zed.dev/theme-builder",
+            "bridgeSnapshotChars": 9903,
+            "ariaSnapshotChars": 41430,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "zed.dev"
+              },
+              {
+                "method": "POST",
+                "host": "zed.dev"
+              },
+              {
+                "method": "POST",
+                "host": "pagead2.googlesyndication.com"
+              },
+              {
+                "method": "POST",
+                "host": "zed-us-east-1-zed-production.c15t.dev"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "library": "Zed Theme Builder",
+            "tools": "browser",
+            "calls": 8,
+            "chars": 279688,
+            "seconds": 21.227,
+            "tokens": 42148,
+            "cost": 0.03806059999999999,
+            "seen": 6719,
+            "correct": true,
+            "detail": "{\"selected\":true,\"panels\":[{\"group\":\"Comments & Docs\",\"expanded\":true,\"visible\":true},{\"group\":\"Strings & Literals\",\"expanded\":true,\"visible\":true},{\"group\":\"Numbers & Constants\",\"expanded\":true,\"visible\":true}],\"picker\":{\"open\":true,\"token\":\"Comment\",\"channels\":[{\"label\":\"R\",\"value\":\"162\"},{\"label\":\"G\",\"value\":\"163\"},{\"label\":\"B\",\"value\":\"167\"},{\"label\":\"A%\",\"value\":\"100%\"}]}}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://zed.dev/theme-builder",
+            "ariaSnapshotChars": 41430,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "zed.dev"
+              },
+              {
+                "method": "POST",
+                "host": "zed.dev"
+              },
+              {
+                "method": "POST",
+                "host": "pagead2.googlesyndication.com"
+              },
+              {
+                "method": "POST",
+                "host": "zed-us-east-1-zed-production.c15t.dev"
+              }
+            ]
+          },
+          {
+            "library": "Zed Theme Builder",
+            "tools": "bridge",
+            "calls": 7,
+            "chars": 19250,
+            "seconds": 37.939,
+            "tokens": 68050,
+            "cost": 0.0757719,
+            "seen": 19257,
+            "correct": true,
+            "detail": "{\"selected\":true,\"panels\":[{\"group\":\"Comments & Docs\",\"expanded\":true,\"visible\":true},{\"group\":\"Strings & Literals\",\"expanded\":true,\"visible\":true},{\"group\":\"Numbers & Constants\",\"expanded\":true,\"visible\":true}],\"picker\":{\"open\":true,\"token\":\"Comment\",\"channels\":[{\"label\":\"R\",\"value\":\"162\"},{\"label\":\"G\",\"value\":\"163\"},{\"label\":\"B\",\"value\":\"167\"},{\"label\":\"A%\",\"value\":\"100%\"}]}}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://zed.dev/theme-builder",
+            "bridgeSnapshotChars": 9903,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "zed.dev"
+              },
+              {
+                "method": "POST",
+                "host": "zed.dev"
+              },
+              {
+                "method": "POST",
+                "host": "pagead2.googlesyndication.com"
+              },
+              {
+                "method": "POST",
+                "host": "zed-us-east-1-zed-production.c15t.dev"
+              }
+            ]
+          },
+          {
+            "library": "Zed Theme Builder",
+            "tools": "hybrid",
+            "calls": 7,
+            "chars": 132206,
+            "seconds": 31.627,
+            "tokens": 186112,
+            "cost": 0.2640455,
+            "seen": 132211,
+            "correct": true,
+            "detail": "{\"selected\":true,\"panels\":[{\"group\":\"Comments & Docs\",\"expanded\":true,\"visible\":true},{\"group\":\"Strings & Literals\",\"expanded\":true,\"visible\":true},{\"group\":\"Numbers & Constants\",\"expanded\":true,\"visible\":true}],\"picker\":{\"open\":true,\"token\":\"Comment\",\"channels\":[{\"label\":\"R\",\"value\":\"162\"},{\"label\":\"G\",\"value\":\"163\"},{\"label\":\"B\",\"value\":\"167\"},{\"label\":\"A%\",\"value\":\"100%\"}]}}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://zed.dev/theme-builder",
+            "bridgeSnapshotChars": 9903,
+            "ariaSnapshotChars": 41430,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "zed.dev"
+              },
+              {
+                "method": "POST",
+                "host": "zed.dev"
+              },
+              {
+                "method": "POST",
+                "host": "pagead2.googlesyndication.com"
+              },
+              {
+                "method": "POST",
+                "host": "zed-us-east-1-zed-production.c15t.dev"
+              }
+            ]
+          }
+        ]
+      ],
+      "medians": [
+        {
+          "library": "Zed Theme Builder",
+          "tools": "browser",
+          "calls": 8,
+          "chars": 279688,
+          "seconds": 20.896,
+          "tokens": 42264,
+          "cost": 0.0349238,
+          "seen": 6719,
+          "correct": "3/3"
+        },
+        {
+          "library": "Zed Theme Builder",
+          "tools": "bridge",
+          "calls": 7,
+          "chars": 19250,
+          "seconds": 36.512,
+          "tokens": 68050,
+          "cost": 0.0757719,
+          "seen": 19219,
+          "correct": "3/3"
+        },
+        {
+          "library": "Zed Theme Builder",
+          "tools": "hybrid",
+          "calls": 7,
+          "chars": 90136,
+          "seconds": 31.627,
+          "tokens": 155821,
+          "cost": 0.1898975,
+          "seen": 90141,
+          "correct": "3/3"
+        }
+      ]
+    }
+  ]
+}
