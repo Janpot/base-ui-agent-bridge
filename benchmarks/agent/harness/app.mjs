@@ -26,10 +26,11 @@ const frameworks = {
     { screen: "react-base-ui-roles", tools: "aria-batch-survey-focus", library: "Base UI roles" },
     // The original screen whose dialog says Continue instead of Remove.
     { screen: "react-base-ui-continue", tools: "agent", library: "Base UI continue", bridge: "base-ui" },
+    { screen: "react-base-ui-continue", tools: "aria-batch-plan", library: "Base UI continue" },
     { screen: "react-base-ui-continue", tools: "aria-batch-survey-focus", library: "Base UI continue" },
     // Screens with Base UI patterns the bridge does not model, one at a time.
     ...["submenu", "combobox", "collapsible", "toggle-group", "popover-confirm", "paginated", "mix"].flatMap((name) =>
-      ["browser", "agent", "aria-batch-survey-focus"].map((tools) => ({
+      ["browser", "agent", "aria-batch-plan", "aria-batch-survey-focus"].map((tools) => ({
         screen: `react-base-ui-${name}`,
         tools,
         library: `Base UI ${name}`,

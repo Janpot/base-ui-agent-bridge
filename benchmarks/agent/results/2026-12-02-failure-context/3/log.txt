@@ -1,0 +1,44 @@
+
+Run 1, react, sonnet
+
+Library                  Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI toggle-group     aria-batch-survey-focus  5           8.1k       22 s  33.8k   $0.039  yes    
+Base UI popover-confirm  aria-batch-survey-focus  9           6.3k       27 s  57.8k   $0.046  yes    
+Base UI paginated        aria-batch-survey-focus  15          6.7k       36 s  85.1k   $0.058  yes    
+
+Run 2, react, sonnet
+
+Library                  Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI toggle-group     aria-batch-survey-focus  8           8.9k       29 s  61.2k   $0.052  yes    
+Base UI popover-confirm  aria-batch-survey-focus  8           10.3k      32 s  61.7k   $0.051  yes    
+Base UI paginated        aria-batch-survey-focus  11          5.5k       33 s  66.7k   $0.049  yes    
+
+Run 3, react, sonnet
+
+Library                  Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI toggle-group     aria-batch-survey-focus  8           8.9k       36 s  62.7k   $0.052  yes    
+Base UI popover-confirm  aria-batch-survey-focus  4           5.6k       22 s  32.0k   $0.034  yes    
+Base UI paginated        aria-batch-survey-focus  10          6.2k       32 s  66.5k   $0.048  yes    
+
+Run 4, react, sonnet
+
+Library                  Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI toggle-group     aria-batch-survey-focus  3           4.3k       19 s  23.2k   $0.027  yes    
+Base UI popover-confirm  aria-batch-survey-focus  6           5.7k       30 s  48.0k   $0.044  yes    
+Base UI paginated        aria-batch-survey-focus  15          6.1k       37 s  94.3k   $0.061  yes    
+
+Run 5, react, sonnet
+
+Library                  Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI toggle-group     aria-batch-survey-focus  3           4.3k       17 s  23.4k   $0.028  yes    
+Base UI popover-confirm  aria-batch-survey-focus  6           9.7k       25 s  43.6k   $0.045  yes    
+Base UI paginated        aria-batch-survey-focus  8           5.6k       27 s  57.8k   $0.044  yes    
+
+Median of 5 runs
+
+Library                  Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI toggle-group     aria-batch-survey-focus  5           8.1k       22 s  33.8k   $0.039  5/5    
+Base UI popover-confirm  aria-batch-survey-focus  6           6.3k       27 s  48.0k   $0.045  5/5    
+Base UI paginated        aria-batch-survey-focus  11          6.1k       33 s  66.7k   $0.049  5/5    
+
+Results and every tool call: results/2026-12-02-failure-context/3

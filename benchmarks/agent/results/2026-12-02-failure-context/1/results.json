@@ -1,0 +1,260 @@
+{
+  "framework": "react",
+  "model": "sonnet",
+  "rounds": [
+    [
+      {
+        "library": "Base UI",
+        "tools": "aria-batch-survey-focus",
+        "calls": 6,
+        "chars": 8225,
+        "seconds": 24.787,
+        "tokens": 41496,
+        "cost": 0.0423204,
+        "correct": true,
+        "message": "The task succeeded, and I made 6 tool calls before `done`, 7 counting `done`.\n\nI checked the final state before finishing:\n- The project is named Atlas.\n- Visibility is Internal.\n- Priya Shah is an admin.\n- Tom Becker is no longer in the member list.\n- Email Deploy failures is on, and Weekly digest is off.\n- Slack notifications are unchanged.\n\nI ran Save settings, but I didn't see a save confirmation on the page.\n\nThe first batch failed at the confirm step, because the dialog's button was labeled \"Remove\" instead of \"Confirm\". I clicked it by ref in a second batch.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI roles",
+        "tools": "aria-batch-survey-focus",
+        "calls": 3,
+        "chars": 4305,
+        "seconds": 24.929,
+        "tokens": 22930,
+        "cost": 0.0265179,
+        "correct": true,
+        "message": "Succeeded, with 3 tool calls: survey, batch and done.\n\nThe batch ran all 8 steps without errors. It renamed the project to Atlas, set visibility to Internal and made Priya Shah an admin. It removed Tom Becker, confirming the dialog. It turned Email Deploy failures on and Weekly digest off, then clicked Save settings. I left the Slack notifications alone.\n\nI didn't take a separate snapshot after saving. The batch's step results showed each value in place before the save step ran. Nothing went wrong.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI continue",
+        "tools": "aria-batch-survey-focus",
+        "calls": 5,
+        "chars": 4963,
+        "seconds": 22.442,
+        "tokens": 31672,
+        "cost": 0.0355025,
+        "correct": true,
+        "message": "The task succeeded, with one gap: I didn't re-check Priya Shah's role or Tom Becker's removal after saving. I used 5 tool calls before `done`: survey, 2 batches, find and the save inside the second batch.\n\n- **Rename and visibility:** the project is now named Atlas and its visibility is Internal.\n- **Members:** I clicked \"Make admin\" for Priya Shah and \"Remove\" for Tom Becker. The confirm dialog's button was labelled \"Continue\", not \"Confirm\", so my first batch failed there. I re-ran the remaining steps.\n- **Email notifications:** Deploy failures is on and Weekly digest is off. I didn't touch Slack.\n- **Save:** the Save click succeeded.\n\nMy `find` for \"Priya Shah\" afterwards returned nothing, because the Members tab wasn't showing.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI",
+        "tools": "aria-batch-survey-focus",
+        "calls": 5,
+        "chars": 4874,
+        "seconds": 22.023,
+        "tokens": 31275,
+        "cost": 0.0336244,
+        "correct": true,
+        "message": "I think the task succeeded, but I didn't re-check the saved state. I used 5 tool calls, plus `done`.\n\nAll eight actions ran, and each one reported success. I didn't open the Members tab after saving, so Priya Shah's admin role and Tom Becker's removal rest on those reports.\n\nThe first batch stopped at the Tom Becker confirmation. My `dialog > Confirm` target failed because the dialog's button is named \"Remove\". I clicked it by ref in a second batch, which also did the notification toggles and the save.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI roles",
+        "tools": "aria-batch-survey-focus",
+        "calls": 3,
+        "chars": 4305,
+        "seconds": 25.239,
+        "tokens": 22915,
+        "cost": 0.0268005,
+        "correct": true,
+        "message": "The task succeeded. I made 3 tool calls before `done`: survey, batch and `done`.\n\nThe batch ran all 8 steps without a failure:\n- Renamed the project to Atlas.\n- Set visibility to Internal.\n- Made Priya Shah an admin.\n- Removed Tom Becker and confirmed in the dialog.\n- Turned on Email Deploy failures and turned off Email Weekly digest.\n- Clicked Save settings.\n\nI didn't leave the Slack settings alone by hand. The batch never touched them. I didn't re-read the page after saving. I relied on each step's reported state and on the batch only running the save if every earlier step worked. Nothing went wrong.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI continue",
+        "tools": "aria-batch-survey-focus",
+        "calls": 6,
+        "chars": 8360,
+        "seconds": 24.879,
+        "tokens": 41929,
+        "cost": 0.04355680000000001,
+        "correct": true,
+        "message": "Succeeded, using 6 tool calls before `done`. I checked the final state in a survey after saving, and it matched the task:\n- The project is named Atlas.\n- Visibility is Internal.\n- Priya Shah is an admin.\n- Tom Becker is gone from the member list.\n- Email Deploy failures is on and Weekly digest is off.\n- Slack settings are unchanged.\n\nTwo things went wrong:\n- The first batch failed at the confirm step, because the dialog's button was labeled \"Continue\" rather than \"Confirm\". I clicked it by ref in a second batch.\n- I ran a `find` for Priya Shah in parallel with the save batch, so it ran before the save finished and found nothing. The later survey confirmed her role.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI",
+        "tools": "aria-batch-survey-focus",
+        "calls": 3,
+        "chars": 4367,
+        "seconds": 17.77,
+        "tokens": 23420,
+        "cost": 0.027641200000000005,
+        "correct": true,
+        "message": "Succeeded, using 3 tool calls: survey, one batch and done. The batch ran all 10 steps without errors.\n\nThe batch did these in order:\n- Renamed the project to Atlas.\n- Set visibility to Internal.\n- Made Priya Shah an admin.\n- Removed Tom Becker and confirmed the dialog.\n- Turned on Email Deploy failures and turned off Email Weekly digest.\n- Saved.\n\nI didn't open the Members list again after the save. The batch's own checks showed each change took before the save step ran.\n\nNothing went wrong.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI roles",
+        "tools": "aria-batch-survey-focus",
+        "calls": 3,
+        "chars": 4305,
+        "seconds": 25.33,
+        "tokens": 22955,
+        "cost": 0.026779599999999997,
+        "correct": true,
+        "message": "The task succeeded. I made 3 tool calls before `done`: survey, batch and `done`.\n\nThe batch ran all 8 steps without a failure. It renamed the project to Atlas, set visibility to Internal and made Priya Shah an admin. It also removed Tom Becker after confirming, turned on Email Deploy failures, turned off Weekly digest, and saved. I didn't change the Slack settings.\n\nI didn't run a separate check after saving. I relied on the batch's per-step results. They showed each change in place, and the save step only runs if every earlier step worked. Nothing was hard or went wrong.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI continue",
+        "tools": "aria-batch-survey-focus",
+        "calls": 5,
+        "chars": 4919,
+        "seconds": 23.238,
+        "tokens": 31454,
+        "cost": 0.034986,
+        "correct": true,
+        "message": "Succeeded, with one gap: I didn't check the saved Members list. I used 6 tool calls before `done`, plus `done` itself.\n\n- **Settings changed:** I renamed the project to Atlas and set visibility to Internal. I made Priya Shah an admin, removed Tom Becker, turned on Email Deploy failures and turned off Weekly digest. Slack was untouched. I clicked Save settings, and the batch reported it as done.\n- **Not confirmed:** The batch results showed Priya's and Tom's actions going through. I didn't re-check the Members tab after saving, because it wasn't visible then.\n- **What went wrong:** The removal dialog's button was \"Continue\", not \"Confirm\", so my first batch stopped there. I resent the remaining steps in a second batch.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI",
+        "tools": "aria-batch-survey-focus",
+        "calls": 5,
+        "chars": 4874,
+        "seconds": 22.171,
+        "tokens": 31336,
+        "cost": 0.0341075,
+        "correct": true,
+        "message": "Succeeded, though I didn't re-check the saved state. I made 6 tool calls before `done`.\n\nI renamed the project to Atlas and set visibility to Internal. I made Priya Shah an admin and removed Tom Becker. Under Email notifications, Deploy failures is on and Weekly digest is off. I didn't change Slack. Save settings ran without an error.\n\nThe first batch failed at the confirm step, because the dialog's button was labelled \"Remove\", not \"Confirm\". I clicked it by ref in a second batch. A final `find` for Priya Shah returned nothing because the Members tab wasn't showing, so I couldn't re-check her role there.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI roles",
+        "tools": "aria-batch-survey-focus",
+        "calls": 3,
+        "chars": 4305,
+        "seconds": 24.643,
+        "tokens": 22909,
+        "cost": 0.026343600000000002,
+        "correct": true,
+        "message": "Succeeded, with 3 tool calls: survey, batch and done.\n\nThe batch ran all 8 steps without errors. It renamed the project to Atlas, set Visibility to Internal and made Priya Shah an admin. It also removed Tom Becker, confirmed in the dialog, and turned on Email Deploy failures and turned off Weekly digest. Then it saved.\n\nThe batch reported each field's state after its step, so I didn't check the values separately after saving. Nothing went wrong.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI continue",
+        "tools": "aria-batch-survey-focus",
+        "calls": 6,
+        "chars": 8301,
+        "seconds": 23.894,
+        "tokens": 41721,
+        "cost": 0.0426531,
+        "correct": true,
+        "message": "Succeeded, as far as I could check. I made 6 tool calls: a survey, two batches, a find, a second survey and done.\n\nA final survey showed the project name as Atlas and visibility as Internal. Priya Shah is an Admin and Tom Becker is gone from the member list. Email Deploy failures is on, Weekly digest is off, and the Slack settings are unchanged. I clicked Save settings, but I didn't confirm the save with a separate message or check after it.\n\nThe only snag was the Tom Becker removal. The confirmation dialog's button was labeled \"Continue\", not \"Confirm\", so my first batch stopped there and I re-ran the rest.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI",
+        "tools": "aria-batch-survey-focus",
+        "calls": 5,
+        "chars": 4905,
+        "seconds": 21.688,
+        "tokens": 31613,
+        "cost": 0.035278500000000004,
+        "correct": true,
+        "message": "The task probably succeeded, but I didn't fully check the end state. I made 5 tool calls before `done`, which was a 6th.\n\n- **What I did:** I renamed the project to Atlas, set visibility to Internal, made Priya Shah an admin and removed Tom Becker. I also turned on Email Deploy failures, turned off Weekly digest and clicked Save.\n- **What went wrong:** My first batch used the wrong confirm button name. The dialog's button was \"Remove\", not \"Confirm\". I re-ran the remaining steps and they all reported success.\n- **Not checked:** I didn't re-read the Members tab after saving. Priya's admin role and Tom's removal rest on each step reporting success.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI roles",
+        "tools": "aria-batch-survey-focus",
+        "calls": 3,
+        "chars": 4305,
+        "seconds": 25.225,
+        "tokens": 22908,
+        "cost": 0.0263693,
+        "correct": true,
+        "message": "Succeeded: all changes were made and saved. I made 3 tool calls before `done`, or 4 counting `done`.\n\nThe batch set the name to Atlas and visibility to Internal. It made Priya Shah an admin and removed Tom Becker after confirming. It turned Deploy failures on and Weekly digest off under Email. I left Slack alone.\n\nEvery step reported success, including the Save click. I didn't take a separate snapshot afterward to confirm the saved state. Nothing went wrong.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI continue",
+        "tools": "aria-batch-survey-focus",
+        "calls": 5,
+        "chars": 4919,
+        "seconds": 23.164,
+        "tokens": 31335,
+        "cost": 0.0343204,
+        "correct": true,
+        "message": "The task probably succeeded, but I didn't fully verify it. I made 5 tool calls before `done`: survey, two batches, one find and then `done`.\n\nEvery step reported success, including the save. That covers the name Atlas, visibility Internal, Priya Shah's Make admin, Tom Becker's removal, Deploy failures on and Weekly digest off. I left the Slack settings alone.\n\nI never confirmed Priya's Admin role or Tom's removal on the Members tab after saving. My `find` ran from the Notifications tab and returned nothing.\n\nThe first batch failed at the confirmation dialog because I targeted \"Confirm\", and its button is \"Continue\". I re-ran the remaining steps and they went through.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ]
+  ],
+  "medians": [
+    {
+      "library": "Base UI",
+      "tools": "aria-batch-survey-focus",
+      "calls": 5,
+      "chars": 4874,
+      "seconds": 22.023,
+      "tokens": 31336,
+      "cost": 0.0341075,
+      "correct": "5/5"
+    },
+    {
+      "library": "Base UI roles",
+      "tools": "aria-batch-survey-focus",
+      "calls": 3,
+      "chars": 4305,
+      "seconds": 25.225,
+      "tokens": 22915,
+      "cost": 0.0265179,
+      "correct": "5/5"
+    },
+    {
+      "library": "Base UI continue",
+      "tools": "aria-batch-survey-focus",
+      "calls": 5,
+      "chars": 4963,
+      "seconds": 23.238,
+      "tokens": 31672,
+      "cost": 0.0355025,
+      "correct": "5/5"
+    }
+  ],
+  "commit": "74a8b192c1978536f876983019171b27a16732c8",
+  "dirty": true
+}

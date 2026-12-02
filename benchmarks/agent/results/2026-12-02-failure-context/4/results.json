@@ -1,0 +1,100 @@
+{
+  "framework": "react",
+  "model": "sonnet",
+  "rounds": [
+    [
+      {
+        "library": "Base UI mix",
+        "tools": "aria-batch-survey-focus",
+        "calls": 19,
+        "chars": 10076,
+        "seconds": 44.848,
+        "tokens": 144654,
+        "cost": 0.0795649,
+        "correct": true,
+        "message": "The task succeeded, and I made 18 tool calls, including `done`.\n\nI renamed the project to Atlas and set the visibility to Internal. Priya Shah is now an admin, and Tom Becker is removed after I confirmed the prompt. In Email notifications, Deploy failures is on and Weekly digest is off. The Slack notifications are unchanged. I checked each value before saving, then clicked Save settings. I didn't re-check the page after saving.\n\nOne thing went wrong: the `check` action on Deploy failures reported a failure, but the first attempt had actually switched it on. My retry switched it off again. I fixed it with a plain click.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI mix",
+        "tools": "aria-batch-survey-focus",
+        "calls": 14,
+        "chars": 8448,
+        "seconds": 39.933,
+        "tokens": 108354,
+        "cost": 0.06629020000000001,
+        "correct": true,
+        "message": "Succeeded, with 13 tool calls (including `done`). I didn't check the page after saving.\n\nI made all the requested changes, then saved:\n- The project is renamed to Atlas and its visibility is Internal.\n- Priya Shah is an admin, and Tom Becker is removed after I confirmed.\n- Email notifications now have Deploy failures on and Weekly digest off. I left Slack as it was.\n\nBefore saving, I checked the name, visibility, Priya's role and the Email toggles. I didn't check that Tom was gone from the list. I only know his Remove dialog closed.\n\nTwo things were hard. Priya and Tom were on later pages, so I found them with the member search. The `check` action on the Email toggles misreported Weekly digest, so I clicked it directly.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI mix",
+        "tools": "aria-batch-survey-focus",
+        "calls": 16,
+        "chars": 8126,
+        "seconds": 42.043,
+        "tokens": 117615,
+        "cost": 0.0684393,
+        "correct": true,
+        "message": "The task most likely succeeded, but I didn't see a save confirmation. I made 16 tool calls, counting `done`.\n\nBefore saving, I checked these values:\n- **Project:** The name is Atlas and the visibility is Internal.\n- **Members:** Priya Shah is an admin, and I confirmed the removal of Tom Becker.\n- **Email notifications:** Deploy failures is on and Weekly digest is off.\n- **Slack:** I left the Slack notifications as they were.\n\nThe \"check\" action was unreliable on the toggle buttons. It reported a failure on Deploy failures even though the button was on. It then said Weekly digest was \"already set\" while it was still on. A plain click turned Weekly digest off. Priya and Tom were on other pages, so I found them with the member search.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI mix",
+        "tools": "aria-batch-survey-focus",
+        "calls": 16,
+        "chars": 9053,
+        "seconds": 44.163,
+        "tokens": 119441,
+        "cost": 0.0719135,
+        "correct": true,
+        "message": "Succeeded, using 15 tool calls (the 14 before `done`, plus `done`).\n\nI set the name to Atlas and visibility to Internal. Priya Shah is now an admin. Tom Becker no longer appears in the member search. Email Deploy failures is on and Weekly digest is off. Slack is unchanged. I checked the values before saving, then saved.\n\nProblems:\n- Priya and Tom were on later pages, so I used the member search to find them.\n- The `check` action on the Email toggles misreported their state. I clicked them directly instead.\n- I didn't look at the page for a saved confirmation after clicking Save.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI mix",
+        "tools": "aria-batch-survey-focus",
+        "calls": 17,
+        "chars": 9608,
+        "seconds": 44.685,
+        "tokens": 112711,
+        "cost": 0.07359979999999999,
+        "correct": true,
+        "message": "The task succeeded, and I made 17 tool calls. I didn't see an on-screen confirmation after Save. I only saw that the click went through.\n\nBefore saving, I checked that the project name is Atlas, visibility is Internal, Priya Shah is Admin, and Tom Becker is gone. Email Deploy failures was on and Weekly digest off. Slack was unchanged.\n\nTwo things were hard:\n- **Pagination:** The members list is paginated, so I had to use the search box to find Priya and Tom.\n- **Toggle checks:** The `check` action gave misleading results on the Email toggles. It reported Deploy failures as failed even though it had switched on. It reported Weekly digest as already off when it was still on, so I clicked it directly.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ]
+  ],
+  "medians": [
+    {
+      "library": "Base UI mix",
+      "tools": "aria-batch-survey-focus",
+      "calls": 16,
+      "chars": 9053,
+      "seconds": 44.163,
+      "tokens": 117615,
+      "cost": 0.0719135,
+      "correct": "5/5"
+    }
+  ],
+  "commit": "03c343018190bbcd4e7a30aac3fd2257c31e4a01",
+  "dirty": true
+}

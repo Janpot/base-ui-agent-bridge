@@ -1,0 +1,44 @@
+
+Run 1, react, sonnet
+
+Library           Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI           aria-batch-survey-focus  6           8.2k       25 s  41.5k   $0.042  yes    
+Base UI roles     aria-batch-survey-focus  3           4.3k       25 s  22.9k   $0.027  yes    
+Base UI continue  aria-batch-survey-focus  5           5.0k       22 s  31.7k   $0.036  yes    
+
+Run 2, react, sonnet
+
+Library           Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI           aria-batch-survey-focus  5           4.9k       22 s  31.3k   $0.034  yes    
+Base UI roles     aria-batch-survey-focus  3           4.3k       25 s  22.9k   $0.027  yes    
+Base UI continue  aria-batch-survey-focus  6           8.4k       25 s  41.9k   $0.044  yes    
+
+Run 3, react, sonnet
+
+Library           Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI           aria-batch-survey-focus  3           4.4k       18 s  23.4k   $0.028  yes    
+Base UI roles     aria-batch-survey-focus  3           4.3k       25 s  23.0k   $0.027  yes    
+Base UI continue  aria-batch-survey-focus  5           4.9k       23 s  31.5k   $0.035  yes    
+
+Run 4, react, sonnet
+
+Library           Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI           aria-batch-survey-focus  5           4.9k       22 s  31.3k   $0.034  yes    
+Base UI roles     aria-batch-survey-focus  3           4.3k       25 s  22.9k   $0.026  yes    
+Base UI continue  aria-batch-survey-focus  6           8.3k       24 s  41.7k   $0.043  yes    
+
+Run 5, react, sonnet
+
+Library           Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI           aria-batch-survey-focus  5           4.9k       22 s  31.6k   $0.035  yes    
+Base UI roles     aria-batch-survey-focus  3           4.3k       25 s  22.9k   $0.026  yes    
+Base UI continue  aria-batch-survey-focus  5           4.9k       23 s  31.3k   $0.034  yes    
+
+Median of 5 runs
+
+Library           Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI           aria-batch-survey-focus  5           4.9k       22 s  31.3k   $0.034  5/5    
+Base UI roles     aria-batch-survey-focus  3           4.3k       25 s  22.9k   $0.027  5/5    
+Base UI continue  aria-batch-survey-focus  5           5.0k       23 s  31.7k   $0.036  5/5    
+
+Results and every tool call: results/2026-12-02-failure-context/1

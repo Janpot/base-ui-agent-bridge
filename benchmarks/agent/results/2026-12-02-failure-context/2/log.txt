@@ -1,0 +1,44 @@
+
+Run 1, react, sonnet
+
+Library              Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI submenu      aria-batch-survey-focus  10          13.4k      33 s  86.6k   $0.064  yes    
+Base UI combobox     aria-batch-survey-focus  7           9.9k       28 s  71.1k   $0.055  yes    
+Base UI collapsible  aria-batch-survey-focus  10          13.4k      36 s  90.7k   $0.066  yes    
+
+Run 2, react, sonnet
+
+Library              Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI submenu      aria-batch-survey-focus  10          10.4k      35 s  73.9k   $0.056  yes    
+Base UI combobox     aria-batch-survey-focus  8           9.3k       28 s  60.1k   $0.055  yes    
+Base UI collapsible  aria-batch-survey-focus  9           13.4k      33 s  78.4k   $0.064  yes    
+
+Run 3, react, sonnet
+
+Library              Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI submenu      aria-batch-survey-focus  9           14.1k      39 s  69.3k   $0.053  yes    
+Base UI combobox     aria-batch-survey-focus  10          7.4k       32 s  69.0k   $0.054  yes    
+Base UI collapsible  aria-batch-survey-focus  11          16.9k      39 s  99.8k   $0.076  yes    
+
+Run 4, react, sonnet
+
+Library              Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI submenu      aria-batch-survey-focus  8           13.2k      28 s  66.3k   $0.058  yes    
+Base UI combobox     aria-batch-survey-focus  6           9.7k       26 s  60.5k   $0.051  yes    
+Base UI collapsible  aria-batch-survey-focus  8           10.0k      31 s  65.0k   $0.055  yes    
+
+Run 5, react, sonnet
+
+Library              Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI submenu      aria-batch-survey-focus  10          13.3k      34 s  86.4k   $0.064  yes    
+Base UI combobox     aria-batch-survey-focus  7           9.9k       34 s  60.4k   $0.055  yes    
+Base UI collapsible  aria-batch-survey-focus  7           12.6k      27 s  57.3k   $0.055  yes    
+
+Median of 5 runs
+
+Library              Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI submenu      aria-batch-survey-focus  10          13.3k      34 s  73.9k   $0.058  5/5    
+Base UI combobox     aria-batch-survey-focus  7           9.7k       28 s  60.5k   $0.055  5/5    
+Base UI collapsible  aria-batch-survey-focus  9           13.4k      33 s  78.4k   $0.064  5/5    
+
+Results and every tool call: results/2026-12-02-failure-context/2
