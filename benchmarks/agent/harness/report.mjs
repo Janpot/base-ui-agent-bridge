@@ -1,5 +1,5 @@
-// Medians per arm from one or more results folders. Time counts only correct
-// runs: a run that gives up early is fast without doing the task.
+// Medians per arm from one or more results folders, over correct runs only: a
+// run that gives up early is fast and cheap without doing the task.
 // node harness/report.mjs results/<dir> [...]
 import { readFileSync } from "node:fs"
 import { globSync } from "node:fs"
@@ -25,13 +25,16 @@ for (const dir of process.argv.slice(2)) {
     }
   }
 }
-console.log("| Screen | Tools | Calls | Tokens | Time (correct runs) | Correct |")
+console.log("| Screen | Tools | Calls | Tokens | Time | Correct |")
 console.log("| --- | --- | --- | --- | --- | --- |")
 for (const [key, runs] of arms) {
   const [library, tools] = key.split("\t")
   const correct = runs.filter((run) => run.correct)
-  const time = median(correct.map((run) => run.seconds))
+  const of = (field, format) => {
+    const value = median(correct.map((run) => run[field]))
+    return value == null ? "–" : format(value)
+  }
   console.log(
-    `| ${library} | ${tools} | ${median(runs.map((run) => run.calls))} | ${thousands(median(runs.map((run) => run.tokens)))} | ${time == null ? "–" : `${Math.round(time)} s`} | ${correct.length} of ${runs.length} |`
+    `| ${library} | ${tools} | ${of("calls", String)} | ${of("tokens", thousands)} | ${of("seconds", (value) => `${Math.round(value)} s`)} | ${correct.length} of ${runs.length} |`
   )
 }

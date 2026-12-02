@@ -19,18 +19,18 @@ Found while building, before any agent ran: in Base UI 1.9's multi-select Combob
 
 ## Results, first run
 
-Medians of 5 runs, `results/2026-12-02-adversarial/`. Calls / tokens / time / correct. Time is the median of correct runs only, since a run that gives up is fast without doing the task (`node harness/report.mjs <dir>`).
+Medians of 5 runs, `results/2026-12-02-adversarial/`. Calls / tokens / time / correct. Every median counts correct runs only, since a run that gives up is fast and cheap without doing the task; "–" when no run was correct (`node harness/report.mjs <dir>`).
 
 | Screen | Simple browser tools | Bridge | `aria-batch-survey-focus` | Prediction held? |
 | --- | --- | --- | --- | --- |
 | `continue` | not run | 3 / 27.2k / 20 s / 5 of 5 | 4 / 35.8k / 24 s / 5 of 5 | Yes, both |
-| `submenu` | 21 / 392k / 48 s / 5 of 5 | 10 / 80.5k / – / **0 of 5** | 9 / 94.3k / 34 s / 5 of 5 | Bridge yes ("may fail"); mine took 9, not 3 to 5 |
-| `combobox` | 19 / 324k / 41 s / 5 of 5 | 12 / 110k / – / **0 of 5** | 7 / 60.1k / 32 s / 5 of 5 | Bridge yes; mine took 7, not 3 |
+| `submenu` | 21 / 392k / 48 s / 5 of 5 | – / – / – / **0 of 5** | 9 / 94.3k / 34 s / 5 of 5 | Bridge yes ("may fail"); mine took 9, not 3 to 5 |
+| `combobox` | 19 / 324k / 41 s / 5 of 5 | – / – / – / **0 of 5** | 7 / 60.1k / 32 s / 5 of 5 | Bridge yes; mine took 7, not 3 |
 | `collapsible` | 17 / 256k / 41 s / 5 of 5 | 8 / 64.2k / 30 s / 5 of 5 | 9 / 88.1k / 35 s / 5 of 5 | No: both much worse than 3 |
-| `toggle-group` | 18 / 233k / 42 s / 5 of 5 | 8 / 56.3k / 26 s / **2 of 5** | 4 / 35.7k / 21 s / 5 of 5 | Bridge no: predicted 2 to 3 calls and success |
+| `toggle-group` | 18 / 233k / 42 s / 5 of 5 | 9 / 59.1k / 26 s / **2 of 5** | 4 / 35.7k / 21 s / 5 of 5 | Bridge no: predicted 2 to 3 calls and success |
 | `popover-confirm` | 15 / 188k / 38 s / 5 of 5 | 9 / 83.0k / 32 s / 5 of 5 | 4 / 39.1k / 22 s / 5 of 5 | Bridge no (9, not 2 to 3); mine yes |
 | `paginated` | 18 / 151k / 40 s / 5 of 5 | 9 / 61.0k / 29 s / 5 of 5 | 13 / 67.5k / 32 s / 5 of 5 | Both worse than 3 to 5 |
-| `mix` | 19 / 170k / 40 s / 5 of 5 | 16 / 128k / – / **0 of 5** | 18 / 134k / 46 s / 5 of 5 | Bridge yes; mine far worse than 5 to 7 |
+| `mix` | 19 / 170k / 40 s / 5 of 5 | – / – / – / **0 of 5** | 18 / 134k / 46 s / 5 of 5 | Bridge yes; mine far worse than 5 to 7 |
 
 Why the bridge failed: in every failed run it saved nothing and said why.
 
