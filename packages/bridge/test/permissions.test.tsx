@@ -1,5 +1,6 @@
 import { Accordion } from "@base-ui/react/accordion"
 import { Menu } from "@base-ui/react/menu"
+import { Dialog } from "@base-ui/react/dialog"
 import { Tabs } from "@base-ui/react/tabs"
 import { useState } from "react"
 import { escape, until } from "../src/dom"
@@ -87,6 +88,67 @@ test.each(["timeout", "abort"] as const)("%s releases the queue and aborts the a
   expect(await query).toMatchObject([{ label: "Next" }])
   expect((await second).ok).toBe(true)
   expect(callbacks).toHaveBeenCalledTimes(1)
+})
+
+// §8 requires another approval when the anchor changes; src/scan.ts:170 rejects the replacement at src/dispatch.ts:58.
+test.fails("asks again when a new anchor reclaims the approved field's ref", async () => {
+  const root = html('<section aria-label="Profile"><input aria-label="Name" value="Before"></section>')
+  const original = get(root, "input") as HTMLInputElement
+  const replacement = original.cloneNode() as HTMLInputElement
+  const written = vi.fn()
+  replacement.addEventListener("input", written)
+  const allow = vi.fn<Allow>(() => {
+    if (original.isConnected) original.replaceWith(replacement)
+    return true
+  })
+  const agent = createAgent({ allow })
+  const [{ ref }] = agent.snapshot()
+  const result = await agent.act({ steps: [{ ref, action: "setValue", args: ["After"] }] })
+  expect(agent.snapshot()).toMatchObject([{ ref, label: "Name" }])
+  expect(original.isConnected).toBe(false)
+  expect(replacement.isConnected).toBe(true)
+  expect({ requests: allow.mock.calls.map(([step]) => step.ref), ok: result.ok, writes: written.mock.calls.length })
+    .toEqual({ requests: [ref, ref], ok: true, writes: 1 })
+  expect(replacement.value).toBe("After")
+})
+
+test.each([["B", "A; B"], ["A", "A"]])("joins step confirmations with a chosen-item mark of %s", async (mark, confirm) => {
+  html(`<select aria-label="Choice" data-agent-confirm=" A ">
+    <option selected>Before</option><option data-agent-confirm="${mark}">After</option>
+  </select>`)
+  const allow = vi.fn<Allow>(() => true)
+  const result = await createAgent({ allow }).act({ steps: [{ ref: "Choice", action: "setValue", args: ["After"] }] })
+  expect(result.ok).toBe(true)
+  expect(allow).toHaveBeenCalledExactlyOnceWith(
+    { ref: "c1", component: "select", label: "Choice", action: "setValue", args: ["After"], confirm },
+    { signal: expect.any(AbortSignal) },
+  )
+})
+
+test("waits 300,000 ms by default for an approval to answer", async () => {
+  const root = html("<button>Run</button>")
+  const clicked = vi.fn()
+  get(root, "button").onclick = clicked
+  const allow = vi.fn<Allow>(() => new Promise<boolean>(() => {}))
+  const controller = new AbortController()
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+  try {
+    const finished = vi.fn()
+    const result = createAgent({ allow }).act({ steps: [{ ref: "Run", action: "press" }] }, { signal: controller.signal })
+    void result.then(finished)
+    expect(await until(() => allow.mock.calls.length > 0)).toBe(true)
+    const { signal } = allow.mock.calls[0][1]
+    await vi.advanceTimersByTimeAsync(299_999)
+    expect(signal.aborted).toBe(false)
+    expect(finished).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(signal.aborted).toBe(true)
+    expect((await result).error?.message).toContain("No answer to press on c1 in 300 seconds, so it didn't run.")
+    expect(clicked).not.toHaveBeenCalled()
+  } finally {
+    controller.abort()
+    vi.useRealTimers()
+  }
 })
 
 test("asks again for an explicit tab step after a person changes the displaced selection", async () => {
@@ -211,4 +273,206 @@ test("asks separately to enter two tablists that both have Settings", async () =
   ]))
   expect(allow.mock.calls.map(([step]) => [step.label, step.args])).toEqual([["A", ["Settings"]], ["B", ["Settings"]]])
   expect([...root.querySelectorAll("[aria-selected=true]")].map(el => el.textContent)).toEqual(["General", "General"])
+})
+
+test.each([
+  ["a synchronous refusal", "", (): boolean => false, "The app refused press on c1."],
+  ["an asynchronous refusal", ' data-agent-confirm="Before saving"', async (): Promise<boolean> => false, 'The person said no to "Before saving".'],
+  ["a thrown error", "", () => { throw new Error("Approval threw") }, "Approval threw"],
+  ["a rejected answer", "", async () => { throw new Error("Approval rejected") }, "Approval rejected"],
+] as const)("returns %s without dispatching the step", async (_name, mark, answer, expected) => {
+  const root = html(`<button${mark}>Save</button>`)
+  const clicked = vi.fn()
+  get(root, "button").onclick = clicked
+  const allow = vi.fn<Allow>(answer)
+  const result = await createAgent({ allow }).act({ steps: [{ ref: "Save", action: "press" }] })
+  expect(result).toMatchObject({ ok: false, error: { step: 0, message: expected }, steps: [] })
+  expect(allow).toHaveBeenCalledTimes(1)
+  expect(clicked).not.toHaveBeenCalled()
+  expect(currentAgentStep()).toBeUndefined()
+})
+
+test("passes no optional fields for an unnamed unmarked control and scopes attribution to the callback", async () => {
+  const clicked = vi.fn(currentAgentStep)
+  const later = vi.fn(currentAgentStep)
+  const duringApproval = vi.fn(currentAgentStep)
+  const root = html("<button style='width:32px;height:24px'></button>")
+  const button = get(root, "button")
+  button.onclick = async () => {
+    clicked()
+    await Promise.resolve()
+    later()
+  }
+  const allow = vi.fn<Allow>(async (_step, { signal }) => {
+    duringApproval()
+    expect(signal.aborted).toBe(false)
+    await Promise.resolve()
+    duringApproval()
+    expect(signal.aborted).toBe(false)
+    return true
+  })
+  const agent = createAgent({ allow })
+  expect(currentAgentStep()).toBeUndefined()
+  expect((await agent.act({ steps: [{ ref: agent.snapshot()[0].ref, action: "press" }] })).ok).toBe(true)
+  expect(allow.mock.calls[0][0]).toStrictEqual({ ref: "c1", component: "button", action: "press", args: [] })
+  expect(clicked.mock.results.map(call => call.value)).toEqual([allow.mock.calls[0][0]])
+  expect(duringApproval.mock.results.map(call => call.value)).toEqual([undefined, undefined])
+  expect(later.mock.results.map(call => call.value)).toEqual([undefined])
+  expect(currentAgentStep()).toBeUndefined()
+})
+
+test("asks again for an identical choice mounted on a new DOM node", async () => {
+  const root = html('<label>Theme <select><option>Light</option><option>Dark</option></select></label>')
+  const select = root.querySelector("select")!
+  const changed = vi.fn()
+  select.onchange = changed
+  const allow = vi.fn<Allow>(() => true).mockImplementationOnce(() => {
+    const option = select.options[1]
+    option.replaceWith(option.cloneNode(true))
+    return true
+  })
+  const result = await createAgent({ allow }).act({ steps: [{ ref: "Theme", action: "setValue", args: ["Dark"] }] })
+  expect(result.ok).toBe(true)
+  expect(allow.mock.calls.map(([step]) => step)).toEqual([
+    { ref: "c1", component: "select", label: "Theme", action: "setValue", args: ["Dark"] },
+    { ref: "c1", component: "select", label: "Theme", action: "setValue", args: ["Dark"] },
+  ])
+  expect(changed).toHaveBeenCalledTimes(1)
+  expect(select.value).toBe("Dark")
+})
+
+test("stops a step when the approval key keeps changing", async () => {
+  const root = html('<button data-agent-confirm="Revision 0">Save</button>')
+  const button = get(root, "button")
+  const clicked = vi.fn()
+  button.onclick = clicked
+  let revision = 0
+  const allow = vi.fn<Allow>(() => {
+    button.dataset.agentConfirm = `Revision ${++revision}`
+    return true
+  })
+  const result = await createAgent({ allow }).act({ steps: [{ ref: "Save", action: "press" }] })
+  expect(result.error).toEqual({ step: 0, message: "c1 kept changing while it was being approved." })
+  expect(allow.mock.calls.map(([step]) => step.confirm)).toEqual(["Revision 0", "Revision 1", "Revision 2"])
+  expect(clicked).not.toHaveBeenCalled()
+})
+
+test("asks again for the same action in a later step", async () => {
+  const root = html("<button>Save</button>")
+  const clicked = vi.fn()
+  get(root, "button").onclick = clicked
+  const allow = vi.fn<Allow>(() => true).mockReturnValueOnce(true).mockReturnValueOnce(false)
+  const step = { ref: "Save", action: "press" }
+  const result = await createAgent({ allow }).act({ steps: [step, step] })
+  expect(result.error).toEqual({ step: 1, message: "The app refused press on c1. The steps before this one stay done." })
+  expect(allow).toHaveBeenCalledTimes(2)
+  expect(clicked).toHaveBeenCalledTimes(1)
+})
+
+test("asks a person to press the named button when opening a marked menu without approval", async () => {
+  const opened = vi.fn()
+  mount(<Menu.Root onOpenChange={opened}><Menu.Trigger data-agent-confirm="Review first">Options</Menu.Trigger></Menu.Root>)
+  const result = await createAgent().act({ steps: [{ ref: "Options", action: "press", args: ["Remove"] }] })
+  expect(result.error).toEqual({ step: 0, message: 'Needs a person: "Review first". Ask them to press "Remove" themselves.' })
+  expect(opened).not.toHaveBeenCalled()
+})
+
+test("attributes menu opens, item clicks and Escape cleanup to the requested press", async () => {
+  const events: [string, AgentAction | undefined][] = []
+  mount(<Menu.Root onOpenChange={open => events.push([open ? "open" : "close", currentAgentStep()])}>
+    <Menu.Trigger>Options</Menu.Trigger>
+    <Menu.Portal><Menu.Positioner><Menu.Popup>
+      <Menu.Item style={{ padding: 8 }} onClick={() => events.push(["item", currentAgentStep()])}>Run</Menu.Item>
+    </Menu.Popup></Menu.Positioner></Menu.Portal>
+  </Menu.Root>)
+  const agent = createAgent()
+  expect((await agent.act({ steps: [{ ref: "Options", action: "press", args: ["Run"] }] })).ok).toBe(true)
+  expect(events.splice(0)).toEqual(["open", "item", "close"].map(event => [
+    event, { ref: "c1", component: "menu", label: "Options", action: "press", args: ["Run"] },
+  ]))
+  expect((await agent.act({ steps: [{ ref: "Options", action: "press", args: ["Missing"] }] })).ok).toBe(false)
+  expect(events).toEqual(["open", "close"].map(event => [
+    event, { ref: "c1", component: "menu", label: "Options", action: "press", args: ["Missing"] },
+  ]))
+  expect(document.querySelector("[role=menu]")).toBeNull()
+  expect(currentAgentStep()).toBeUndefined()
+})
+
+test("clears attribution even when a dispatched event throws", async () => {
+  const root = html('<input aria-label="Name"><button>Check</button>')
+  const field = root.querySelector("input")!
+  const within = vi.fn(currentAgentStep)
+  const outside = vi.fn(currentAgentStep)
+  field.dispatchEvent = () => {
+    within()
+    throw new Error("Input dispatch broke")
+  }
+  const check = get(root, "button")
+  check.onclick = outside
+  const result = await createAgent().act({ steps: [{ ref: "Name", action: "setValue", args: ["Next"] }] })
+  expect(result.error).toEqual({ step: 0, message: "Input dispatch broke" })
+  expect(within.mock.results[0].value).toEqual({
+    ref: "c1", component: "input", label: "Name", action: "setValue", args: ["Next"],
+  })
+  check.click()
+  expect(outside.mock.results[0].value).toBeUndefined()
+})
+
+test("attributes menu checkbox and radio changes to the press on their owner", async () => {
+  const changed = vi.fn((value: string | boolean) => [value, currentAgentStep()])
+  mount(<Menu.Root><Menu.Trigger>Options</Menu.Trigger>
+    <Menu.Portal><Menu.Positioner><Menu.Popup>
+      <Menu.CheckboxItem style={{ padding: 8 }} closeOnClick={false} onCheckedChange={changed}>Flag</Menu.CheckboxItem>
+      <Menu.RadioGroup defaultValue="one" onValueChange={changed}>
+        <Menu.RadioItem value="one">One</Menu.RadioItem><Menu.RadioItem closeOnClick={false} style={{ padding: 8 }} value="two">Two</Menu.RadioItem>
+      </Menu.RadioGroup>
+    </Menu.Popup></Menu.Positioner></Menu.Portal>
+  </Menu.Root>)
+  const result = await createAgent().act({ steps: [
+    { ref: "Options", action: "press", args: ["Flag"] }, { ref: "Options", action: "press", args: ["Two"] },
+  ] })
+  escape(get(document, "[role=menu]"))
+  expect(await until(() => !document.querySelector("[role=menu]"))).toBe(true)
+  expect(result.error).toBeUndefined()
+  expect(changed.mock.results.map(call => call.value)).toEqual([
+    [true, { ref: "c1", component: "menu", label: "Options", action: "press", args: ["Flag"] }],
+    ["two", { ref: "c1", component: "menu", label: "Options", action: "press", args: ["Two"] }],
+  ])
+})
+
+test("attributes dialog open and Escape callbacks to the requested steps", async () => {
+  const changed = vi.fn((open: boolean) => [open, currentAgentStep()])
+  mount(<Dialog.Root onOpenChange={changed}>
+    <Dialog.Trigger>Open Details</Dialog.Trigger>
+    <Dialog.Portal><Dialog.Popup style={{ position: "fixed", left: 140, top: 90, padding: 20 }}>
+      <Dialog.Title>Details</Dialog.Title><Dialog.Close>Close</Dialog.Close>
+    </Dialog.Popup></Dialog.Portal>
+  </Dialog.Root>)
+  const agent = createAgent()
+  expect((await agent.act({ steps: [
+    { ref: "Open Details", action: "setOpen", args: [true] },
+    { ref: "Details", action: "setOpen", args: [false] },
+  ] })).ok).toBe(true)
+  expect(changed.mock.results.map(call => call.value)).toEqual([
+    [true, { ref: "c1", component: "dialog", label: "Open Details", action: "setOpen", args: [true] }],
+    [false, { ref: "c1", component: "dialog", label: "Details", action: "setOpen", args: [false] }],
+  ])
+  expect(document.querySelector("[role=dialog]")).toBeNull()
+})
+
+test.each([
+  ["select", '<label>Choice <select><option selected data-agent-confirm="Leave Old">Old</option><option>New</option></select></label>'],
+  ["radio", '<fieldset><legend>Choice</legend><label>Old <input type="radio" name="choice" value="old" checked data-agent-confirm="Leave Old"></label><label>New <input type="radio" name="choice" value="new"></label></fieldset>'],
+] as const)("includes the selected %s item's confirmation before replacing it", async (component, markup) => {
+  const root = html(markup)
+  const changed = vi.fn()
+  root.addEventListener("change", changed)
+  const allow = vi.fn<Allow>(() => false)
+  const result = await createAgent({ allow }).act({ steps: [{ ref: "Choice", action: "setValue", args: ["New"] }] })
+  expect(allow).toHaveBeenCalledExactlyOnceWith(
+    { ref: "c1", component, label: "Choice", action: "setValue", args: ["New"], confirm: "Leave Old" },
+    { signal: expect.any(AbortSignal) },
+  )
+  expect(result.error).toEqual({ step: 0, message: 'The person said no to "Leave Old".' })
+  expect(changed).not.toHaveBeenCalled()
 })

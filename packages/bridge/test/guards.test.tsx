@@ -22,13 +22,14 @@ const confirmClosed = async (selector: string) => expect(await until(() => ![...
 
 test.each(["disabled", "readonly"] as const)("refuses %s native controls with zero callbacks", async attr => {
   const cases = [
-    { el: "<input>", action: "setValue", arg: "new" },
-    { el: "<textarea></textarea>", action: "setValue", arg: "new" },
-    { el: "<select><option>Old</option><option>New</option></select>", action: "setValue", arg: "New" },
-    { el: '<input type="checkbox">', action: "setChecked", arg: true },
-    { el: '<input type="radio" name="guard" value="new">', action: "setValue", arg: "new" },
+    { markup: "<label>Control 0 <input></label>", action: "setValue", arg: "new", error: "input c1 takes no setValue now. It takes: nothing." },
+    { markup: "<label>Control 1 <textarea></textarea></label>", action: "setValue", arg: "new", error: "textarea c2 takes no setValue now. It takes: nothing." },
+    { markup: "<label>Control 2 <select><option>Old</option><option>New</option></select></label>", action: "setValue", arg: "New", error: "select c3 takes no setValue now. It takes: nothing." },
+    { markup: '<label>Control 3 <input type="checkbox"></label>', action: "setChecked", arg: true, error: "checkbox c4 takes no setChecked now. It takes: nothing." },
+    { markup: '<fieldset><legend>Control 4</legend><label>New <input type="radio" name="guard" value="new"></label></fieldset>',
+      action: "setValue", arg: "new", error: '"New" in Control 4 (c5) is disabled now.' },
   ]
-  const root = html(cases.map(({ el }, i) => `<label>Control ${i} ${el}</label>`).join(""))
+  const root = html(cases.map(({ markup }) => markup).join(""))
   const callbacks = vi.fn()
   for (const control of root.querySelectorAll("input,textarea,select")) {
     control.setAttribute(attr, "")
@@ -37,7 +38,9 @@ test.each(["disabled", "readonly"] as const)("refuses %s native controls with ze
     control.addEventListener("click", callbacks)
   }
   const agent = createAgent()
-  for (const [i, { action, arg }] of cases.entries()) expect((await run(agent, `Control ${i}`, action, arg)).ok).toBe(false)
+  for (const [i, { action, arg, error }] of cases.entries()) {
+    expect(await run(agent, `Control ${i}`, action, arg)).toMatchObject({ ok: false, error: { message: error } })
+  }
   expect(callbacks).not.toHaveBeenCalled()
 })
 
@@ -56,19 +59,27 @@ test.each(["disabled", "data-readonly"] as const)("refuses %s switch, Select and
   get(root, "[role=combobox]").setAttribute(attr, "")
   get(root, '[role=tab]:last-child').setAttribute(attr, "")
   const agent = createAgent()
-  expect((await run(agent, "Toggle", "setChecked", true)).ok).toBe(false)
-  expect((await run(agent, "Country", "setValue", "Germany")).ok).toBe(false)
-  expect((await run(agent, "Sections", "setValue", "Two")).ok).toBe(false)
+  expect(await run(agent, "Toggle", "setChecked", true)).toMatchObject({
+    ok: false, error: { message: "switch c1 takes no setChecked now. It takes: nothing." },
+  })
+  expect(await run(agent, "Country", "setValue", "Germany")).toMatchObject({
+    ok: false, error: { message: "select c2 takes no setValue now. It takes: nothing." },
+  })
+  expect(await run(agent, "Sections", "setValue", "Two")).toMatchObject({
+    ok: false, error: { message: '"Two" in Sections (c3) is disabled now.' },
+  })
   expect(changed).not.toHaveBeenCalled()
 })
 
-test("refuses a CSS-hidden button and zero-size target", async () => {
+test("omits a display-none button and refuses a listed zero-size button", async () => {
   const root = html('<button style="display:none">Hidden</button><button style="width:0;height:0;padding:0;border:0">Empty</button>')
   const click = vi.fn()
   for (const button of root.querySelectorAll("button")) button.onclick = click
   const agent = createAgent()
-  expect((await run(agent, "Hidden", "press")).ok).toBe(false)
-  expect((await run(agent, "Empty", "press")).ok).toBe(false)
+  expect(await run(agent, "Hidden", "press")).toMatchObject({
+    ok: false, error: { message: 'No component "Hidden" on the page. Its labels: Empty.' },
+  })
+  expect(await run(agent, "Empty", "press")).toMatchObject({ ok: false, error: { message: "c1 isn't available to agents now." } })
   expect(click).not.toHaveBeenCalled()
 })
 
@@ -357,11 +368,20 @@ test("refuses ambiguous portal ownership", () => {
   expect(JSON.stringify(createAgent().snapshot())).not.toMatch(/Private|CANARY/)
 })
 
-test("does not open a hidden nested Select from query", async () => {
-  mount(<Modal trigger={false}><div data-agent-hidden><Select.Root><Select.Trigger aria-label="Ignored" /></Select.Root></div></Modal>)
+test("omits a hidden nested Select and its items from a closed query", async () => {
+  const opened = vi.fn()
+  const root = mount(<Modal trigger={false}><div data-agent-hidden>
+    {Country({ defaultOpen: true, onOpenChange: opened }, { label: "Ignored" })}
+  </div></Modal>)
+  expect(await until(() => !!document.querySelector('[role=option]'))).toBe(true)
+  expect(get(document, '[role=option]').textContent).toBe("United States")
   const agent = createAgent()
-  expect(JSON.stringify(await agent.query({ closed: true }))).not.toContain("Ignored")
+  expect(JSON.stringify(await agent.query({ closed: true }))).not.toMatch(/Ignored|United States|Germany/)
+  expect(opened).not.toHaveBeenCalled()
+  escape(get(document, "[role=listbox]"))
+  await confirmClosed("[role=listbox]")
   expect((await run(agent, "Details", "press", "Close")).ok).toBe(true)
+  expect(root.querySelector("[role=combobox]")).toBeNull()
 })
 
 test("redacts a private check state and a privately labelled native option", async () => {

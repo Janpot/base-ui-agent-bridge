@@ -2,11 +2,73 @@ import { expect, test, vi } from "vitest"
 import { Menu } from "@base-ui/react/menu"
 import { Tabs } from "@base-ui/react/tabs"
 import { createAgent } from "../src"
-import { until } from "../src/dom"
+import { frames, until } from "../src/dom"
+import { find } from "../src/find"
+import { Scanner } from "../src/scan"
 import { benchmark } from "./fixtures/benchmark"
 import { get, html, mount } from "./fixtures/dom"
 
 vi.mock("react-dom/client", { spy: true })
+
+test("does not retry a first-step target that arrives after initial settling", async () => {
+  const root = html("<button>Existing</button>")
+  const clicked = vi.fn()
+  const arrived = (async () => {
+    for (let pair = 0; pair < 8; pair++) await frames()
+    const button = document.createElement("button")
+    button.textContent = "Continue"
+    button.onclick = clicked
+    root.append(button)
+  })()
+  const result = await createAgent().act({ steps: [{ ref: "Continue", action: "press" }] })
+  const presentAtReturn = root.querySelectorAll("button").length
+  await arrived
+  expect(result.error).toEqual({ step: 0, message: 'No component "Continue" on the page. Its labels: Existing.' })
+  expect(result.steps).toEqual([])
+  expect(presentAtReturn).toBe(1)
+  expect(get(root, "button:last-child").textContent).toBe("Continue")
+  expect(clicked).not.toHaveBeenCalled()
+})
+
+test.each([150, 900])("retries after dispatch within 500 ms when a target arrives after %s ms", async delay => {
+  const root = html("<button>Start</button>")
+  const clicked = vi.fn()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let active = true
+  const arrived = new Promise<void>(resolve => {
+    get(root, "button").onclick = async () => {
+      const elapsed = new Promise<void>(done => { timer = setTimeout(done, delay) })
+      // Outlast the quiet waits even if frames arrive slowly.
+      for (let pair = 0; pair < 7 && active; pair++) await frames()
+      await elapsed
+      if (!active) return
+      const button = document.createElement("button")
+      button.textContent = "Continue"
+      button.onclick = clicked
+      root.append(button)
+      resolve()
+    }
+  })
+  try {
+    const result = await createAgent().act({ steps: [
+      { ref: "Start", action: "press" }, { ref: "Continue", action: "press" },
+    ] })
+    if (delay === 150) {
+      expect(result.error).toBeUndefined()
+      expect(result.steps[1]).toEqual({ step: 1, ref: "c2", result: 'Pressed "Continue".' })
+      expect(clicked).toHaveBeenCalledTimes(1)
+    } else {
+      expect(result.error).toEqual({ step: 1,
+        message: 'No component "Continue" on the page. Its labels: Start. The steps before this one stay done.' })
+      await arrived
+      expect(get(root, "button:last-child").textContent).toBe("Continue")
+      expect(clicked).not.toHaveBeenCalled()
+    }
+  } finally {
+    active = false
+    clearTimeout(timer)
+  }
+})
 
 test("matches contiguous whole words and folds case and accents", async () => {
   const root = html("<button>Pay Łódź invoice</button><button>Unpaid</button>")
@@ -26,6 +88,15 @@ test("reports both refs on a label collision and uses action capability to break
   root.innerHTML = '<button>Admin</button><label>Admin<input type="checkbox"></label>'
   expect((await agent.act({ steps: [{ ref: "Admin", action: "setChecked", args: [true] }] })).ok).toBe(true)
   expect((get(root, "input") as HTMLInputElement).checked).toBe(true)
+})
+
+test("resolves a tie to a button when it is the sole trigger of the other candidates", () => {
+  html('<button>Actions</button><button aria-haspopup="menu">Actions</button><button aria-haspopup="dialog">Actions</button>')
+  const [button, menu, dialog] = new Scanner().scan()
+  // The scanner claims each trigger once, so supply the shared trigger to the resolver directly.
+  const tied = [menu, dialog].map(entry => ({ ...entry, found: { ...entry.found, trigger: button.found.anchor } }))
+  expect(find([...tied, button], "Actions", "press")).toBe(button)
+  expect(() => find([tied[0], dialog, button], "Actions", "press")).toThrow('"Actions" names 3 components')
 })
 
 function menu(items: { label: string; call: () => void }[]) {
@@ -120,4 +191,196 @@ test("queries whole words in rows and substrings in list items", async () => {
   const agent = createAgent()
   expect(await agent.query({ text: "Jane" })).toMatchObject([{ component: "select", items: [{ label: "Janet Doe" }] }])
   expect(await agent.query({ text: "Janet" })).toMatchObject([{ component: "button" }, { component: "select" }])
+})
+
+test.each([
+  {
+    rule: "a live ref beats an identical label",
+    markup: '<button>First</button><button>c1</button>',
+    ref: "c1", winner: "c1", action: "press", args: [],
+  },
+  {
+    rule: "a folded label beats an item label",
+    markup: '<button>Résumé</button><select aria-label="Format"><option>Plain</option><option>Resume</option></select>',
+    ref: "RESUME", winner: "c1", action: "setValue", args: ["Résumé"],
+  },
+  {
+    rule: "a label joined to its row beats an item label",
+    markup: '<ul><li>Jamie Doe <button>Actions</button></li></ul><select><option>Actions Jamie</option></select>',
+    ref: " Actions  Jamie ", winner: "c1", action: "press", args: [],
+  },
+  {
+    rule: "an item label beats a component kind",
+    markup: '<select aria-label="Destination"><option>Home</option><option>Input</option></select><input aria-label="Search">',
+    ref: "INPUT", winner: "c1", action: "setValue", args: ["Input"],
+  },
+  {
+    rule: "an exact kind finds an alert dialog",
+    markup: '<div role="alertdialog" aria-label="Warning"><button>Dismiss</button></div>',
+    ref: "alert-dialog", winner: "c1", action: "press", args: ["Dismiss"],
+  },
+  {
+    rule: "a folded kind suffix finds an alert dialog",
+    markup: '<div role="alertdialog" aria-label="Warning"><button>Dismiss</button></div>',
+    ref: "DIALOG", winner: "c1", action: "press", args: ["Dismiss"],
+  },
+  {
+    rule: "a whitespace split finds an exact name in a live section",
+    markup: '<section aria-label="Account Billing"><button>Renew</button></section><button>Renew</button>',
+    ref: "Billing Renew", winner: "c1", action: "press", args: [],
+  },
+  {
+    rule: "a direct live label beats a matching whitespace split",
+    markup: '<section aria-label="Billing"><button>Renew</button></section><button>Billing Renew</button>',
+    ref: "Billing Renew", winner: "c2", action: "press", args: [],
+  },
+  {
+    rule: "an earlier successful whitespace split wins",
+    markup: '<section aria-label="Account"><button>Billing Renew</button></section><section aria-label="Account Billing"><button>Renew</button></section>',
+    ref: "Account Billing Renew", winner: "c1", action: "press", args: [],
+  },
+  {
+    rule: "a literal folded label beats a scoped match",
+    markup: '<button>Bílling &gt; Renew</button><section aria-label="Billing"><button>Renew</button></section>',
+    ref: "BILLING > Renew", winner: "c1", action: "press", args: [],
+  },
+  {
+    rule: "nested live sections beat the inside of a matching component",
+    markup: '<section aria-label="Account"><section aria-label="Billing"><input aria-label="Search"></section></section>' +
+      '<div role="dialog" aria-label="Billing Account details"><input aria-label="Search"></div>',
+    ref: "Billing Account > Search", winner: "c1", action: "setValue", args: ["Found"],
+  },
+  {
+    rule: "a scoped name uses the last delimiter",
+    markup: '<section aria-label="Account"><section aria-label="Billing"><button>Renew</button></section></section>',
+    ref: "Account > Billing > Renew", winner: "c1", action: "press", args: [],
+  },
+  {
+    rule: "a scope can name an owner by its label words",
+    markup: '<input aria-label="Search"><div role="dialog" aria-label="Invoice details"><input aria-label="Search"></div>',
+    ref: "Invoice > Search", winner: "c3", action: "setValue", args: ["Found"],
+  },
+  {
+    rule: "a scope can name an owner by its kind",
+    markup: '<input aria-label="Search"><div role="dialog" aria-label="Invoice details"><input aria-label="Search"></div>',
+    ref: "dialog > Search", winner: "c3", action: "setValue", args: ["Found"],
+  },
+  {
+    rule: "a unique exact label wins among matches in the same row",
+    markup: '<ul><li>Remove <button>Archive</button><button>Remove</button></li></ul>',
+    ref: "Remove", winner: "c2", action: "press", args: [],
+  },
+  {
+    rule: "own trigger text breaks a press tie",
+    markup: '<button aria-label="Actions">Archive selected</button><button aria-label="Actions">Remove selected</button>',
+    ref: "Actions", winner: "c2", action: "press", args: ["Remove"],
+  },
+  {
+    rule: "an open popup wins when none of the labels match exactly",
+    markup: '<button>Advanced Actions</button><button aria-haspopup="menu" aria-controls="actions">Other Actions</button>' +
+      '<div role="menu" id="actions"><button role="menuitem">Choose</button></div>',
+    ref: "Actions", winner: "c2", action: "press", args: ["Choose"],
+  },
+  {
+    rule: "an open popup wins when all of the labels match exactly",
+    markup: '<button>Actions</button><button aria-haspopup="menu" aria-controls="actions">Actions</button>' +
+      '<div role="menu" id="actions"><button role="menuitem">Choose</button></div>',
+    ref: "Actions", winner: "c2", action: "press", args: ["Choose"],
+  },
+  {
+    rule: "action capability wins before the open-popup preference",
+    markup: '<label>Actions<input type="checkbox"></label><button aria-haspopup="menu" aria-controls="actions">Actions</button>' +
+      '<div role="menu" id="actions"><button role="menuitem">Choose</button></div>',
+    ref: "Actions", winner: "c1", action: "setChecked", args: [true],
+  },
+])("$rule", async ({ markup, ref, winner, action, args }) => {
+  html(markup)
+  const result = await createAgent().act({ steps: [{ ref, action, args }] })
+  expect(result.error).toBeUndefined()
+  expect(result.steps).toMatchObject([{ step: 0, ref: winner }])
+})
+
+test("keeps all equally named candidates when none takes the action", async () => {
+  html('<section aria-label="Billing"><button>Save</button></section>' +
+    '<section aria-label="Account"><button>Save</button></section><button>Save draft</button>')
+  const result = await createAgent().act({ steps: [{ ref: "Save", action: "setChecked", args: [true] }] })
+  expect(result.error).toEqual({ step: 0, message:
+    '"Save" names 3 components: c1 Billing > Save, c2 Account > Save, c3 Save draft. ' +
+    'Use a ref, or put its section first, like "Billing > Save". A page tells them apart with a word in one label the other lacks, like a verb or the row\'s name.',
+  })
+})
+
+test("leaves a tie when only one of the open and closed candidates has the exact label", async () => {
+  html('<button>Actions</button><button aria-haspopup="menu" aria-controls="actions">More Actions</button>' +
+    '<div role="menu" id="actions"><button role="menuitem">Choose</button></div>')
+  const result = await createAgent().act({ steps: [{ ref: "Actions", action: "press", args: ["Choose"] }] })
+  expect(result.error).toEqual({ step: 0, message:
+    '"Actions" names 2 components: c1 Actions, c2 More Actions. Use a ref. ' +
+    'A page tells them apart with a word in one label the other lacks, like a verb or the row\'s name.',
+  })
+})
+
+test.each([
+  ["the name is only a word in a label", '<section aria-label="Billing"><button>Auto Renew</button></section>', "Billing Renew",
+    'No component "Billing Renew" on the page. Its labels: Auto Renew.'],
+  ["the scoped string is only the name of an item", '<select aria-label="Country"><option>Billing &gt; Renew</option></select>', "Billing > Renew",
+    'No "Renew" in a section or tab named like "Billing".'],
+  ["the scope matches no section or owner", '<section aria-label="General"><button>Renew</button></section>', "Billing > Renew",
+    'No "Renew" in a section or tab named like "Billing".'],
+  ["the fallback button only matches by whole words", '<button aria-haspopup="menu" aria-controls="actions">Actions</button>' +
+    '<div role="menu" id="actions"><button role="menuitem">Remove member</button></div>', "Remove",
+    'No component "Remove" on the page. Its labels: Actions.'],
+  ["two open owners have the exact button", '<button aria-haspopup="menu" aria-controls="first">First</button>' +
+    '<div role="menu" id="first"><button role="menuitem">Remove</button></div>' +
+    '<button aria-haspopup="menu" aria-controls="second">Second</button>' +
+    '<div role="menu" id="second"><button role="menuitem">Remove</button></div>', "Remove",
+    'No component "Remove" on the page. Its labels: First, Second.'],
+] as const)("misses when %s", async (_, markup, ref, message) => {
+  html(markup)
+  const result = await createAgent().act({ steps: [{ ref, action: "press" }] })
+  expect(result.error).toEqual({ step: 0, message })
+})
+
+test("excludes an outer owner when its open menu contains an open dialog", async () => {
+  const outer = vi.fn()
+  const inner = vi.fn()
+  const root = html('<button aria-haspopup="menu" aria-controls="actions">Actions</button>' +
+    '<div role="menu" id="actions"><button role="menuitem">Close</button>' +
+    '<div role="dialog" aria-label="Details"><button>Close</button></div></div>')
+  const menu = get(root, "[role=menu]")
+  get(menu, "[role=menuitem]").onclick = outer
+  get(menu, "[role=dialog] button").onclick = () => { inner(); menu.remove() }
+  const result = await createAgent().act({ steps: [{ ref: "Close", action: "press" }] })
+  expect(result.error).toBeUndefined()
+  expect(inner).toHaveBeenCalledTimes(1)
+  expect(outer).not.toHaveBeenCalled()
+})
+
+test("retries a late scoped component and reports it gone if the press removes it", async () => {
+  const root = html('<button>Start</button><section aria-label="Billing"></section>')
+  const start = get(root, "button")
+  const scope = get(root, "section")
+  const click = vi.fn()
+  start.onclick = async () => {
+    for (let pair = 0; pair < 8; pair++) await frames()
+    const button = document.createElement("button")
+    button.textContent = "Continue"
+    button.onclick = () => { click(); button.remove() }
+    scope.append(button)
+  }
+  const result = await createAgent().act({ steps: [
+    { ref: "Start", action: "press" },
+    { ref: "Billing > Continue", action: "press" },
+  ] })
+  expect(result.steps).toEqual([
+    { step: 0, ref: "c1", result: 'Pressed "Start".' },
+    { step: 1, ref: "c2", result: 'Pressed "Continue".', gone: ["c2 Continue"] },
+  ])
+  expect(click).toHaveBeenCalledTimes(1)
+})
+
+test("does not resolve a private item as a public component label", async () => {
+  html('<select aria-label="Plan" data-agent-secret><option>CANARY-ITEM</option></select>')
+  const result = await createAgent().act({ steps: [{ ref: "CANARY-ITEM", action: "expect", args: [true] }] })
+  expect(result.error).toEqual({ step: 0, message: 'No component "CANARY-ITEM" on the page. Its labels: Plan.' })
 })
