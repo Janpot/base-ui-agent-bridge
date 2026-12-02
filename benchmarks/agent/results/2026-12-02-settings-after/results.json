@@ -1,0 +1,224 @@
+{
+  "framework": "react",
+  "model": "sonnet",
+  "rounds": [
+    [
+      {
+        "library": "Base UI",
+        "tools": "browser",
+        "calls": 19,
+        "chars": 46078,
+        "seconds": 43.739,
+        "tokens": 229990,
+        "cost": 0.1075418,
+        "correct": true,
+        "message": "Succeeded, with one caveat: after clicking Save, the page showed no confirmation message, so I can't confirm the save went through.\n\nI made 19 tool calls. Before saving, I checked each setting in the app:\n- The project name is Atlas.\n- Visibility is Internal.\n- Priya Shah is an admin.\n- Tom Becker is removed, after I confirmed the dialog.\n- Email notifications have Deploy failures on and Weekly digest off. Slack is unchanged.\n\nTwo things went wrong:\n- One click failed with a timeout because the element refs had changed after the removal. I took a fresh snapshot and retried.\n- I made the Email switch changes in one Bash call, which broke the rule of one tool per call.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk",
+        "tools": "browser",
+        "calls": 17,
+        "chars": 41339,
+        "seconds": 43.185,
+        "tokens": 271730,
+        "cost": 0.1378799,
+        "correct": true,
+        "message": "I made all the changes and clicked Save settings, but the app showed no saved or success message. I'm treating it as saved, though I can't confirm that.\n\nI made 19 tool calls, including `done`. One command was refused because I added a pipe, so I reran it without the pipe, and that rerun is counted. Before saving I confirmed these values:\n- **General:** the project name is Atlas and the visibility is Internal.\n- **Members:** Priya Shah shows as Admin, and Tom Becker is gone from the list after I confirmed the removal.\n- **Email notifications:** Deploy failures is on and Weekly digest is off. I left Slack alone.\n\nThe Notifications tab and the member list were not reopened after saving.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk",
+        "tools": "agent",
+        "calls": 2,
+        "chars": 2235,
+        "seconds": 9.887,
+        "tokens": 16109,
+        "cost": 0.017229799999999997,
+        "correct": true,
+        "message": "Succeeded, using 2 tool calls: one `act` that did every step and the save, then `done`.\n\nThe `act` call reported these changes:\n- **Name:** the project is now Atlas.\n- **Visibility:** set to Internal.\n- **Priya Shah:** now an admin.\n- **Tom Becker:** removed after I confirmed the dialog.\n- **Email notifications:** Deploy failures is on and Weekly digest is off.\n- **Slack notifications:** unchanged.\n- **Save:** Save settings was pressed.\n\nI didn't take a separate snapshot after saving. The `act` output showed the new values, but it didn't show a save confirmation message. Nothing went wrong.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI",
+        "tools": "agent",
+        "calls": 2,
+        "chars": 2071,
+        "seconds": 10.542,
+        "tokens": 16000,
+        "cost": 0.0167173,
+        "correct": true,
+        "message": "Succeeded, with 2 tool calls: one `act` call that made every change and saved, and one `done` call.\n\nThe `act` result showed these values after the changes:\n- Project name is Atlas.\n- Visibility is Internal.\n- Priya Shah's row reads \"Admin\".\n- Tom Becker's removal went through after I confirmed the dialog.\n- Deploy failures is on and Weekly digest is off.\n\nI didn't run a separate check before saving, and I didn't re-read the page after the save press. Nothing went wrong, and I didn't touch the Slack notifications.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI",
+        "tools": "browser",
+        "calls": 17,
+        "chars": 41002,
+        "seconds": 39.292,
+        "tokens": 247443,
+        "cost": 0.15402369999999999,
+        "correct": true,
+        "message": "Succeeded, with one caveat: the app showed no save confirmation, so I can't confirm the save went through. I made 18 tool calls before `done`.\n\nBefore saving, I checked each setting in the app:\n- The project name is Atlas.\n- Visibility is Internal.\n- Priya Shah is an admin.\n- Tom Becker is gone from the member list. I confirmed the removal dialog.\n- Email notifications have Deploy failures on and Weekly digest off. I didn't open the Slack section.\n\nAfter I clicked Save settings, the General tab still showed Atlas and Internal.\n\nThe only snag was that I tried a piped `grep` to shorten the output. The harness rejected it, so I reran the command without it.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk",
+        "tools": "browser",
+        "calls": 17,
+        "chars": 41339,
+        "seconds": 36.373,
+        "tokens": 233218,
+        "cost": 0.14412060000000002,
+        "correct": true,
+        "message": "Succeeded, with 17 tool calls including `done`. I checked each value before saving: project name Atlas, visibility Internal, Priya Shah admin, Tom Becker gone, Deploy failures on, Weekly digest off. I didn't touch Slack. The save click showed no confirmation message, so I can't confirm the save from the page. Nothing else went wrong.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk",
+        "tools": "agent",
+        "calls": 2,
+        "chars": 2235,
+        "seconds": 9.898,
+        "tokens": 16066,
+        "cost": 0.025952799999999998,
+        "correct": true,
+        "message": "Succeeded, with 2 tool calls: one `act` and one `done`.\n\nThe single `act` call did every step and pressed Save, and it reported no failures. Its output showed:\n- The project name is Atlas and visibility is Internal.\n- Priya Shah's row reads Admin.\n- Tom Becker's row is gone after I confirmed the removal.\n- Email notifications has Deploy failures on and Weekly digest off.\n- The Slack notifications were not changed.\n\nI didn't run a separate check afterwards, and I didn't see a save confirmation message. Nothing was hard.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI",
+        "tools": "agent",
+        "calls": 2,
+        "chars": 2071,
+        "seconds": 10.76,
+        "tokens": 15971,
+        "cost": 0.025449799999999998,
+        "correct": true,
+        "message": "Succeeded, using 2 tool calls: one `act` and one `done`.\n\nThe single `act` call renamed the project to Atlas, set visibility to Internal, and made Priya Shah an admin. It also removed Tom Becker (confirmed in the dialog), turned on Deploy failures, turned off Weekly digest, and saved. The returned values showed each change in place. I didn't change the Slack notifications.\n\nNothing went wrong. I did not re-check the saved state after pressing Save.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI",
+        "tools": "browser",
+        "calls": 17,
+        "chars": 41002,
+        "seconds": 37.064,
+        "tokens": 231046,
+        "cost": 0.14903880000000003,
+        "correct": true,
+        "message": "Succeeded, as far as I could tell. I made 17 tool calls in total, including `done`.\n\nI made all the changes and checked them before saving:\n- The project is named Atlas and its visibility is Internal.\n- Priya Shah is an admin.\n- Tom Becker is removed, after I confirmed the dialog.\n- In Email notifications, Deploy failures is on and Weekly digest is off. I didn't touch Slack.\n\nI clicked Save settings once. The page showed no confirmation message after the save. Atlas and Internal were still showing afterward, and I didn't recheck the other tabs. The Email notification section was collapsed at first and had to be expanded.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk",
+        "tools": "browser",
+        "calls": 16,
+        "chars": 41050,
+        "seconds": 35.425,
+        "tokens": 168845,
+        "cost": 0.11748690000000002,
+        "correct": true,
+        "message": "Succeeded, with one caveat: the app showed no save confirmation. I made 17 tool calls, not counting `done`.\n\n- **Changes made:** I renamed the project to Atlas and set visibility to Internal. Priya Shah is now an admin, and I removed Tom Becker after confirming the dialog. In Email notifications, Deploy failures is on and Weekly digest is off. I didn't touch Slack.\n- **Checked before saving:** I confirmed the Atlas and Internal values on the General tab right after setting them, and I didn't re-open that tab before saving. I saw Priya as Admin and Tom gone from the member list. I saw both email switches in their new states.\n- **Save:** After I clicked Save settings, the page showed no message, so I can't confirm the save went through.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk",
+        "tools": "agent",
+        "calls": 2,
+        "chars": 2235,
+        "seconds": 9.302,
+        "tokens": 16078,
+        "cost": 0.0228598,
+        "correct": true,
+        "message": "Succeeded, as far as I can tell. I made 2 tool calls: one `act` that did every step and saved, then `done`.\n\nThe `act` reported each change as applied:\n- The project is named Atlas.\n- Visibility is Internal.\n- Priya Shah shows as Admin.\n- Tom Becker was removed after I confirmed the dialog.\n- Email Deploy failures is on and Weekly digest is off.\n- The Slack settings were left alone.\n\nI didn't run a separate check after saving. The `act` returned no error, but I didn't confirm the save from the page.\n\nNothing went wrong.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI",
+        "tools": "agent",
+        "calls": 2,
+        "chars": 2071,
+        "seconds": 10.519,
+        "tokens": 15961,
+        "cost": 0.022312900000000004,
+        "correct": true,
+        "message": "Succeeded. I made 2 tool calls: one `act` that did all the steps and saved, and `done`.\n\nThe `act` returned no errors. Its output showed the name as Atlas, visibility as Internal, Deploy failures on and Weekly digest off. Priya Shah's row showed Admin, and Tom Becker's removal dialog closed after I confirmed. I didn't re-read the page after saving, so I haven't confirmed that the save went through.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ]
+  ],
+  "medians": [
+    {
+      "library": "Base UI",
+      "tools": "browser",
+      "calls": 17,
+      "chars": 41002,
+      "seconds": 39.292,
+      "tokens": 231046,
+      "cost": 0.14903880000000003,
+      "correct": "3/3"
+    },
+    {
+      "library": "ui-sdk",
+      "tools": "browser",
+      "calls": 17,
+      "chars": 41339,
+      "seconds": 36.373,
+      "tokens": 233218,
+      "cost": 0.1378799,
+      "correct": "3/3"
+    },
+    {
+      "library": "ui-sdk",
+      "tools": "agent",
+      "calls": 2,
+      "chars": 2235,
+      "seconds": 9.887,
+      "tokens": 16078,
+      "cost": 0.0228598,
+      "correct": "3/3"
+    },
+    {
+      "library": "Base UI",
+      "tools": "agent",
+      "calls": 2,
+      "chars": 2071,
+      "seconds": 10.542,
+      "tokens": 15971,
+      "cost": 0.022312900000000004,
+      "correct": "3/3"
+    }
+  ],
+  "commit": "d951b33cc20aa298bc5b644a0a52ace4eaa086b1",
+  "dirty": false
+}

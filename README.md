@@ -4,7 +4,7 @@ An agent bridge for [Base UI](https://base-ui.com): `snapshot`, `query` and `act
 
 It is modelled on the agent bridge in [UI SDK](https://github.com/vercel-labs/ui) and aims to work the same way, on unmodified Base UI components.
 
-**Status: experimental and unpublished.** The MVP implements revision 4 of the plan, which applies the changes requested in the third review round. No review round approved the plan, and revision 4 has not been reviewed. See the [MVP limits](docs/spec.md#15-maturity-known-limitations-and-open-questions).
+**Status: experimental and unpublished.** The first version implemented revision 4 of the plan, which no review round approved. Since then it has been tested on ten real sites and changed in response, with three rounds of independent review of those changes. See the [known limits](docs/spec.md#15-maturity-known-limitations-and-open-questions).
 
 ## You don't need UI SDK to give agents these tools
 
@@ -14,7 +14,7 @@ UI SDK ships those tools inside its own component library. They read a registry 
 
 This repo tests whether the component library is the part that matters. On the task we measured, it is not. If your app is built on Base UI, you can keep it and add the bridge.
 
-**The agent sees the same tools.** The three tools have the same names and input schemas as UI SDK's, and the `act` description is the same text. In the benchmark the model wrote the same eight-step call for both bridges; in one round of three, one step used a different action name that both accept.
+**The agent sees the same tools.** The three tools have the same names and input schemas as UI SDK's. Their descriptions are UI SDK's text with a few sentences changed where this bridge behaves differently; the [spec](docs/spec.md#22-tool-definitions) lists each one. In the benchmark the model wrote the same eight-step call for both bridges; in one round of three, one step used a different action name that both accept.
 
 **The agent does the same work.** On either bridge the task took 2 tool calls, about 2k characters of tool output and about 16k tokens. With browser tools on the same Base UI screen it took 17 calls, 41k characters and 231k tokens. Every run was correct. The [table is below](#benchmark).
 
@@ -24,10 +24,10 @@ This repo tests whether the component library is the part that matters. On the t
 
 ### What UI SDK still does better
 
-- **Speed.** Its `act` call returned in about 1.3 s, and this bridge's took about 4.6 s. UI SDK calls component methods directly. This bridge clicks through the page and waits for it to settle.
+- **Speed.** Its `act` call returned in about 1.2 s, and this bridge's takes about 2.3 s (it was 4.6 s in the first version). UI SDK calls component methods directly. This bridge clicks through the page, waits for it to settle and checks each change again.
 - **Certainty.** UI SDK reads state from the components themselves. This bridge infers it from the DOM, so it depends on how Base UI 1.9.0 renders, and its safety checks are best effort.
 - **Coverage.** UI SDK's tools work with any component built on it, in six frameworks. This bridge handles text fields, selects, menus, dialogs, tabs, accordions, collapsibles, switches, checkboxes, radio groups and buttons, in React, tested in Chromium only. Combobox, number field, slider and others are [not handled yet](docs/spec.md#11-mvp-scope-and-what-is-deferred).
-- **Evidence.** This is one task on one screen, and the bridge was developed against that screen. It is an experimental MVP.
+- **Evidence.** One task on a screen the bridge was developed against, and ten tasks on real sites that it was then fixed against. It has not been measured on pages it has not seen.
 
 So the claim is narrow: you do not have to move to a new component library to get UI SDK's agent tools. If you are starting from nothing and want the faster, first-party version, UI SDK is the better fit today.
 
@@ -37,11 +37,11 @@ On [UI SDK's agent benchmark](benchmarks/agent), one settings-screen task, media
 
 | Arm | Tool calls | Text read | Time | Tokens | Cost |
 | --- | --- | --- | --- | --- | --- |
-| Base UI + browser tools | 17 | 41.0k | 38.8 s | 231.1k | $0.122 |
-| UI SDK + its agent tools | 2 | 2.2k | 10.0 s | 16.1k | $0.026 |
-| Base UI + this bridge | 2 | 2.1k | 13.8 s | 15.9k | $0.025 |
+| Base UI + browser tools | 17 | 41.0k | 39.3 s | 231.0k | $0.149 |
+| UI SDK + its agent tools | 2 | 2.2k | 9.9 s | 16.1k | $0.023 |
+| Base UI + this bridge | 2 | 2.1k | 10.5 s | 16.0k | $0.022 |
 
-The bridge was developed against this screen, so this shows it handles this task as UI SDK's bridge does, not that it generalises. The [report](docs/benchmark.md) has every round, every attempt, the method and the caveats.
+These are from the rerun on 2 December, after the fixes described below; in the first version the bridge arm took 13.8 s. The bridge was developed against this screen, so this shows it handles this task as UI SDK's bridge does, not that it generalises. The [report](docs/benchmark.md) has every round, every attempt, the method and the caveats.
 
 ### On real sites
 
@@ -49,12 +49,14 @@ The same comparison on ten public pages that use Base UI in production (Cloudfla
 
 | | Browser tools | Bridge |
 | --- | --- | --- |
-| Runs correct | 30 of 30 | 28 of 30 |
-| Tool calls | 90 | 52 |
-| Tokens | 676.0k | 419.9k |
-| Time | 222 s | 229 s |
+| Runs correct | 30 of 30 | 30 of 30 |
+| Tool calls | 95 | 48 |
+| Tokens | 756.5k | 387.0k |
+| Time | 248 s | 201 s |
 
-The gain is real and much smaller than on the settings screen: 38% fewer tokens, the same time, and two failed runs. On two of the ten pages the bridge used more tokens than browser tools. The [real-site report](docs/benchmark-sites.md) has every page, the method, and what the bridge could not do on these pages.
+Half the calls and half the tokens, and 19% less time: a real gain, and much smaller than on the settings screen. On two of the ten pages the bridge used more tokens than browser tools.
+
+A first run on these pages, before any fixes, went worse: 38% fewer tokens, the same time, and two failed runs. The fixes that followed were written from what went wrong on these same pages, so the table above is not an independent test of them. The [real-site report](docs/benchmark-sites.md) has both runs, every page, the method, and what the bridge still cannot do there.
 
 ## Use the bridge
 

@@ -1,0 +1,470 @@
+{
+  "date": "2026-12-02T11:03:47.937Z",
+  "model": "sonnet",
+  "headless": true,
+  "commit": "d951b33cc20aa298bc5b644a0a52ace4eaa086b1",
+  "dirty": false,
+  "sites": [
+    {
+      "id": "intercom-pricing",
+      "name": "Intercom Pricing",
+      "url": "https://www.intercom.com/pricing",
+      "rounds": [
+        [
+          {
+            "library": "Intercom Pricing",
+            "tools": "browser",
+            "calls": 9,
+            "chars": 520345,
+            "seconds": 26.421,
+            "tokens": 90683,
+            "cost": 0.07079680000000001,
+            "seen": 22642,
+            "correct": true,
+            "detail": "{\"annualBilling\":\"false\",\"seats\":\"2\",\"plan\":\"Advanced\",\"comparisonOpen\":true}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://www.intercom.com/pricing",
+            "ariaSnapshotChars": 57614,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "380ce6d4f3e0.edge.sdk.awswaf.com"
+              },
+              {
+                "method": "POST",
+                "host": "www.intercom.com"
+              },
+              {
+                "method": "POST",
+                "host": "www.intercom.com"
+              },
+              {
+                "method": "POST",
+                "host": "o2129.ingest.sentry.io"
+              },
+              {
+                "method": "POST",
+                "host": "o2129.ingest.sentry.io"
+              },
+              {
+                "method": "POST",
+                "host": "www.intercom.com"
+              },
+              {
+                "method": "POST",
+                "host": "o2129.ingest.sentry.io"
+              },
+              {
+                "method": "POST",
+                "host": "380ce6d4f3e0.edge.sdk.awswaf.com"
+              },
+              {
+                "method": "POST",
+                "host": "380ce6d4f3e0.edge.sdk.awswaf.com"
+              },
+              {
+                "method": "POST",
+                "host": "www.intercom.com"
+              }
+            ]
+          },
+          {
+            "library": "Intercom Pricing",
+            "tools": "bridge",
+            "calls": 3,
+            "chars": 10148,
+            "seconds": 12.09,
+            "tokens": 29095,
+            "cost": 0.038369099999999996,
+            "seen": 10153,
+            "correct": true,
+            "detail": "{\"annualBilling\":\"false\",\"seats\":\"2\",\"plan\":\"Advanced\",\"comparisonOpen\":true}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://www.intercom.com/pricing",
+            "bridgeSnapshotChars": 6141,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "380ce6d4f3e0.edge.sdk.awswaf.com"
+              },
+              {
+                "method": "POST",
+                "host": "www.intercom.com"
+              },
+              {
+                "method": "POST",
+                "host": "www.intercom.com"
+              },
+              {
+                "method": "POST",
+                "host": "o2129.ingest.sentry.io"
+              },
+              {
+                "method": "POST",
+                "host": "o2129.ingest.sentry.io"
+              },
+              {
+                "method": "POST",
+                "host": "www.intercom.com"
+              },
+              {
+                "method": "POST",
+                "host": "o2129.ingest.sentry.io"
+              },
+              {
+                "method": "POST",
+                "host": "380ce6d4f3e0.edge.sdk.awswaf.com"
+              },
+              {
+                "method": "POST",
+                "host": "www.intercom.com"
+              },
+              {
+                "method": "POST",
+                "host": "380ce6d4f3e0.edge.sdk.awswaf.com"
+              },
+              {
+                "method": "POST",
+                "host": "380ce6d4f3e0.edge.sdk.awswaf.com"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "library": "Intercom Pricing",
+            "tools": "browser",
+            "calls": 12,
+            "chars": 694429,
+            "seconds": 32.529,
+            "tokens": 115404,
+            "cost": 0.0798186,
+            "seen": 24331,
+            "correct": true,
+            "detail": "{\"annualBilling\":\"false\",\"seats\":\"2\",\"plan\":\"Advanced\",\"comparisonOpen\":true}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://www.intercom.com/pricing",
+            "ariaSnapshotChars": 57614,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "380ce6d4f3e0.edge.sdk.awswaf.com"
+              },
+              {
+                "method": "POST",
+                "host": "www.intercom.com"
+              },
+              {
+                "method": "POST",
+                "host": "www.intercom.com"
+              },
+              {
+                "method": "POST",
+                "host": "o2129.ingest.sentry.io"
+              },
+              {
+                "method": "POST",
+                "host": "o2129.ingest.sentry.io"
+              },
+              {
+                "method": "POST",
+                "host": "www.intercom.com"
+              },
+              {
+                "method": "POST",
+                "host": "o2129.ingest.sentry.io"
+              },
+              {
+                "method": "POST",
+                "host": "380ce6d4f3e0.edge.sdk.awswaf.com"
+              },
+              {
+                "method": "POST",
+                "host": "380ce6d4f3e0.edge.sdk.awswaf.com"
+              },
+              {
+                "method": "POST",
+                "host": "www.intercom.com"
+              }
+            ]
+          },
+          {
+            "library": "Intercom Pricing",
+            "tools": "bridge",
+            "calls": 6,
+            "chars": 11241,
+            "seconds": 20.37,
+            "tokens": 45157,
+            "cost": 0.05450019999999999,
+            "seen": 11246,
+            "correct": true,
+            "detail": "{\"annualBilling\":\"false\",\"seats\":\"2\",\"plan\":\"Advanced\",\"comparisonOpen\":true}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://www.intercom.com/pricing",
+            "bridgeSnapshotChars": 6141,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "380ce6d4f3e0.edge.sdk.awswaf.com"
+              },
+              {
+                "method": "POST",
+                "host": "www.intercom.com"
+              },
+              {
+                "method": "POST",
+                "host": "www.intercom.com"
+              },
+              {
+                "method": "POST",
+                "host": "o2129.ingest.sentry.io"
+              },
+              {
+                "method": "POST",
+                "host": "o2129.ingest.sentry.io"
+              },
+              {
+                "method": "POST",
+                "host": "www.intercom.com"
+              },
+              {
+                "method": "POST",
+                "host": "o2129.ingest.sentry.io"
+              },
+              {
+                "method": "POST",
+                "host": "380ce6d4f3e0.edge.sdk.awswaf.com"
+              },
+              {
+                "method": "POST",
+                "host": "www.intercom.com"
+              },
+              {
+                "method": "POST",
+                "host": "380ce6d4f3e0.edge.sdk.awswaf.com"
+              },
+              {
+                "method": "POST",
+                "host": "380ce6d4f3e0.edge.sdk.awswaf.com"
+              },
+              {
+                "method": "POST",
+                "host": "380ce6d4f3e0.edge.sdk.awswaf.com"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "library": "Intercom Pricing",
+            "tools": "browser",
+            "calls": 10,
+            "chars": 636414,
+            "seconds": 33.792,
+            "tokens": 130635,
+            "cost": 0.086717,
+            "seen": 25293,
+            "correct": true,
+            "detail": "{\"annualBilling\":\"false\",\"seats\":\"2\",\"plan\":\"Advanced\",\"comparisonOpen\":true}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://www.intercom.com/pricing",
+            "ariaSnapshotChars": 57614,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "380ce6d4f3e0.edge.sdk.awswaf.com"
+              },
+              {
+                "method": "POST",
+                "host": "www.intercom.com"
+              },
+              {
+                "method": "POST",
+                "host": "www.intercom.com"
+              },
+              {
+                "method": "POST",
+                "host": "o2129.ingest.sentry.io"
+              },
+              {
+                "method": "POST",
+                "host": "o2129.ingest.sentry.io"
+              },
+              {
+                "method": "POST",
+                "host": "www.intercom.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "o2129.ingest.sentry.io"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "380ce6d4f3e0.edge.sdk.awswaf.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "www.intercom.com"
+              },
+              {
+                "method": "POST",
+                "host": "380ce6d4f3e0.edge.sdk.awswaf.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "380ce6d4f3e0.edge.sdk.awswaf.com"
+              },
+              {
+                "method": "POST",
+                "host": "380ce6d4f3e0.edge.sdk.awswaf.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-datadoghq.com"
+              }
+            ]
+          },
+          {
+            "library": "Intercom Pricing",
+            "tools": "bridge",
+            "calls": 3,
+            "chars": 10148,
+            "seconds": 13.21,
+            "tokens": 29146,
+            "cost": 0.0389607,
+            "seen": 10184,
+            "correct": true,
+            "detail": "{\"annualBilling\":\"false\",\"seats\":\"2\",\"plan\":\"Advanced\",\"comparisonOpen\":true}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://www.intercom.com/pricing",
+            "bridgeSnapshotChars": 6141,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "380ce6d4f3e0.edge.sdk.awswaf.com"
+              },
+              {
+                "method": "POST",
+                "host": "www.intercom.com"
+              },
+              {
+                "method": "POST",
+                "host": "www.intercom.com"
+              },
+              {
+                "method": "POST",
+                "host": "o2129.ingest.sentry.io"
+              },
+              {
+                "method": "POST",
+                "host": "o2129.ingest.sentry.io"
+              },
+              {
+                "method": "POST",
+                "host": "www.intercom.com"
+              },
+              {
+                "method": "POST",
+                "host": "o2129.ingest.sentry.io"
+              },
+              {
+                "method": "POST",
+                "host": "380ce6d4f3e0.edge.sdk.awswaf.com"
+              },
+              {
+                "method": "POST",
+                "host": "www.intercom.com"
+              },
+              {
+                "method": "POST",
+                "host": "380ce6d4f3e0.edge.sdk.awswaf.com"
+              },
+              {
+                "method": "POST",
+                "host": "380ce6d4f3e0.edge.sdk.awswaf.com"
+              },
+              {
+                "method": "POST",
+                "host": "380ce6d4f3e0.edge.sdk.awswaf.com"
+              }
+            ]
+          }
+        ]
+      ],
+      "medians": [
+        {
+          "library": "Intercom Pricing",
+          "tools": "browser",
+          "calls": 10,
+          "chars": 636414,
+          "seconds": 32.529,
+          "tokens": 115404,
+          "cost": 0.0798186,
+          "seen": 24331,
+          "correct": "3/3"
+        },
+        {
+          "library": "Intercom Pricing",
+          "tools": "bridge",
+          "calls": 3,
+          "chars": 10148,
+          "seconds": 13.21,
+          "tokens": 29146,
+          "cost": 0.0389607,
+          "seen": 10184,
+          "correct": "3/3"
+        }
+      ]
+    }
+  ]
+}
