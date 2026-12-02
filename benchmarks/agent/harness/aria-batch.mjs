@@ -172,6 +172,11 @@ const distance = (locator, scope) =>
           if (byText.includes(role) && matches(node.innerText ?? "")) {
             return depth
           }
+          // A panel is named by the disclosure that controls it.
+          const controller = node.id ? document.querySelector(`[aria-controls~="${CSS.escape(node.id)}"]`) : null
+          if (controller && matches(controller.getAttribute("aria-label") ?? controller.textContent ?? "")) {
+            return depth
+          }
         }
         return Infinity
       }, scope, { timeout })
@@ -186,6 +191,32 @@ async function resolve(page, target, wait = 1000) {
     }
     await page.waitForTimeout(100)
   }
+}
+
+// Menus and lists, which a press of Escape closes without choosing anything.
+const openMenus = (page) =>
+  page.getByRole("menu").or(page.getByRole("listbox")).filter({ visible: true }).count()
+
+// Closes the open menus and lists when the step's element is not in one of
+// them, so they do not cover it. Dialogs are left open: closing one can cancel
+// what it is for.
+async function closeMenusOutside(page, locator) {
+  if (!(await openMenus(page))) {
+    return false
+  }
+  if (locator) {
+    const inside = await locator
+      .evaluate((element) => Boolean(element.closest('[role="menu"], [role="listbox"]')), undefined, { timeout })
+      .catch(() => false)
+    if (inside) {
+      return false
+    }
+  }
+  for (let tries = 0; tries < 4 && (await openMenus(page)); tries++) {
+    await page.keyboard.press("Escape")
+    await settle(page)
+  }
+  return true
 }
 
 const popupOpen = (page) =>
@@ -314,6 +345,16 @@ async function runStep(page, step) {
   let handle = null
   if (target != null) {
     let found = await resolve(page, target)
+    if (found.length === 1 && (await closeMenusOutside(page, found[0]))) {
+      notes.push("closed the open menu first")
+      found = await candidates(page, target)
+    }
+    if (found.length === 0 && typeof target !== "string" && !target.ref) {
+      if (await closeMenusOutside(page, null)) {
+        notes.push("closed the open menu first")
+        found = await resolve(page, target, 300)
+      }
+    }
     if (found.length === 0 && typeof target !== "string" && !target.ref) {
       if (await popupOpen(page)) {
         throw new Error(`No ${targetText(target)} is visible, and a popup is open, so tabs and sections were not searched.`)
@@ -351,6 +392,7 @@ async function runStep(page, step) {
     }
   }
 
+  const before = await snapshotOf(page)
   switch (action) {
     case "click":
       needs()
@@ -408,9 +450,99 @@ async function runStep(page, step) {
         .catch(() => false)
     : false
   const after = same ? await describe(locator) : null
-  return [after ?? (target != null ? `${targetText(target)} (gone)` : null), ...notes]
+  const switchedTab = /^tab /.test(after ?? "")
+  const effects = effectsOf(before, await snapshotOf(page), action, switchedTab)
+  return [after ?? (target != null ? `${targetText(target)} (gone)` : null), ...notes, ...effects]
     .filter(Boolean)
     .join("; ")
+}
+
+// What a step did that its element's state does not show: the popups it
+// opened, with what is in them, and the rows it changed or removed. Rows are
+// not compared across a tab switch, and count as removed only after a click:
+// typing in a filter hides rows without removing them.
+function effectsOf(before, after, action, switchedTab) {
+  const plain = (line) => line.replace(/ \[ref=[^\]]+\]/g, "")
+  const read = (tree) => {
+    const { nodes, textOf } = nodesOf(tree)
+    const lines = tree.split("\n").map(plain)
+    // Where a node is, by the roles that hold it. Refs and names do not do:
+    // the page behind a modal dialog is inert and loses both.
+    const pathOf = (node) =>
+      [...nodes.filter((other) => other.start < node.start && other.end >= node.end), node]
+        .map((other) => other.role || "-")
+        .join("/")
+    // A row's own text: its text lines, without control names or what an open
+    // popup inside it holds.
+    const popupNodes = nodes.filter((node) => popupRoles.includes(node.role))
+    const rowText = (node) =>
+      lines
+        .map((line, at) => ({ line: line.trim().replace(/^- /, ""), at }))
+        .filter(({ at }) => at > node.start && at < node.end)
+        .filter(({ at }) => !popupNodes.some((popup) => at >= popup.start && at < popup.end))
+        .map(({ line }) => line.match(/^(?:text|generic|paragraph)(?: \[[^\]]*\])*: (.*)$/)?.[1] ?? "")
+        .filter((text) => text && text !== "⋯")
+        .join(" ")
+    const popups = nodes
+      .filter((node) => popupRoles.includes(node.role))
+      .map((node) => ({
+        key: node.name ? `${node.role} "${node.name}"` : node.role,
+        items: nodes
+          .filter((item) => item.start > node.start && item.end <= node.end && /^(menuitem|menuitemradio|menuitemcheckbox|option|button)$/.test(item.role))
+          .map((item) => item.name)
+          .filter(Boolean),
+      }))
+    const lists = nodes
+      .filter((node) => node.role === "list" || node.role === "table" || node.role === "grid")
+      .map((node) => ({
+        path: pathOf(node),
+        holder: pathOf(node).split("/").slice(0, -1).join("/"),
+        rows: nodes
+          .filter((row) => row.start > node.start && row.end <= node.end && textRoles.includes(row.role))
+          .map(rowText),
+      }))
+    const paths = new Set(nodes.map(pathOf))
+    return { popups, lists, paths }
+  }
+  const was = read(before)
+  const now = read(after)
+  const out = []
+  for (const popup of now.popups) {
+    if (!was.popups.some((other) => other.key === popup.key) && popup.items.length) {
+      out.push(`opened ${popup.key}: ${popup.items.slice(0, 8).join(", ")}`)
+    }
+  }
+  const nameOf = (row) => row.split(" ").slice(0, 2).join(" ")
+  const changed = []
+  if (switchedTab) {
+    return out
+  }
+  for (const old of was.lists) {
+    if (action === "click" && !now.paths.has(old.path) && now.paths.has(old.holder)) {
+      changed.push(...old.rows.map((row) => `row "${row}" is gone`))
+    }
+  }
+  for (const list of now.lists) {
+    const old = was.lists.find((other) => other.path === list.path)
+    if (!old) {
+      continue
+    }
+    for (const row of list.rows) {
+      const previous = old.rows.find((other) => nameOf(other) === nameOf(row))
+      if (previous && previous !== row) {
+        changed.push(`row "${nameOf(row)}" now reads "${row}"`)
+      }
+    }
+    for (const row of action === "click" ? old.rows : []) {
+      if (!list.rows.some((other) => nameOf(other) === nameOf(row))) {
+        changed.push(`row "${row}" is gone`)
+      }
+    }
+  }
+  if (changed.length > 0 && changed.length <= 3) {
+    out.push(...changed)
+  }
+  return out
 }
 
 // The tree as nodes, each with the range of lines its subtree spans.
@@ -653,9 +785,9 @@ const descriptions = {
     "Runs steps in order and stops at the first that fails; a step fails unless it found its element and its change took. So a save as the last step only runs when every change before it is in place: that is the check before saving, and it needs no call of its own.",
     "Call survey once first, then plan every step up front from the names it lists. A step whose target is not found fails and returns what is there instead: an open menu or dialog, the row or section the step named, or the page. The steps before it stay done, so a wrong name costs one more call.",
     'Name a target by its label or name, like "Project name" or "Save"; part of a name is enough. Put where it is in front, separated by " > ": a section, the text of its row, or "dialog", like "Billing > Auto renew", "Jane Doe > Delete" for the Delete item in the menu on Jane Doe\'s row, or "dialog > Confirm". When your task says where something is, put that first, since two sections can hold the same name.',
-    "A target on another tab, in a closed section or in a closed menu on its row is opened for you, and what holds it is left open.",
+    "A target on another tab, in a closed section or in a closed menu on its row is opened for you, and what holds it is left open. A menu or list left open is closed before a step whose target is outside it.",
     "Actions: click; fill (value: the text); select (value: an option's text; opens the dropdown and picks it); check (value: true or false; sets a checkbox, switch or toggle button, and does nothing if it is already set); press (value: a key like Enter or Escape; target optional).",
-    "Returns each step with its element's state after it.",
+    "Returns each step with its element's state after it, what it opened (the items of a menu, list or dialog) and the rows it changed or removed. That is the check that a step did what you meant: there is no need to look again with snapshot or find.",
     'Example: {"steps": [{"action": "fill", "target": "Display name", "value": "Acme"}, {"action": "click", "target": "Jane Doe > Delete"}, {"action": "click", "target": "dialog > Delete"}, {"action": "check", "target": "Billing > Auto renew", "value": false}, {"action": "click", "target": "Save"}]}.',
   ].join(" "),
 }

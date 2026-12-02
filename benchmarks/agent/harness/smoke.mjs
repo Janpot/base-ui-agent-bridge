@@ -96,6 +96,36 @@ try {
         const result = await call(screen.port, "batch", [JSON.stringify({ steps: ariaBatchSteps })])
         assert.match(result, /All 8 steps done/, result)
       }
+      if (arm.tools === "aria-batch" && arm.screen === "react-base-ui-collapsible") {
+        // A panel is named by the disclosure that controls it.
+        const result = await call(screen.port, "batch", [JSON.stringify({ steps: [
+          { action: "check", target: "Email > Deploy failures", value: true },
+        ] })])
+        assert.match(result, /All 1 steps done/, result)
+      }
+      if (arm.tools === "aria-batch" && arm.screen === "react-base-ui-paginated") {
+        // A filtered list that loses its only row still reports it.
+        const result = await call(screen.port, "batch", [JSON.stringify({ steps: [
+          { action: "fill", target: "Search members", value: "Tom" },
+          { action: "click", target: "Tom Becker > Remove" },
+          { action: "click", target: "dialog > Remove" },
+        ] })])
+        assert.match(result, /All 3 steps done/, result)
+        assert.doesNotMatch(result, /1\. fill[^\n]*is gone/, result)
+        assert.match(result, /3\. click dialog > Remove: ok → [^\n]*row "Tom Becker[^"]*" is gone/, result)
+      }
+      if (arm.tools === "aria-batch" && arm.screen === "react-base-ui-submenu") {
+        const result = await call(screen.port, "batch", [JSON.stringify({ steps: [
+          { action: "click", target: "Priya Shah > Change role" },
+          { action: "click", target: "Admin" },
+          { action: "click", target: "Tom Becker > Remove" },
+          { action: "click", target: "dialog > Remove" },
+        ] })])
+        assert.match(result, /All 4 steps done/, result)
+        assert.match(result, /row "Priya Shah" now reads "Priya Shah Admin/, result)
+        assert.match(result, /3\. click Tom Becker > Remove: ok → .*closed the open menu first/, result)
+        assert.match(result, /row "Tom Becker[^"]*" is gone/, result)
+      }
       if (arm.tools === "aria-batch" && arm.screen === "react-base-ui-toggle-group") {
         // Toggle buttons report their state in aria-pressed.
         const steps = [
