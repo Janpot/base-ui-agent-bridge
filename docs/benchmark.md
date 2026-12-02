@@ -4,6 +4,21 @@ On UI SDK's settings-screen task, an agent using this bridge on an unmodified Ba
 
 This is one task on one screen, and the bridge was developed against that screen. Read [What this does not show](#what-this-does-not-show) before quoting the numbers.
 
+## Rerun after the fixes
+
+The numbers in the rest of this report are from 1 December, on the first version of the bridge. On 2 December, after the fixes that the [real-site benchmark](benchmark-sites.md) led to, the same benchmark was run again on commit `d951b33`. Medians of three rounds, every run correct:
+
+| Arm | Tool calls | Text read | Time | Tokens | Cost |
+| --- | --- | --- | --- | --- | --- |
+| Base UI + browser tools | 17 | 41.0k | 39.3 s | 231.0k | $0.149 |
+| UI SDK + browser tools | 17 | 41.3k | 36.4 s | 233.2k | $0.138 |
+| UI SDK + its agent tools | 2 | 2.2k | 9.9 s | 16.1k | $0.023 |
+| **Base UI + this bridge** | **2** | **2.1k** | **10.5 s** | **16.0k** | **$0.022** |
+
+Calls, text and tokens are as before. The bridge arm's time went from 13.8 s to 10.5 s, against 9.9 s for UI SDK's own tools. Its `act` call returned in 2.2 to 2.4 s, down from about 4.6 s; UI SDK's returned in 1.2 to 1.3 s. The results are in [`results/2026-12-02-settings-after`](../benchmarks/agent/results/2026-12-02-settings-after).
+
+A run made part-way through the fixes took 3 calls in two rounds of three: a guard added to protect unsaved input stopped the model from checking fields on another tab before saving. The guard was narrowed, and the three rounds above all took 2 calls.
+
 ## Result
 
 Medians of three rounds, run on 2026-12-01 with Claude Sonnet 5.5 through Claude Code. Every run was correct.
