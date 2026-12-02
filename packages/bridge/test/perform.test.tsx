@@ -1458,12 +1458,12 @@ test("checks field state and selected labels, with row words for stateless contr
   const agent = createAgent()
   for (const [ref, wanted] of [
     ["Text", ["niño"]], ["Choice", "GERMANY"], ["Empty", null], ["Empty", []], ["Missing", ""],
-    ["accordion", ["FIRST", "second"]], ["Manage", false], ["Inspect", "Priya Shah Admin"], ["Flag", true],
+    ["accordion", ["FIRST", "second"]], ["Manage", false], ["Manage", "Priya Shah Admin"], ["Inspect", "Priya Shah Admin"], ["Flag", true],
     ["Shipping", "Express"], ["Shipping", "exp"],
   ] as const) {
     expect((await set(agent, ref, "expect", wanted)).ok).toBe(true)
   }
-  for (const [ref, wanted] of [["Manage", "Priya Shah Admin"], ["Inspect", "Priy"], ["Flag", false], ["Shipping", "Standard"],
+  for (const [ref, wanted] of [["Inspect", "Priy"], ["Flag", false], ["Shipping", "Standard"],
     ["accordion", ["Second", "First"]], ["accordion", ["First", "Second", "Third"]]]) {
     expect((await set(agent, String(ref), "expect", wanted)).ok).toBe(false)
   }
@@ -1474,6 +1474,31 @@ test("checks field state and selected labels, with row words for stateless contr
       .toBe(`${ref} (${target.ref}) is ${JSON.stringify(now)}, not ${JSON.stringify(asked)}.`)
   }
   expect(dispatch).not.toHaveBeenCalled()
+})
+
+test.each([
+  ["Jane Doe", "Admin", true],
+  ["Priya Shah", "Admin", true],
+  ["Priya Shah", "Priya Shah Admin", true],
+  ["Priya Shah", "Member", false],
+  ["Priya Shah", false, true],
+  ["Priya Shah", true, false],
+] as const)("expects row menu state for %s with %j", async (name, wanted, ok) => {
+  const change = vi.fn()
+  mount(<table><tbody><tr>
+    <td>{name}</td><td>Admin</td><td>
+      <Menu.Root onOpenChange={change}><Menu.Trigger aria-label={`Actions for ${name}`}>...</Menu.Trigger></Menu.Root>
+    </td>
+  </tr></tbody></table>)
+  const agent = createAgent()
+  const [menu] = agent.snapshot()
+  const result = await set(agent, name, "expect", wanted)
+  expect(result.ok).toBe(ok)
+  if (!ok) {
+    const now = typeof wanted === "boolean" ? false : `${name} Admin`
+    expect(result.error?.message).toBe(`${menu.label} (${menu.ref}) is ${JSON.stringify(now)}, not ${JSON.stringify(wanted)}.`)
+  }
+  expect(change).not.toHaveBeenCalled()
 })
 
 test.each(["standalone", "in a row"])("expect checks City's value before Save (%s)", async location => {

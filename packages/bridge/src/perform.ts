@@ -348,7 +348,8 @@ export async function openItems(ctx: Dispatch, entry: Entry, action: string, arg
 
 export function expectation(entry: Entry, arg: unknown) {
   if (entry.secret) return msg.forbiddenCheck(entry)
-  const held = entry.state.checked ?? (entry.state.value !== undefined ? entry.state.value : entry.state.open)
+  const { checked, value, open } = entry.state
+  const held = checked ?? (value !== undefined ? value : typeof arg === "boolean" ? open : undefined)
   if (held !== undefined) {
     const labels = entry.items?.filter(each => each.selected).map(each => each.label)
     if (expectMatches(held, arg) || (labels?.length && expectMatches(labels, arg))) return

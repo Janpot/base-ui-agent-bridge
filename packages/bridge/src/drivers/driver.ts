@@ -32,6 +32,7 @@ export interface ItemPanels {
   state: "aria-selected" | "aria-expanded"
   enter: string
   exit?: string
+  explicitOnly?: true
 }
 
 export const expandingPanels: ItemPanels = { find: panelOf, state: "aria-expanded", enter: "open", exit: "close" }

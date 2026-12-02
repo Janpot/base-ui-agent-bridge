@@ -30,7 +30,8 @@ function skipLink(entry: Entry, target: HTMLElement, current: HTMLElement[], ski
 }
 
 export function places(entries: Entry[], known = new Set<string>(), skips?: Skips): Place[] {
-  return entries.filter(entry => entry.driver.panels && entry.actions.length && !known.has(entry.ref) && !entry.secret)
+  return entries.filter(entry => entry.driver.panels && !entry.driver.panels.explicitOnly &&
+    entry.actions.length && !known.has(entry.ref) && !entry.secret)
     .flatMap(entry => {
       const current = selected(entry)
       const replacing = !entry.driver.panels!.exit || current.length > 0
@@ -89,8 +90,7 @@ function placeName(entry: Entry, el: HTMLElement) {
 }
 
 function skipOutsidePopup(front: ReturnType<typeof frontPopup>, target: HTMLElement, place: string, skips: Skips, { restoring = false } = {}) {
-  if (front && !front.el.contains(target) &&
-    !(front.entry.found.kind === "navigation-menu" && front.entry.found.members?.includes(target))) {
+  if (front && !front.el.contains(target)) {
     const { entry: popup } = front
     skips.set(msg.skippedForPopup(place, popup.secret ? popup.found.kind : popup.label ?? popup.found.kind, restoring), place)
     return true
@@ -262,6 +262,7 @@ export async function walk(ctx: Dispatch, { match, scope, links = false }: {
   links?: boolean
 } = {}) {
   const captures = new Map<string, Capture>()
+  const initialLabels = new Set(ctx.listed(links).map(entry => entry.label))
   const outline: { path: string; labels: string[] }[] = []
   const routes: Route[] = []
   const visited: Route[] = []
@@ -285,7 +286,8 @@ export async function walk(ctx: Dispatch, { match, scope, links = false }: {
           const path = next.map(each => each.label)
           const entries = ctx.listed(links)
           const revealed = entries.filter(entry => !previous.has(entry.ref))
-          const labels = revealed.flatMap(entry => entry.found.kind !== "link" ? entry.label ?? [] : [])
+          const labels = revealed.flatMap(entry =>
+            entry.found.kind !== "link" && !initialLabels.has(entry.label) ? entry.label ?? [] : [])
           if (labels.length) outline.push({ path: path.join(" > "), labels })
           for (const entry of revealed) if (!captures.has(entry.ref)) captures.set(entry.ref, { entry, path })
           const buttonOwners = revealedButtonOwners(entries, before)

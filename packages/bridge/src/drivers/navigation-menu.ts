@@ -43,6 +43,6 @@ export const navigationMenu: Driver = {
       return setItem(ctx, entry, action, args)
     },
   },
-  panels: { ...expandingPanels, enter: "setValue" },
+  panels: { ...expandingPanels, enter: "setValue", explicitOnly: true },
   popupPress: "buttons",
 }

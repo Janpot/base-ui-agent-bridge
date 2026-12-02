@@ -544,14 +544,15 @@ test("a standalone button with no matching press text leaves setValue to the sea
   expect(button).not.toHaveBeenCalled()
 })
 
-test.each([false, true])("preserves the live search field during look-behind with a navigation link (active: %s)", async active => {
+test.each([false, true])("sets the live search field without entering or leaving a NavigationMenu (active: %s)", async active => {
   const search = vi.fn()
   const navigate = vi.fn()
+  const changed = vi.fn()
   function Catalog() {
     const [left, setLeft] = useState(false)
     return <>
       <button aria-label="Search" onClick={search}>Search ⌘ K</button>
-      <NavigationMenu.Root defaultValue={active ? "rankings" : null}>
+      <NavigationMenu.Root defaultValue={active ? "rankings" : null} onValueChange={changed}>
         <NavigationMenu.List style={{ display: "flex", gap: 120 }}>
           <NavigationMenu.Item value="rankings">
             <NavigationMenu.Trigger nativeButton={false} render={<a href="/rankings" onClick={event => {
@@ -580,6 +581,8 @@ test.each([false, true])("preserves the live search field during look-behind wit
   expect(get(root, "input")).toHaveProperty("value", "vision")
   expect(search).not.toHaveBeenCalled()
   expect(navigate).not.toHaveBeenCalled()
+  expect(changed).not.toHaveBeenCalled()
+  expect(get(root, "button[data-base-ui-navigation-menu-trigger]").getAttribute("aria-expanded")).toBe("false")
   expect(get(root, 'a[href="/rankings"]').getAttribute("aria-expanded")).toBe(String(active))
 })
 

@@ -155,13 +155,13 @@ export function ambiguous(ref: string, entries: Entry[], labels: string[]) {
 export function missing(ref: string, entries: Entry[], cover?: Entry, looked = false) {
   const labels = [...new Set(entries.flatMap(entry => entry.label ?? []))].slice(0, 30)
   const closed = entries.flatMap(entry => {
-    if (entry.secret) return []
+    const { panels } = entry.driver
+    if (entry.secret || !panels || (looked && !panels.explicitOnly)) return []
     const labels = entry.items?.filter(each => !each.selected).map(each => each.label)
-    return entry.driver.panels && labels?.length
-      ? [`${nameOf(entry)}: ${labels.join(", ")}`] : []
+    return labels?.length ? [`${nameOf(entry)}: ${labels.join(", ")}`] : []
   })
   const buttons = cover && !cover.secret ? cover.buttons.map(each => each.label) : []
-  const closedHint = !looked && closed.length ? ` It may be behind one of these, which a step can open first: ${closed.join("; ")}.` : ""
+  const closedHint = closed.length ? ` It may be behind one of these, which a step can open first: ${closed.join("; ")}.` : ""
   const buttonHint = buttons.length ? `, with the buttons ${buttons.join(", ")}` : ""
   const coverHint = cover ? ` ${nameOf(cover)} is open over the rest of the page${buttonHint}: finish it or close it before a step on what it covers.` : ""
   return `No component "${ref}" on the page. Its labels: ${labels.join(", ") || "none"}.${closedHint}${coverHint}` // 1362–1369
