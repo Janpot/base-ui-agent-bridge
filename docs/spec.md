@@ -207,7 +207,7 @@ A component first seen under `aria-hidden` is omitted, because Base UI keeps an 
 
 **Advisory cover.** An *active backdrop* is a connected `[role=presentation][data-base-ui-inert]` element that is not `[inert]` (`BUI utils/InternalBackdrop.tsx:19–33`, `dialog/portal/DialogPortal.tsx:36–38`, `select/positioner/SelectPositioner.tsx:228`, `menu/positioner/MenuPositioner.tsx:264–275`) **(verified)**.
 
-When **exactly one** active backdrop exists, `snapshot` and `query` list each component whose parts lie outside that backdrop's portal, and that is not the portal's owner, with `disabled: true` and `actions: []`. With more than one, entries keep their intrinsic actions (compare `agent.ts:515–529`).
+When **exactly one** native `dialog:modal` exists, `snapshot` and `query` list components outside it with `disabled: true` and `actions: []`. A dialog opened with `show()` does not count as a modal. With no native modal, the same advisory applies outside the portal of exactly one active backdrop, excluding the portal's owner. With multiple native modals or multiple backdrops in the absence of a native modal, entries keep their intrinsic actions (compare `agent.ts:515–529`).
 
 The advisory value only shapes listings. No rule in §6 or §7 reads it.
 
@@ -219,7 +219,7 @@ The advisory value only shapes listings. No rule in §6 or §7 reads it.
 2. **Points.** Up to five points: the centre, then four points inset 20% from the corners. A hit is valid when it is the target or inside it. A hit is also valid when it is inside a `label` whose `.control` is the target or the target's Base UI companion input, provided the hit is not on or inside another interactive element (`a[href], button, input, select, textarea, [role=button], [tabindex]`). The bridge still dispatches on the target.
 3. **Order.**
    1. Test the points where the target already is, without scrolling.
-   2. If no point is valid and there is an active backdrop whose portal does not contain the target, the target is unreachable and nothing scrolls.
+   2. If no point is valid and a native modal or an active backdrop blocks the target, the target is unreachable and nothing scrolls.
    3. Otherwise, call `scrollIntoView({ block: "center", inline: "center", behavior: "instant" })` and test once more. This is how a scrollable list inside the owning popup, or the idle page's 24-row list, is reached.
 
 On the benchmark screen, `probes/overlays/hit-test.test.tsx` shows idle controls reachable (a row below the fold after scrolling), only the popup's own controls reachable while a Select, menu or alert is open, and an `aria-live` Dialog trigger unreachable under its modal **(verified)**. Select and Menu close with Escape on the popup, so nothing depends on the backdrop's cut-out (`probes/forms/select-close.test.tsx:12,55`).
@@ -262,18 +262,18 @@ These rules follow UI SDK (`marks.ts:22–43`, `registry.ts:183–190,231–282`
 | Kind | Recognised by | State, items | Actions and how they are driven | Readiness / postcondition | Evidence and caveats |
 |---|---|---|---|---|---|
 | `input`, `textarea` | `textarea`, or an `input` whose type is not checkbox, radio, hidden, range, file, submit, button, reset, image or color, with no `role=combobox` and no `aria-roledescription` | `value`, `required`, `placeholder`, and `text` from `aria-describedby` targets | `setValue(text)`, `clear`: write | `el.value === text` | `probes/forms/text.test.tsx:69`, `probes/forms/native.test.tsx:79` (textarea). Base UI NumberField and Combobox inputs are excluded (§11). |
-| `button` | Unclaimed `button`, `[role=button]`, or `input[type=submit\|button]` | none | `press`: click | settle (§6.5) | `probes/forms/choices.test.tsx:229` |
+| `button` | Unclaimed `button`, `[role=button]`, or `input[type=submit\|button]` | none | `press`: click. On non-HTML elements dispatch a bubbling click event. | settle (§6.5) | `probes/forms/choices.test.tsx:229` |
 | `select` | `button[role=combobox][aria-haspopup=listbox]`, named via `aria-labelledby` (`BUI select/trigger/SelectTrigger.tsx:84,141`) **(verified)** | `value` (display only): `null` with `data-placeholder` (`BUI select/trigger/SelectTrigger.tsx:218–226`), otherwise the trigger text. `open`: `aria-expanded`. Items: `role=option` in the linked listbox while open. | `setValue(label)`: if closed, ask, open and record the opening. Then: `aria-multiselectable="true"` means clean up and fail with `select {ref} takes no setValue now. It takes: setOpen.` Resolve the option. If it has `aria-selected="true"`, clean up and succeed with no click. Otherwise click it. `setOpen(false)`: Escape on the listbox. | Fast path: the list is closed and the trigger text folds equal to the option label. If the trigger initially matched the selected option and stays unchanged, fail conservatively. Otherwise reopen, read that option's `aria-selected`, and close with Escape. | `probes/forms/select.test.tsx:42,126` (a veto closes the list and keeps the value). `select-close.test.tsx:12`. `BUI select/popup/SelectPopup.tsx:442`, `select/value/SelectValue.tsx:47–57` (arbitrary display) **(verified)**. A custom `Select.Value` costs one extra open and close per change. |
-| `select` (native) | `select:not([multiple])` | `value`: the selected option's label. Items: every `option`, with `value` = `option.value`. | `setValue`: the `HTMLSelectElement` value setter, then a bubbling `change`. `input` alone does not reach React. | selected option matches | `probes/forms/native.test.tsx:91` |
+| `select` (native) | `select:not([multiple])` | `value`: the selected option's label. Items use `option.value`. For an implicit value, omit marked descendant text from the listing. | `setValue`: write the chosen option's DOM value with the `HTMLSelectElement` value setter, then dispatch a bubbling `change`. `input` alone does not reach React. | selected option matches | `probes/forms/native.test.tsx:91` |
 | `switch`, `checkbox` | `[role=switch]`, `[role=checkbox]`, excluding native checkbox inputs | `checked` from `aria-checked` (`"mixed"`) | `setChecked(bool)`: click the role element | `aria-checked === String(bool)` | `probes/forms/choices.test.tsx:28,58`. Gates: the root and its companion input. |
 | `checkbox` (native) | `input[type=checkbox]` that is not `aria-hidden` (§4.3) | `checked`: `.indeterminate ? "mixed" : .checked` | `setChecked(bool)`: click. **Mixed:** one click clears `.indeterminate` and flips `.checked`, so the bridge clicks only if `bool === !.checked`. Otherwise it fails before any click with `setChecked on {name} didn't take: it is still "mixed".` | `.indeterminate === false && .checked === bool` | `probes/forms/native.test.tsx:117,128` |
 | `radio` | `[role=radiogroup]`, named by the group | `value`: the checked member's item value. Items: `role=radio` members; `value` is the companion `input.value`, otherwise the label. | `setValue(value or label)`: click the member | `aria-checked="true"` | `probes/forms/choices.test.tsx:125,173` |
 | `radio` (native) | `input[type=radio]:not([aria-hidden=true])` outside any `[role=radiogroup]`. **Group:** same `name`, same `.form` (or both null), same root node. **An unnamed radio is its own one-member group.** The anchor is the first member in document order. Named by a `fieldset` legend that contains every member, otherwise unnamed. | as `radio`. Items take their value from `.value` and their label from the radio's `labels`. Read back through `.checked`. | as `radio` | the `.checked` property | `probes/forms/native.test.tsx:140,151` (equal names in two forms, a `form=` owner, unnamed radios) |
-| `tabs` | `[role=tablist]` | `value`: the label of the `aria-selected` tab. Items: `role=tab`. | `setValue(label)`: click the tab | `aria-selected="true"` and `aria-controls` names a shown `role=tabpanel` | `probes/overlays/panels.test.tsx:8`. The panel attaches one commit later (`probes/overlays/benchmark-task.test.tsx:184–189`) **(verified)**. Reveal holder, replacing. |
-| `accordion` | The parent of elements with `data-index` whose header holds `button[aria-expanded][data-index]`; named by the root's own ARIA label when the app gives it one, otherwise unnamed | `value`: labels of the open items. Items: the triggers. | `open(label)`, `close(label)`: click only if the state differs. `toggle(label)`: click. | Open: `aria-expanded="true"` and `aria-controls` names a shown `role=region`. Closed: `aria-expanded="false"` and the panel is detached or `hidden`. | `probes/overlays/panels.test.tsx:78,175`. `BUI accordion/trigger/AccordionTrigger.tsx:61–62` **(verified)**. Reveal holder. |
-| `collapsible` | Unclaimed `button[aria-expanded]` without `aria-haspopup`, named by itself | `open` | `setOpen(bool)`: click only if the state differs | as accordion, with a panel of any role | A closed Base UI collapsible trigger carries no Base UI-specific attribute (`BUI collapsible/trigger/CollapsibleTrigger.tsx:49–62`, `BUI utils/collapsibleOpenStateMapping.ts:13–24`) **(verified)**. It could be any app button, so it is **never** a reveal holder: only an explicit step on it clicks it. |
+| `tabs` | `[role=tablist]` | `value`: the label of the `aria-selected` tab. Items: `role=tab`. | `setValue(label)`: click the tab | `aria-selected="true"`. Wait for a linked panel (§6.5). | `probes/overlays/panels.test.tsx:8`. The panel attaches one commit later (`probes/overlays/benchmark-task.test.tsx:184–189`) **(verified)**. Reveal holder, replacing. |
+| `accordion` | The parent of elements with `data-index` whose header holds `button[aria-expanded][data-index]`; named by the root's own ARIA label when the app gives it one, otherwise unnamed | `value`: labels of the open items. Items: the triggers. | `open(label)`, `close(label)`: click only if the state differs. `toggle(label)`: click. | `aria-expanded="true"` for open and `"false"` for closed. Wait for a linked panel (§6.5). | `probes/overlays/panels.test.tsx:78,175`. `BUI accordion/trigger/AccordionTrigger.tsx:61–62` **(verified)**. Reveal holder. |
+| `collapsible` | Unclaimed `button[aria-expanded]` without `aria-haspopup`, named by itself | `open` | `setOpen(bool)`: click only if the state differs | As accordion. If the trigger disappears on close, its prior panel must be detached or hidden. | A closed Base UI collapsible trigger carries no Base UI-specific attribute (`BUI collapsible/trigger/CollapsibleTrigger.tsx:49–62`, `BUI utils/collapsibleOpenStateMapping.ts:13–24`) **(verified)**. It could be any app button, so it is **never** a reveal holder: only an explicit step on it clicks it. |
 | `menu` | `[aria-haspopup=menu]` that is not a menuitem (submenus are deferred) | `open` | `press(text)` follows the ladder in §6.3. If the menu is already open, its items are matched first and the trigger is not clicked: a second click would close it (`BUI menu/trigger/MenuTrigger.tsx:195–202`, `probes/forms/select-close.test.tsx:55`). If it is closed, ask, click the trigger, record that this step opened it, open-wait, and match `menuitem` / `menuitemcheckbox` / `menuitemradio`. `setOpen(false)`: Escape on the popup. | Open: `aria-controls` names an element inside a shown popup. Closed: the popup is detached or hidden. **Radio item:** its `aria-checked="true"`. **Checkbox item:** `aria-checked` inverted. | `probes/overlays/menus.test.tsx:14`. The 24 row menus are told apart by trigger id (`probes/overlays/benchmark-task.test.tsx:97–110`). A radio item is checked when its value equals the group's (`BUI menu/radio-item/MenuRadioItem.tsx:50`) **(verified)**. |
-| `dialog`, `alert-dialog` | Open: a shown `[role=dialog]` or `[role=alertdialog]` whose `aria-modal` is not `"false"` (that excludes toasts, `[STRUCT: Toast]`). Closed: a trigger with `aria-haspopup=dialog`. Named by the popup's `aria-labelledby` when open, else by the trigger. | `open`. `text`: the title, the description, then body text up to 1,500 characters. | `press(text)`: if closed and there is a trigger, ask, click the trigger, open wait, then click the match. `setOpen(true)`: click the trigger. `setOpen(false)`: `keydown Escape` on the popup. | Open: a shown popup that is linked or role-matched. Closed: detached or hidden. | `probes/overlays/popups.test.tsx:15`. The benchmark's alert has no trigger (`probes/overlays/benchmark-task.test.tsx:112–117`) **(verified)**. A Popover looks the same and lists as `dialog`, closed or open (`test/components.test.tsx`). |
+| `dialog`, `alert-dialog` | Open: a shown native `dialog[open]`, or a shown `[role=dialog]` or `[role=alertdialog]` whose `aria-modal` is not `"false"` (that excludes toasts, `[STRUCT: Toast]`). Closed: a trigger with `aria-haspopup=dialog`. Named by the popup's `aria-labelledby` when open, else by the trigger. | `open`. `text`: the title, the description, then body text up to 1,500 characters. | `press(text)`: if closed and there is a trigger, ask, click the trigger, open wait, then click the match. `setOpen(true)`: click the trigger. `setOpen(false)`: send Escape to an ARIA popup. For a native dialog, dispatch a cancelable `cancel` event and call `close()` if allowed. | Open: a shown popup. Closed: detached or hidden. A native dialog is closed when detached or its `open` property is false. | `probes/overlays/popups.test.tsx:15`. The benchmark's alert has no trigger (`probes/overlays/benchmark-task.test.tsx:112–117`) **(verified)**. A Popover looks the same and lists as `dialog`, closed or open (`test/components.test.tsx`). |
 
 ## 6. `act`
 
@@ -318,6 +318,8 @@ Each step resolves its target in this order. The order ports `agent.ts:1227–13
    - matching the requested button in an owner that is already open (§6.3);
    - a failed hit test on the resolved target (§4.6).
 
+   A popup opened within a step also gives the remaining hit test a 500 ms window.
+
    `quiet()` only sees DOM activity inside its own window. A dialog that the app opens from a 150 ms timer appeared after `quiet()` had returned (`docs/research/probe-round-2.md` C4, `probes/overlays/quiet.test.tsx:112`), so this deadline is what covers it. A component first seen during the retry has its name and state recorded at that moment, and it joins the step's `gone` baseline (§6.6).
 5. **Open-owner fallback.** For `press` with no args: the exact-text button inside the unique innermost open popup that passes the hit test without scrolling. Naming the owner and passing the button text lets dispatch scroll after approval.
 6. **Look behind** (§7). Its match test is steps 1–3, applied to what each place reveals, so `>` refs stay literal-or-scoped there as well.
@@ -353,12 +355,14 @@ This ports `agent.ts:1621–1735` **(verified)**.
 - **`quiet()`.** Resolves when, over two consecutive frame pairs:
   - no DOM mutation was observed (a `MutationObserver` on `document` watching `childList`, `subtree`, and every attribute except `style`);
   - no element matches `[data-starting-style], [data-ending-style]`;
-  - no `role=dialog|alertdialog|menu|listbox` element with `data-closed` is still connected and visible.
+  - no open native dialog or `role=dialog|alertdialog|menu|listbox` element with `data-closed` is still connected and visible.
 
   The wait is capped at 60 frame pairs, about 2 s. At the cap the step proceeds; it does not fail. `quiet()` runs before each step resolves and before the result is assembled.
 
   It covers only DOM activity inside its window. On the benchmark screen it took 3 frame pairs for the alert to mount, 3 for it to leave, 2 when idle, and 12 for a 300 ms styled exit. It does not wait for timers; the late-arrival deadline (§6.2) covers those (`probes/overlays/quiet.test.tsx:61,112,153`, `docs/research/probe-round-2.md` C1–C6).
 - **Verify.** When `run` returns `expect`, poll `read` every frame pair for up to 30 pairs (`patience`, `agent.ts:173`). If the value is unchanged, fail with `{action} on {name} didn't take: it is still {json}.` If it changed to something else, fail with `…took {now}, not {asked}. It is {now} now.` A controlled parent that accepts within that time passes.
+- **Linked panels.** The control's state in §5 decides the result. Within the verification window, wait for a panel linked by `aria-controls` or reverse `aria-labelledby` to be shown on open, or detached or hidden on close. When there is no link or the window ends, the requested control state is enough.
+- **Remounts.** Select and holder verification may read the replacement of a disconnected control when it reclaims the original ref.
 - **Presses.** A press with no state is settled by `quiet()` and nothing else. Menu radio and checkbox items are verified against their postcondition (§5). A checkbox item that does not invert fails with `press on {name} changed nothing: it is still {json}.`
 
 ### 6.6 Result assembly
@@ -393,14 +397,14 @@ The algorithm follows UI SDK (`agent.ts:1796–2049`, `[SDK §5]`). The reveal h
 **Each enter** runs through `Dispatch.run` as a speculative op (§8):
 
 1. Ask `setValue [label]` on tabs, or `open [label]` on an accordion. **Approving an enter also approves its exact inverse.**
-2. Read `before`, dispatch, then wait for readiness and `quiet()`.
+2. Read `before`, dispatch, then apply the control and linked-panel waits in §6.5 and settle with `quiet()`.
 3. Record the transition as `Entered`:
    - `holder`: the holder's node;
    - `before`;
    - `after`: the tab selected, or the item open;
    - `displaced`: items open in `before` that the bridge's click closed.
 
-   The bridge reads only ready panels. If readiness times out after selection moved, the bridge still tries the guarded restore.
+   Once the control reports the requested state, read what the transition revealed, including when a linked panel's wait reaches its cap.
 4. Read: test for a match, or capture entries for a `closed` query.
 5. Restore, in `finally`.
 
@@ -414,6 +418,8 @@ Otherwise it is skipped (compare `agent.ts:3100`). Restore asks nothing.
 
 - **Tabs:** click the `before` tab.
 - **Accordion:** click the opened item's trigger, then reopen only the `displaced` items that are still closed.
+
+After each restore click, wait for the control and any linked panel as in §6.5.
 
 **Outcome.**
 
@@ -764,3 +770,4 @@ There is no `open` key, because nothing a step acted on is still open. No entry 
 - **§13, smoke coverage.** The Base UI agent arm's smoke now runs the unchanged golden input through the real benchmark tool server and checks the saved settings.
 - **§5, §7 and §11, wording corrected against tests.** Tests added after the MVP showed four sentences that did not describe the code, and in each case the code was right: a closed query shares the 24-place budget as UI SDK's does, an accordion takes its root's ARIA label, an open Popover's buttons belong to its `dialog` entry, and a restore still runs after a person closes a different item (§12 already required that).
 - **§4.7, OTP Field.** Base UI only sets `autocomplete="one-time-code"` on the first visible slot by default. The bridge treats every slot as secret.
+- **§§4.6, 5, 6 and 7, action verification.** Control state decides whether a tab, accordion or collapsible changed. Linked panels affect waiting. Verification follows reclaimed refs, retries hits after opening a popup, recognises native dialogs, scripts SVG clicks and omits marked text from listed implicit option values.

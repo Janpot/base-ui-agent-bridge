@@ -35,7 +35,5 @@ export default {
     { ref: "Change theme preference", action: "press", args: ["Dark"] },
     { ref: "Search...", action: "press" },
   ] },
-  limits: [
-    'Calling setOpen(false) on "Hide table of contents" collapses it, but the bridge reports that it is still open.',
-  ],
+  limits: [],
 }

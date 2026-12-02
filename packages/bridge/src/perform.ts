@@ -1,5 +1,5 @@
 // Adapted from UI SDK page/agent/agent.ts at b5468c6.
-import { click, companion, panelOf, panelReady, quiet, setNativeValue, until } from "./dom"
+import { click, companion, panelOf, panelReady, quiet, setNativeValue, shown, until } from "./dom"
 import { live, verify } from "./dispatch"
 import type { Dispatch } from "./dispatch"
 import { accordion } from "./drivers/accordion"
@@ -13,9 +13,10 @@ import type { Entry } from "./scan"
 import type { AgentStep } from "./types"
 
 function itemOf(entry: Entry, arg: unknown) {
-  const values = entry.items?.filter(each => each.value === arg) ?? []
+  const values = entry.items?.filter(each => (each.el instanceof HTMLOptionElement ? each.el.value : each.value) === arg) ?? []
+  const publicValues = values.length ? values : entry.items?.filter(each => each.value === arg) ?? []
   const labels = entry.items?.filter(each => typeof arg === "string" && fold(each.label) === fold(arg)) ?? []
-  const candidates = values.length ? values : labels
+  const candidates = publicValues.length ? publicValues : labels
   if (candidates.length > 1) return msg.fail(msg.ambiguousItem(entry, arg, candidates.map(item => item.value)))
   return candidates[0] ?? msg.fail(msg.noItem(entry, arg))
 }
@@ -50,20 +51,21 @@ async function selectValue(ctx: Dispatch, entry: Entry, args: unknown[]) {
     })
     if (status === "satisfied") return
     await quiet()
-    const after = live(ctx, entry)
+    const read = () => live(ctx, entry, true)
+    const after = read()
     if (after?.state.open) {
-      await verify(ctx, entry, action, false, true, () => live(ctx, entry)?.items?.find(each => each.el === option.el)?.selected)
+      await verify(ctx, entry, action, false, true, () => read()?.items?.find(each => each.el === option.el)?.selected)
       return
     }
     if (fold(String(after?.state.value)) === fold(option.label)) return
     // A standard-looking display that stays unchanged is indistinguishable from a veto.
     const unchanged = selected && fold(selected.label) === fold(String(display)) && same(display, after?.state.value)
-    if (!unchanged) {
+    if (!unchanged && after?.found.anchor === current.found.anchor) {
       opened = await changePopup(ctx, entry, action, args, true)
       const reopened = live(ctx, entry)
       if (reopened?.items?.some(each => each.selected && fold(each.label) === fold(option.label))) return
     }
-    await verify(ctx, entry, action, display, option.label, () => live(ctx, entry)?.state.value)
+    await verify(ctx, entry, action, display, option.label, () => read()?.state.value)
   } finally {
     if (opened) await changePopup(ctx, opened, action, args, false, "cleanup")
   }
@@ -108,9 +110,9 @@ async function setFlag(ctx: Dispatch, entry: Entry, action: "setOpen" | "setChec
   const key = action === "setOpen" ? "open" : "checked"
   let oldPanel: HTMLElement | undefined
   const check = () => {
-    const fresh = live(ctx, entry)
-    if (!fresh) return arg === false && key === "open" ? !!oldPanel?.isConnected && !oldPanel.hidden : undefined
-    if (key === "open" && !panelReady(fresh.found.anchor, arg, undefined, oldPanel)) return !arg
+    const fresh = live(ctx, entry, key === "open")
+    if (!fresh) return arg === false && key === "open" ? !!oldPanel && shown(oldPanel, true) : undefined
+    if (key === "open" && fresh.found.anchor.getAttribute("aria-expanded") !== String(fresh.state.open)) return undefined
     return fresh.state[key]
   }
   const status = await ctx.run(entry, action, args, fresh => {
@@ -123,7 +125,12 @@ async function setFlag(ctx: Dispatch, entry: Entry, action: "setOpen" | "setChec
       click(el)
     } }
   })
-  if (status === "done") await verify(ctx, entry, action, entry.state[key], arg, check)
+  if (status !== "done") return
+  if (key === "open") await quiet()
+  await verify(ctx, entry, action, entry.state[key], arg, check, false, key === "open" ? () => {
+    const fresh = live(ctx, entry, true)
+    return !fresh || panelReady(fresh.found.anchor, arg, oldPanel)
+  } : undefined)
 }
 
 async function setText(ctx: Dispatch, entry: Entry, action: string, args: unknown[]) {
@@ -142,19 +149,22 @@ async function setItem(ctx: Dispatch, entry: Entry, action: string, args: unknow
   const arg = args[0]
   if (Array.isArray(arg)) return msg.fail(msg.onlyItem(entry, action))
   if (entry.driver === accordion && arg === undefined) return msg.fail(msg.itemRequired(entry, action))
+  const isHolder = holder(entry)
+  const followRemount = isHolder || entry.found.anchor instanceof HTMLSelectElement
   let item = itemOf(entry, arg)
   let want = action === "toggle" ? !item.selected : action !== "close"
   let priorPanel: HTMLElement | undefined
   const status = await ctx.run(entry, action, args, fresh => {
     const choice = itemOf(fresh, arg)
-    const nativeSelect = fresh.found.anchor instanceof HTMLSelectElement
-    if (nativeSelect && fresh.allItems?.find(each => each.value === choice.value)?.el !== choice.el) {
-      msg.fail(msg.ambiguousItem(fresh, arg, (fresh.allItems ?? []).filter(each => each.value === choice.value).map(each => each.value)))
+    const nativeOption = choice.el instanceof HTMLOptionElement ? choice.el : undefined
+    if (nativeOption) {
+      const matches = fresh.allItems?.filter(each => (each.el as HTMLOptionElement).value === nativeOption.value) ?? []
+      if (matches[0]?.el !== nativeOption) msg.fail(msg.ambiguousItem(fresh, arg, matches.map(each => each.value)))
     }
     const companionInput = fresh.found.kind === "radio" && companion(choice.el, "radio")
     const displaced = (fresh.allItems ?? []).filter(each => each.selected && (fresh.driver === accordion || each.el !== choice.el))
     return {
-      target: nativeSelect ? fresh.found.anchor : choice.el,
+      target: nativeOption ? fresh.found.anchor : choice.el,
       chosen: [choice.el],
       displaced: displaced.map(each => each.el),
       affected: [choice.el, ...displaced.map(each => each.el)],
@@ -163,28 +173,38 @@ async function setItem(ctx: Dispatch, entry: Entry, action: string, args: unknow
       disabledMessage: msg.itemDisabled(fresh, choice.label),
       run(el) {
         item = choice
-        priorPanel = holder(entry) ? panelOf(choice.el) : undefined
+        priorPanel = isHolder ? panelOf(choice.el) : undefined
         if (action === "toggle") want = !choice.selected
-        if (nativeSelect) setNativeValue(el, choice.value)
+        if (nativeOption) setNativeValue(el, nativeOption.value)
         else click(el)
       },
     }
   })
   if (status !== "done") return
-  const read = () => {
-    const current = live(ctx, entry)
-    const member = current?.items?.find(each => each.el === item.el)
-    if (!member) return undefined
-    if (holder(entry) && !panelReady(member.el, want, entry.driver === tabs ? "tabpanel" : "region", priorPanel)) return !want
-    return member.selected
-  }
-  if (!await until(() => ctx.signal?.aborted || read() === want)) {
-    const current = live(ctx, entry)
+  if (isHolder) await quiet()
+  let took = false
+  await until(() => {
+    if (ctx.signal?.aborted) return true
+    const current = live(ctx, entry, followRemount)
+    let member = current?.items?.find(each => each.el === item.el)
+    if (!member && followRemount && !item.el.isConnected) {
+      const previous = item.el
+      const matches = current?.items?.filter(each => each.label === item.label &&
+        (previous instanceof HTMLOptionElement && each.el instanceof HTMLOptionElement
+          ? each.el.value === previous.value : each.value === item.value))
+      if (matches?.length === 1) member = matches[0]
+    }
+    took = !!member && (entry.driver === accordion
+      ? member.el.getAttribute("aria-expanded") === String(want) : member.selected === want)
+    return took && !!member && (!isHolder || panelReady(member.el, want, priorPanel))
+  })
+  if (ctx.signal?.aborted) msg.fail(msg.cancelled(entry.ref, action))
+  if (!took) {
+    const current = live(ctx, entry, followRemount)
     const now = current?.state.value
     const subject = current?.secret ? current : entry
     msg.fail(same(entry.state.value, now) ? msg.noTake(subject, action, now) : msg.wrongTake(subject, action, now, arg))
   }
-  if (ctx.signal?.aborted) msg.fail(msg.cancelled(entry.ref, action))
 }
 
 

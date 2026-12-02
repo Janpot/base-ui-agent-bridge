@@ -31,9 +31,5 @@ export default {
     { ref: "Try it", action: "press" },
     { ref: "Enter query", action: "setValue", args: [query] },
   ] },
-  limits: [
-    'Calling setValue("string[]") on "Select schema type" selects it, but the bridge reports a resulting value of undefined.',
-    'Calling setValue("400") on the response tabs selects 400, but the bridge reports a resulting value of undefined.',
-    'Calling setOpen(true) on the playground body’s optional fields reveals the fields, but the bridge reports that the section is still closed.',
-  ],
+  limits: [],
 }

@@ -38,7 +38,7 @@ export class Dispatch {
   constructor(
     readonly scanner: Scanner,
     readonly signal: AbortSignal | undefined,
-    readonly deadline: number,
+    public deadline: number,
     readonly ask?: Ask,
     readonly attribute?: Attribute,
   ) {}
@@ -123,7 +123,7 @@ export class Dispatch {
           continue
         }
         const cover = !skip && hit.cover && this.scanner.scan().find(each => each.listed && each.state.open &&
-          each.found.popup && portalOf(each.found.popup) === hit.cover)
+          each.found.popup && (each.found.popup === hit.cover || portalOf(each.found.popup) === hit.cover))
         return failOrSkip(hit.cover ? msg.covered(current, cover || undefined) : msg.unavailable(ref))
       }
       if (this.attribute) this.attribute(step, () => op.run(op.target))
@@ -134,17 +134,19 @@ export class Dispatch {
   }
 }
 
-export function live(ctx: Dispatch, entry: Entry) {
-  const current = ctx.current(entry)
+export function live(ctx: Dispatch, entry: Entry, followRemount = false) {
+  const current = ctx.current(entry) ?? (followRemount && !entry.found.anchor.isConnected ? ctx.scanner.lookup(entry.ref) : undefined)
   if (!current?.hidden) return current
 }
 
-export async function verify(ctx: Dispatch, entry: Entry, action: string, before: unknown, asked: unknown, read: () => unknown, changedNothing = false) {
-  if (await until(() => ctx.signal?.aborted || live(ctx, entry)?.secret || same(read(), asked))) {
-    if (ctx.signal?.aborted) msg.fail(msg.cancelled(entry.ref, action))
-    return
-  }
+export async function verify(ctx: Dispatch, entry: Entry, action: string, before: unknown, asked: unknown,
+  read: () => unknown, changedNothing = false, ready?: () => boolean) {
+  const took = await until(() => ctx.signal?.aborted || live(ctx, entry)?.secret ||
+    (same(read(), asked) && (!ready || ready())))
+  if (ctx.signal?.aborted) msg.fail(msg.cancelled(entry.ref, action))
+  if (took) return
   const now = read()
+  if (ready && same(now, asked)) return
   msg.fail(same(before, now) || changedNothing
     ? msg.noTake(entry, action, now, changedNothing)
     : msg.wrongTake(entry, action, now, asked))

@@ -40,6 +40,5 @@ export default {
   ] },
   limits: [
     "Task Types, Capabilities and Authors opened with setOpen(true). Calling setValue with Automatic Speech Recognition, Function calling or ai4bharat, respectively, returned \"No button ... Buttons: none.\" and left the option unselected.",
-    "Compare 2 models setOpen(true) opened the native comparison dialog with both model columns, but the bridge reported \"didn't take: it is still false.\"",
   ],
 }

@@ -23,10 +23,10 @@ export const panelOf = (trigger: HTMLElement) => linked(trigger) ?? (trigger.id 
   trigger.ownerDocument.querySelectorAll<HTMLElement>('[aria-labelledby]')
 ).find(el => (el.getAttribute("aria-labelledby") ?? "").split(/\s+/).includes(trigger.id)) : undefined)
 
-export function panelReady(trigger: HTMLElement, open: boolean, role?: string, prior?: HTMLElement) {
+export function panelReady(trigger: HTMLElement, open: boolean, prior?: HTMLElement) {
   const panel = panelOf(trigger) ?? prior
-  if (!open) return !panel?.isConnected || !!panel.hidden
-  return !!panel && (!role || panel.matches(`[role=${role}]`)) && shown(panel, true)
+  if (panel) return shown(panel, true) === open
+  return !open || !trigger.getAttribute("aria-controls")?.trim()
 }
 
 export const disabled = (el: Element) => el.matches(':disabled,[aria-disabled=true],[data-disabled]')
@@ -110,12 +110,17 @@ export function reach(target: HTMLElement, scroll = true) {
       const interactive = at.closest('a[href],button,input,select,textarea,[role=button],[tabindex]')
       if (label instanceof HTMLLabelElement && labels.includes(label) &&
         (!interactive || interactive === alt || interactive === label || !label.contains(interactive))) return true
+      const modal = at.closest("dialog:modal")
       const portal = portalOf(at)
-      if (portal && active.some(backdrop => portalOf(backdrop) === portal)) cover = portal
+      if (modal && !modal.contains(target)) cover = modal
+      else if (portal && active.some(backdrop => portalOf(backdrop) === portal)) cover = portal
       return false
     })
   })
   if (hit()) return { ok: true }
+  const modal = doc.querySelector("dialog:modal")
+  if (cover?.matches("dialog:modal")) return { ok: false, cover }
+  if (modal && !target.closest("dialog:modal")) return { ok: false, cover: modal }
   if (!scroll || active.some(backdrop => !portalOf(backdrop)?.contains(target))) return { ok: false, cover }
   surfaces[0]?.scrollIntoView({ block: "center", inline: "center", behavior: "instant" })
   return { ok: hit(), cover }
@@ -147,7 +152,7 @@ export async function quiet() {
       changed = false
       await frames()
       if (changed || document.querySelector("[data-starting-style],[data-ending-style]") ||
-        elements(document, ':is([role=dialog],[role=alertdialog],[role=menu],[role=listbox])[data-closed]').some(visible)) settled = 0
+        elements(document, ':is(dialog[open],[role=dialog],[role=alertdialog],[role=menu],[role=listbox])[data-closed]').some(visible)) settled = 0
       else settled++
     }
   } finally {
@@ -155,7 +160,10 @@ export async function quiet() {
   }
 }
 
-export const click = (el: HTMLElement) => HTMLElement.prototype.click.call(el)
+export function click(el: Element) {
+  if (el instanceof HTMLElement) HTMLElement.prototype.click.call(el)
+  else el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, composed: true }))
+}
 export const escape = (el: HTMLElement) => el.dispatchEvent(new KeyboardEvent("keydown", {
   key: "Escape", bubbles: true, cancelable: true, composed: true,
 }))

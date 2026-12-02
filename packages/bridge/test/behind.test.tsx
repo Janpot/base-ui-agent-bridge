@@ -1,6 +1,7 @@
 import { Accordion } from "@base-ui/react/accordion"
 import { Collapsible } from "@base-ui/react/collapsible"
 import { Tabs } from "@base-ui/react/tabs"
+import { useState } from "react"
 import type { Allow } from "../src"
 import { get, html, mount } from "./fixtures/dom"
 import { expect, test, vi } from "vitest"
@@ -145,7 +146,7 @@ test("reuses the selected route when its inverse was skipped", async () => {
   expect(get(root, "[aria-selected=true]").textContent).toBe("Second")
 })
 
-test("restores a tab whose selected panel never becomes ready", async () => {
+test("restores a tab with no panel even when the original tab has one", async () => {
   const changes = vi.fn()
   const root = mount(<Tabs.Root defaultValue="a" onValueChange={changes}>
     <Tabs.List><Tabs.Tab value="a">First</Tabs.Tab><Tabs.Tab value="b">Second</Tabs.Tab></Tabs.List>
@@ -530,28 +531,63 @@ test("restores the outer panel when approval for a nested probe rejects", async 
   expect(get(root, "[aria-selected=true]").textContent).toBe("First")
 })
 
-test("does not capture visible controls before their tab panel is ready", async () => {
+test("captures revealed controls when the selected tab's linked panel stays hidden", async () => {
   const root = html(`
     <div role="tablist">
       <button role="tab" aria-selected="true" aria-controls="original-panel">Original</button>
       <button role="tab" aria-selected="false" aria-controls="unready-panel">Unready</button>
     </div>
     <div role="tabpanel" id="original-panel"><button>Original action</button></div>
-    <div id="unready-panel" hidden><button>Unready action</button></div>
+    <div id="unready-panel" role="tabpanel" hidden></div>
+    <button id="revealed" hidden>Unready action</button>
   `)
   const [original, unready] = root.querySelectorAll<HTMLButtonElement>("[role=tab]")
   const changes = vi.fn((tab: HTMLElement) => {
     original.setAttribute("aria-selected", String(tab === original))
     unready.setAttribute("aria-selected", String(tab === unready))
     get(root, "#original-panel").hidden = tab !== original
-    get(root, "#unready-panel").hidden = tab !== unready
+    get(root, "#revealed").hidden = tab !== unready
   })
   original.onclick = () => changes(original)
   unready.onclick = () => changes(unready)
   const result = await createAgent().query({ closed: true, kind: "button" })
-  expect(result).toMatchObject([{ label: "Original action", actions: ["press"] }])
+  expect(result).toMatchObject([
+    { label: "Original action", actions: ["press"] },
+    { label: "Unready action", offPage: true, actions: [] },
+  ])
   expect(changes.mock.calls.map(([tab]) => tab)).toEqual([unready, original])
 })
+
+test.each(["query", "missed step"] as const)("bounds frame waits for panel-less tabs during a %s", async mode => {
+  const changes = vi.fn()
+  function Switcher({ lazy }: { lazy: boolean }) {
+    const [revealed, setRevealed] = useState(false)
+    return <Tabs.Root defaultValue="first" onValueChange={value => {
+      changes(value)
+      if (value === "second") setRevealed(true)
+    }}>
+      <Tabs.List><Tabs.Tab value="first">First</Tabs.Tab><Tabs.Tab value="second">Second</Tabs.Tab></Tabs.List>
+      {lazy && <Tabs.Panel value="first">Original content</Tabs.Panel>}
+      {lazy && revealed && <Tabs.Panel value="second"><button>Lazy action</button></Tabs.Panel>}
+    </Tabs.Root>
+  }
+  const root = mount(<>{Array.from({ length: 10 }, (_, i) => <Switcher key={i} lazy={i === 9} />)}</>)
+  const frames = vi.spyOn(window, "requestAnimationFrame")
+  try {
+    const agent = createAgent()
+    if (mode === "query") {
+      expect(await agent.query({ closed: true, kind: "button" })).toMatchObject([{ label: "Lazy action", offPage: true }])
+    } else {
+      const result = await agent.act({ steps: [{ ref: "Missing action", action: "press" }] })
+      expect(result.error?.message).toContain("Second: Lazy action")
+    }
+    expect(changes.mock.calls.map(([value]) => value)).toEqual(Array.from({ length: 10 }, () => ["second", "first"]).flat())
+    expect(root.querySelectorAll('[aria-selected="true"]').length).toBe(10)
+    expect(frames.mock.calls.length).toBeLessThan(200)
+  } finally {
+    frames.mockRestore()
+  }
+}, 30000)
 
 test("reports the full paths and a leaf-label example when nested routes match", async () => {
   const root = mount(<Tabs.Root defaultValue="general">

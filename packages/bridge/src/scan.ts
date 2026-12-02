@@ -92,7 +92,9 @@ export class Scanner {
     }
     this.retireDisconnected()
     const active = backdrops(doc)
-    const cover = active.length === 1 ? portalOf(active[0]) : undefined
+    const modals = elements(doc, "dialog:modal")
+    const cover = modals.length ? (modals.length === 1 ? modals[0] : undefined)
+      : active.length === 1 ? portalOf(active[0]) : undefined
     const entries: Entry[] = []
     found.sort((a, b) => a.found.anchor.compareDocumentPosition(b.found.anchor) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1)
     for (const { driver, found: group, buttons } of found) {
