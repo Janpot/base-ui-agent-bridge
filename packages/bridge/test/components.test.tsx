@@ -3,7 +3,7 @@ import { Autocomplete } from "@base-ui/react/autocomplete"
 import { Combobox } from "@base-ui/react/combobox"
 import { NumberField } from "@base-ui/react/number-field"
 import { Slider } from "@base-ui/react/slider"
-import { useState } from "react"
+import { createRef, useState } from "react"
 import { flushSync } from "react-dom"
 import { OTPField } from "@base-ui/react/otp-field"
 import { expect, test, vi } from "vitest"
@@ -1828,6 +1828,9 @@ test("reports an unreadable selection when a popup omits the selected option", a
     </Combobox.Popup></Combobox.Positioner></Combobox.Portal>
   </Combobox.Root>)
   const agent = createAgent()
+  // clear is listed once an open list has shown the picker is multiple.
+  await expect(agent.act({ steps: [{ ref: "Filters", action: "setOpen", args: [true] }, { ref: "Filters", action: "setOpen", args: [false] }] }))
+    .resolves.toMatchObject({ ok: true })
   await expect(act(agent, "Filters", "clear")).resolves.toMatchObject({ ok: false,
     error: { message: expect.stringContaining("The selection could not be read.") } })
   expect(agent.snapshot()[0].open).toBe(false)
@@ -1869,6 +1872,7 @@ test("does not offer clear on a single combobox whose input is in its popup", as
   const agent = createAgent()
   expect(agent.snapshot()[0].actions).toEqual(["setValue", "setOpen"])
   await rejectStep(agent, "combobox c1 takes no clear now. It takes: setValue, setOpen.", "Fruit", "clear")
+  await rejectStep(agent, "combobox c1 takes no setValue now. It takes: setValue, setOpen.", "Fruit", "setValue", "")
   expect([changed.mock.calls.length, formOf(root).get("fruit")]).toEqual([0, "Apple"])
 })
 
@@ -2138,16 +2142,19 @@ function setupPicker(layout: Layout, initial: PickerValue,
   return { root, changed, opened, saved, handle, allow, agent: createAgent({ allow }) }
 }
 
-test.each(matrix)("$layout: reads, sets with one approval of the step, then is satisfied with no dispatch", async ({ layout, initial, read: before, form }) => {
+test.each(matrix)("$layout: reads, sets with one approval of the step, then is satisfied without a change", async ({ layout, initial, read: before, form }) => {
   const { root, changed, opened, allow, agent } = setupPicker(layout, initial)
   expect(agent.snapshot()[0]).toMatchObject({ component: "combobox", label: "Fruit", value: before, open: false })
   await expect(act(agent, "Fruit", "setValue", "Pear")).resolves.toMatchObject({ ok: true })
   expect(formOf(root).getAll("fruit")).toEqual(form)
   expect(allow.mock.calls.map(([{ action, args, confirm }]) => ({ action, args, confirm }))).toEqual([{ action: "setValue", args: ["Pear"], confirm: undefined }])
   expect(agent.snapshot()[0].open).toBe(false)
-  const calls = [changed.mock.calls.length, opened.mock.calls.length]
+  const [changes, opens] = [changed.mock.calls.length, opened.mock.calls.length]
   await expect(act(agent, "Fruit", "setValue", "Pear")).resolves.toMatchObject({ ok: true })
-  expect([changed.mock.calls.length, opened.mock.calls.length, allow.mock.calls.length, agent.snapshot()[0].open]).toEqual([...calls, 1, false])
+  // A popup display does not show which option is selected, so the list is opened again and read.
+  const reopens = layout === "single in popup" || layout === "chipless in popup"
+  expect([changed.mock.calls.length, opened.mock.calls.length, allow.mock.calls.length, agent.snapshot()[0].open])
+    .toEqual([changes, opens + (reopens ? 2 : 0), reopens ? 2 : 1, false])
 })
 
 test.each(matrix.flatMap(row => (["veto", "revert", "close"] as const).map(controlled => ({ ...row, controlled }))))(
@@ -2171,8 +2178,8 @@ test.each(matrix)("$layout: fails before a later Save when the app reverts the c
   expect(saved).not.toHaveBeenCalled()
 })
 
-test.each(matrix)("$layout: clears where it lists clear", async ({ layout, initial, cleared }) => {
-  const { root, agent } = setupPicker(layout, initial)
+test.each(matrix)("$layout: clears where it lists clear, then is satisfied without opening", async ({ layout, initial, cleared }) => {
+  const { root, opened, agent } = setupPicker(layout, initial)
   if (!cleared) {
     expect(agent.snapshot()[0].actions).toEqual(["setValue", "setOpen"])
     return
@@ -2181,6 +2188,9 @@ test.each(matrix)("$layout: clears where it lists clear", async ({ layout, initi
   await expect(act(agent, "Fruit", "clear")).resolves.toMatchObject({ ok: true })
   expect(formOf(root).getAll("fruit")).toEqual(cleared)
   expect(agent.snapshot()[0].open).toBe(false)
+  const opens = opened.mock.calls.length
+  await expect(act(agent, "Fruit", "clear")).resolves.toMatchObject({ ok: true })
+  expect(opened.mock.calls.length).toBe(opens)
 })
 
 test.each(matrix)("$layout: keeps a secret selection out of every tool result", async ({ layout, initial }) => {
@@ -2207,26 +2217,15 @@ test("fails a popup-mounted choice the app reverts when its verification popup c
   expect([closes, formOf(root).get("fruit")]).toEqual([2, "Apple"])
 })
 
-test.each([false, true])("clears an empty unnamed popup-mounted single combobox, unless a selection arrives during approval (%s)", async arrives => {
-  let select = () => {}
+test("lists no clear on an empty unnamed popup-mounted single combobox, before or after its mode is known", async () => {
   const opened = vi.fn()
-  function Fruit() {
-    const [value, setValue] = useState<string | null>(null)
-    select = () => flushSync(() => setValue("Apple"))
-    return <Combobox.Root items={["Apple", "Pear"]} value={value} onValueChange={setValue} onOpenChange={opened}>
-      <Combobox.Trigger>Fruit</Combobox.Trigger>{popupList()}</Combobox.Root>
-  }
-  mount(<Fruit />)
-  const agent = createAgent({ allow: () => {
-    if (arrives) select()
-    return true
-  } })
-  // An unnamed, empty companion does not show single or multiple, and either way clear can be carried out.
-  expect(agent.snapshot()[0].actions).toEqual(["setValue", "setOpen", "clear"])
-  const result = await act(agent, "Fruit", "clear")
-  expect(result).toMatchObject(arrives
-    ? { ok: false, error: { message: 'combobox c1 takes no clear now. It takes: setValue, setOpen. Selection now: "Apple".' } }
-    : { ok: true })
+  mount(<Combobox.Root items={["Apple", "Pear"]} onOpenChange={opened}><Combobox.Trigger>Fruit</Combobox.Trigger>{popupList()}</Combobox.Root>)
+  const agent = createAgent()
+  // An unnamed, empty companion does not show single or multiple, and a popup single can never be cleared.
+  expect(agent.snapshot()[0].actions).toEqual(["setValue", "setOpen"])
+  await rejectStep(agent, "combobox c1 takes no clear now. It takes: setValue, setOpen.", "Fruit", "clear")
+  await expect(agent.act({ steps: [{ ref: "Fruit", action: "setOpen", args: [true] }, { ref: "Fruit", action: "setOpen", args: [false] }] }))
+    .resolves.toMatchObject({ ok: true })
   expect([opened.mock.calls.map(([open]) => open), agent.snapshot()[0]]).toMatchObject([[true, false], { open: false, actions: ["setValue", "setOpen"] }])
 })
 
@@ -2244,6 +2243,194 @@ test("does not take the companion of a combobox that follows a lookalike input",
   html(`<div><input role="combobox" aria-haspopup="listbox" aria-label="Lookalike">
     <input role="combobox" aria-haspopup="listbox" aria-label="Real"><input type="text" aria-hidden="true" tabindex="-1"></div>`)
   expect(createAgent().snapshot().map(entry => entry.label)).toEqual(["Real"])
+})
+
+const chipsOf = (values: string[]) => values.map(value =>
+  <Combobox.Chip key={value}>{value}<Combobox.ChipRemove aria-label={`Remove ${value}`} /></Combobox.Chip>)
+
+test.each(["before the input", "in a label that wraps the input"] as const)("keeps a secret combobox's chips private when they come %s", layout => {
+  const canary = "ChipOrderCanary"
+  mount(<div role="dialog" aria-label="Preferences"><Combobox.Root multiple items={[canary, "Pear"]} defaultValue={[canary]}>
+    {layout === "before the input"
+      ? <><Combobox.Chips><Combobox.Value>{chipsOf}</Combobox.Value></Combobox.Chips>
+        <Combobox.Input aria-label="Recipients" data-agent-secret />{outsideList}</>
+      // A remove button would be the label's first labelable element, so these chips have none.
+      : <label><span>Recipients</span><Combobox.Chips><Combobox.Value>{(values: string[]) => values.map(value =>
+        <Combobox.Chip key={value}>{value}</Combobox.Chip>)}</Combobox.Value><Combobox.Input data-agent-secret /></Combobox.Chips></label>}
+  </Combobox.Root><button>Keep</button></div>)
+  expect(document.body.textContent).toContain(canary)
+  const snapshot = createAgent().snapshot()
+  expect(snapshot).toContainEqual(expect.objectContaining({ component: "combobox", label: "Recipients" }))
+  expect(JSON.stringify(snapshot)).not.toContain(canary)
+})
+
+test("keeps a named single combobox single when the form's own hidden input follows it", async () => {
+  const root = mount(<form><Combobox.Root name="fruit" defaultValue="Apple" items={["Apple", "Pear"]}>
+    <Combobox.Input aria-label="Fruit" />{outsideList}</Combobox.Root><input type="hidden" name="version" value="v1" /></form>)
+  const agent = createAgent()
+  expect(agent.snapshot()[0]).toMatchObject({ value: "Apple", actions: ["setValue", "setOpen", "clear"] })
+  await expect(act(agent, "Fruit", "setValue", "Pear")).resolves.toMatchObject({ ok: true })
+  expect([formOf(root).get("fruit"), formOf(root).get("version")]).toEqual(["Pear", "v1"])
+})
+
+test("chooses an option named through aria-labelledby", async () => {
+  const root = mount(<form><span id="pear-name">Pear</span><Combobox.Root name="fruit" items={["Pear"]}><Combobox.Input aria-label="Fruit" />
+    <Combobox.Portal><Combobox.Positioner><Combobox.Popup><Combobox.List>{(name: string) =>
+      <Combobox.Item key={name} value={name} aria-labelledby="pear-name"><span aria-hidden="true">●</span></Combobox.Item>}</Combobox.List>
+    </Combobox.Popup></Combobox.Positioner></Combobox.Portal></Combobox.Root></form>)
+  await expect(act(createAgent(), "Fruit", "setValue", "Pear")).resolves.toMatchObject({ ok: true })
+  expect(formOf(root).get("fruit")).toBe("Pear")
+})
+
+test("leaves an Autocomplete alone when it already holds the requested free text", async () => {
+  const opened = vi.fn(), typed = vi.fn()
+  mount(<Autocomplete.Root defaultValue="Mango" items={["Apple", "Pear"]} onOpenChange={opened} onValueChange={typed}>
+    <Autocomplete.Input aria-label="Fruit" /><Autocomplete.Portal><Autocomplete.Positioner><Autocomplete.Popup>
+      <Autocomplete.List>{(name: string) => <Autocomplete.Item key={name} value={name}>{name}</Autocomplete.Item>}</Autocomplete.List>
+    </Autocomplete.Popup></Autocomplete.Positioner></Autocomplete.Portal></Autocomplete.Root>)
+  const agent = createAgent()
+  await expect(act(agent, "Fruit", "setValue", "Mango")).resolves.toMatchObject({ ok: true })
+  expect([opened.mock.calls.length, typed.mock.calls.length, agent.snapshot()[0]]).toMatchObject([0, 0, { value: "Mango", open: false }])
+})
+
+test("lists clear on an empty outside single before its mode is known, but not on a popup single", async () => {
+  mount(<><Combobox.Root items={["Apple", "Pear"]}><Combobox.Trigger aria-label="Inside">Inside</Combobox.Trigger>{popupList()}</Combobox.Root>
+    <Combobox.Root items={["Apple", "Pear"]}><Combobox.Input aria-label="Outside" />{outsideList}</Combobox.Root></>)
+  const agent = createAgent()
+  expect(agent.snapshot().map(entry => [entry.label, entry.actions])).toEqual([
+    ["Inside", ["setValue", "setOpen"]], ["Outside", ["setValue", "setOpen", "clear"]]])
+  await expect(act(agent, "Outside", "clear")).resolves.toMatchObject({ ok: true })
+  expect(agent.snapshot()[1]).toMatchObject({ label: "Outside", open: false })
+})
+
+test("keeps a trigger a combobox when its popup is portalled between it and its companion", async () => {
+  const container = createRef<HTMLDivElement>()
+  const root = mount(<form><Combobox.Root name="fruit" items={["Apple", "Pear"]}><Combobox.Trigger aria-label="Fruit">Fruit</Combobox.Trigger>
+    <div ref={container} /><Combobox.Portal container={container}><Combobox.Positioner><Combobox.Popup aria-label="Fruit">
+      <Combobox.Input aria-label="Search" />{fruitList}</Combobox.Popup></Combobox.Positioner></Combobox.Portal></Combobox.Root></form>)
+  const agent = createAgent()
+  await expect(act(agent, "Fruit", "setOpen", true)).resolves.toMatchObject({ ok: true })
+  expect(agent.snapshot()[0]).toMatchObject({ component: "combobox", label: "Fruit", open: true })
+  await expect(act(agent, "Fruit", "setValue", "Pear")).resolves.toMatchObject({ ok: true })
+  expect(formOf(root).get("fruit")).toBe("Pear")
+})
+
+test("fails closed when chips with their own role read empty while the form holds a value", async () => {
+  const changed = vi.fn()
+  const root = mount(<form><Combobox.Root multiple name="fruit" defaultValue={["Apple"]} items={["Apple", "Pear"]} onValueChange={changed}>
+    <Combobox.Chips><Combobox.Value>{(values: string[]) => values.map(value =>
+      <Combobox.Chip role="listitem" key={value}>{value}<Combobox.ChipRemove aria-label={`Remove ${value}`} /></Combobox.Chip>)}</Combobox.Value>
+    <Combobox.Input aria-label="Fruit" /></Combobox.Chips>{outsideList}</Combobox.Root></form>)
+  const agent = createAgent()
+  expect(agent.snapshot()[0].value).toBeUndefined()
+  await rejectStep(agent, "clear on Fruit (c2) didn't take. The selection could not be read.", "Fruit", "clear")
+  expect([changed.mock.calls.length, formOf(root).getAll("fruit")]).toEqual([0, ["Apple"]])
+})
+
+test("reports a multiple selection the app changed while a lookup failed", async () => {
+  function Fruit() {
+    const [value, setValue] = useState(["Apple"])
+    return <form><Combobox.Root multiple name="fruit" items={["Apple", "Pear"]} value={value} onOpenChange={open => { if (open) setValue(["Pear"]) }}>
+      <Combobox.Trigger>Fruit</Combobox.Trigger>{popupList()}</Combobox.Root></form>
+  }
+  const root = mount(<Fruit />)
+  const result = await act(createAgent(), "Fruit", "setValue", "Mango")
+  expect(result).toMatchObject({ ok: false, error: { message: expect.stringContaining('Selection now: ["Pear"].') } })
+  expect(formOf(root).getAll("fruit")).toEqual(["Pear"])
+})
+
+test("reports the search text left in an outside input that remounted", async () => {
+  function Fruit() {
+    const [query, setQuery] = useState("")
+    return <form><Combobox.Root name="fruit" defaultOpen inputValue={query} onInputValueChange={setQuery} items={["Apple", "Pear"]}>
+      <Combobox.Input key={query} aria-label="Fruit" />{outsideList}</Combobox.Root></form>
+  }
+  const root = mount(<Fruit />)
+  await waitForPopup("[role=option]")
+  const result = await act(createAgent(), "Fruit", "setValue", "Mango")
+  expect(result).toMatchObject({ ok: false, error: { message: expect.stringContaining('Search text now: "Mango".') } })
+  expect((get(root, "[role=combobox]") as HTMLInputElement).value).toBe("Mango")
+})
+
+test("rechecks an already-selected chipless addition before a later Save", async () => {
+  let reset = () => {}
+  const saved: string[][] = []
+  function Fruit() {
+    const [value, setValue] = useState(["Apple"])
+    reset = () => flushSync(() => setValue([]))
+    return <form><Combobox.Root multiple name="fruit" items={["Apple", "Pear"]} value={value} onValueChange={setValue}>
+      <Combobox.Trigger>Fruit</Combobox.Trigger>{popupList()}</Combobox.Root>
+      <button type="button" onClick={() => saved.push([...value])}>Save</button></form>
+  }
+  mount(<Fruit />)
+  const agent = createAgent({ allow: step => { if (step.action === "press") reset(); return true } })
+  const result = await agent.act({ steps: [{ ref: "Fruit", action: "setValue", args: ["Apple"] }, { ref: "Save", action: "press" }] })
+  expect(result).toMatchObject({ ok: false, error: { step: 0, message: expect.stringContaining("didn't last") } })
+  expect(saved).toEqual([])
+})
+
+test("refuses a chipless addition while a limit hides a selected value", async () => {
+  const saved = vi.fn()
+  function Fruit() {
+    const [value, setValue] = useState(["Apple"])
+    return <form><Combobox.Root multiple name="fruit" items={["Pear", "Apple"]} limit={1} value={value} onValueChange={() => setValue(["Pear"])}>
+      <Combobox.Trigger>Fruit</Combobox.Trigger>{popupList()}</Combobox.Root><button type="button" onClick={saved}>Save</button></form>
+  }
+  const root = mount(<Fruit />)
+  const result = await createAgent().act({ steps: [{ ref: "Fruit", action: "setValue", args: ["Pear"] }, { ref: "Save", action: "press" }] })
+  expect(result).toMatchObject({ ok: false, error: { step: 0, message: expect.stringContaining("needs every selected option readable") } })
+  expect([saved.mock.calls.length, formOf(root).getAll("fruit")]).toEqual([0, ["Apple"]])
+})
+
+test("fails an already-selected popup choice that the app changes as the popup closes", async () => {
+  const saved = vi.fn()
+  function Fruit() {
+    const [value, setValue] = useState<string | null>("Apple")
+    return <form><Combobox.Root name="fruit" items={["Apple", "Pear"]} value={value} onValueChange={setValue}
+      onOpenChange={open => { if (!open) setValue("Pear") }}>
+      <Combobox.Trigger>Fruit</Combobox.Trigger>{popupList()}</Combobox.Root><button type="button" onClick={saved}>Save</button></form>
+  }
+  mount(<Fruit />)
+  const result = await createAgent().act({ steps: [{ ref: "Fruit", action: "setValue", args: ["Apple"] }, { ref: "Save", action: "press" }] })
+  expect(result).toMatchObject({ ok: false, error: { step: 0, message: expect.stringContaining("changed again") } })
+  expect(saved).not.toHaveBeenCalled()
+})
+
+test("chooses by the current labels after the app swaps the labels of two options", async () => {
+  let relabel = () => {}
+  function Fruit() {
+    const [swapped, swap] = useState(false)
+    relabel = () => flushSync(() => swap(true))
+    const label = (id: string) => (id === "a") === swapped ? "Pear" : "Apple"
+    return <form><Combobox.Root name="fruit" defaultValue="a" items={["a", "b"]} itemToStringLabel={label}>
+      <Combobox.Trigger aria-label="Fruit"><Combobox.Value>{(id: string) => label(id)}</Combobox.Value></Combobox.Trigger>
+      <Combobox.Portal><Combobox.Positioner><Combobox.Popup aria-label="Fruit"><Combobox.Input aria-label="Search" />
+        <Combobox.List>{(id: string) => <Combobox.Item key={id} value={id}>{label(id)}</Combobox.Item>}</Combobox.List>
+      </Combobox.Popup></Combobox.Positioner></Combobox.Portal></Combobox.Root></form>
+  }
+  const root = mount(<Fruit />)
+  const agent = createAgent()
+  await expect(act(agent, "Fruit", "setValue", "Pear")).resolves.toMatchObject({ ok: true })
+  relabel()
+  await expect(act(agent, "Fruit", "setValue", "Pear")).resolves.toMatchObject({ ok: true })
+  expect([formOf(root).get("fruit"), get(root, "button").textContent]).toEqual(["a", "Pear"])
+})
+
+test("clears a popup multiple picker after the app removes its name", async () => {
+  let unname = () => {}
+  function Fruit() {
+    const [name, setName] = useState<string | undefined>("fruit")
+    unname = () => flushSync(() => setName(undefined))
+    return <Combobox.Root multiple name={name} defaultValue={["Apple"]} items={["Apple", "Pear"]}>
+      <Combobox.Trigger aria-label="Fruit"><Combobox.Value>{(values: string[]) => values.join(", ")}</Combobox.Value></Combobox.Trigger>
+      {popupList()}</Combobox.Root>
+  }
+  const root = mount(<Fruit />)
+  const agent = createAgent()
+  agent.snapshot()
+  unname()
+  await expect(act(agent, "Fruit", "clear")).resolves.toMatchObject({ ok: true })
+  expect(get(root, "[role=combobox]").textContent).toBe("")
 })
 
 test("selects a Base UI tab and lists the other tab as closed", async () => {
