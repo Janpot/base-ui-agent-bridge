@@ -87,27 +87,48 @@ export async function press(ctx: Dispatch, entry: Entry, args: unknown[]) {
     const radio = button.el.matches('[role=menuitemradio]')
     const checkbox = button.el.matches('[role=menuitemcheckbox]')
     const desired = radio || !wasChecked
+    const result = () => {
+      const after = live(ctx, entry)
+      const label = entry.secret || current.secret || after?.secret ? "[redacted]" : button.label
+      return msg.pressed(entry.ref, label, !!opened, current.state.open !== undefined && !after?.state.open)
+    }
     if (radio || checkbox) {
+      const read = () => {
+        const owner = live(ctx, entry)
+        const item = owner && matchPress(owner, button.label).match
+        if (item && item.el.getAttribute("role") === button.el.getAttribute("role")) return aria(item.el, "aria-checked")
+      }
       if (button.el.isConnected) await frames()
-      if (!button.el.isConnected || aria(button.el, "aria-checked") !== desired) {
-        const after = live(ctx, entry)
-        let reopened: Entry | undefined
+      let reopened: Entry | undefined
+      const reopen = async () => {
+        const owner = live(ctx, entry)
+        if (owner?.state.open === false && !owner.secret) {
+          reopened = await changePopup(ctx, entry, "press", args, true, "explicit", what)
+        }
+      }
+      const close = (popup: Entry) => changePopup(ctx, popup, "press", args, false, "cleanup")
+      let check: () => void
+      try {
+        await reopen()
+        check = await verify(ctx, entry, "press", wasChecked, desired, read, checkbox)
+      } catch (error) {
+        if (reopened) await close(reopened)
+        throw error
+      }
+      ctx.postcondition = async () => {
+        let holds = false
         try {
-          if (!after?.state.open && !button.el.isConnected) reopened = await changePopup(ctx, entry, "press", args, true, "explicit", what)
-          await verify(ctx, entry, "press", wasChecked, desired, () => {
-            const owner = live(ctx, entry)
-            const item = owner && matchPress(owner, button.label).match
-            return item && aria(item.el, "aria-checked")
-          }, checkbox)
+          await reopen()
+          check()
+          holds = true
         } finally {
-          if (reopened) await changePopup(ctx, reopened, "press", args, false, "cleanup")
+          const cleanup = reopened ?? (!holds ? opened : undefined)
+          if (cleanup) await close(cleanup)
         }
       }
     }
     await quiet()
-    const after = live(ctx, entry)
-    const label = entry.secret || current.secret || after?.secret ? "[redacted]" : button.label
-    return msg.pressed(entry.ref, label, !!opened, current.state.open !== undefined && !after?.state.open)
+    return radio || checkbox ? result : result()
   } catch (error) {
     if (opened) await changePopup(ctx, opened, "press", args, false, "cleanup")
     throw error

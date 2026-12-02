@@ -33,6 +33,7 @@ const sameApproval = (a: Approval, b: Approval) =>
 
 export class Dispatch {
   dispatched = false
+  postcondition?: () => void | Promise<void>
   private readonly approvals: Approval[] = []
   private resumed?: { entry: Entry; current: Entry }
   constructor(
@@ -140,14 +141,20 @@ export function live(ctx: Dispatch, entry: Entry, followRemount = false) {
 }
 
 export async function verify(ctx: Dispatch, entry: Entry, action: string, before: unknown, asked: unknown,
-  read: () => unknown, changedNothing = false, ready?: () => boolean) {
-  const took = await until(() => ctx.signal?.aborted || live(ctx, entry)?.secret ||
-    (same(read(), asked) && (!ready || ready())))
+  read: () => unknown, changedNothing = false, ready?: () => boolean,
+  matches = (now: unknown) => same(now, asked)) {
+  let secret = false
+  const isSecret = () => secret ||= !!live(ctx, entry)?.secret
+  const took = await until(() => ctx.signal?.aborted || isSecret() || (matches(read()) && (!ready || ready())))
   if (ctx.signal?.aborted) msg.fail(msg.cancelled(entry.ref, action))
-  if (took) return
-  const now = read()
-  if (ready && same(now, asked)) return
-  msg.fail(same(before, now) || changedNothing
-    ? msg.noTake(entry, action, now, changedNothing)
-    : msg.wrongTake(entry, action, now, asked))
+  const check = () => {
+    if (isSecret()) return
+    const now = read()
+    if (matches(now)) return
+    msg.fail(same(before, now) || changedNothing
+      ? msg.noTake(entry, action, now, changedNothing)
+      : msg.wrongTake(entry, action, now, asked))
+  }
+  if (!took) check()
+  return check
 }

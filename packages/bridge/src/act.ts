@@ -92,8 +92,10 @@ export async function act(scanner: Scanner, input: { steps: AgentStep[] }, signa
       const firstFound = new Map(prior)
       const resolved = await resolveTarget(ctx, step, prior, firstFound, visited, search)
       target = resolved.entry
-      const result = await perform(ctx, target, resolved.step)
+      const performed = await perform(ctx, target, resolved.step)
       await quiet()
+      if (ctx.postcondition) await ctx.postcondition()
+      const result = typeof performed === "function" ? performed() : performed
       if (ctx.dispatched) lastDispatch = performance.now()
       const after = listed(scanner.scan())
       log.push({
