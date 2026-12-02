@@ -1,0 +1,265 @@
+{
+  "framework": "react",
+  "model": "sonnet",
+  "rounds": [
+    [
+      {
+        "library": "Base UI blind-5",
+        "tools": "browser",
+        "calls": 18,
+        "chars": 52537,
+        "seconds": 55.301,
+        "tokens": 195616,
+        "cost": 0.1051167,
+        "correct": true,
+        "message": "I think it succeeded, but the app showed no \"saved\" message after I clicked Save settings. I used 18 tool calls, including `done`.\n\nBefore saving, I checked each setting:\n- **Project name:** Atlas.\n- **Visibility:** Internal.\n- **Priya Shah:** now shows as Admin.\n- **Tom Becker:** gone from the members list after I confirmed the removal.\n- **Email notifications:** Deploy failures is on and Weekly digest is off. The Slack boxes are unchanged.\n\nOne call timed out because the page refs had changed after the removal. A fresh snapshot fixed it.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI blind-5",
+        "tools": "agent",
+        "calls": 5,
+        "chars": 1436,
+        "seconds": 17.797,
+        "tokens": 32514,
+        "cost": 0.0297612,
+        "correct": false,
+        "saved": [],
+        "message": "The task failed. I made 5 tool calls, including `done`.\n\nThe project name is now Atlas and the visibility is Internal, but I did not save. The page only shows Project name, Visibility and Save settings. I couldn't find Priya Shah, Tom Becker, the Email notifications toggles or the Slack ones, even with a closed-sections query and a snapshot. So I couldn't make Priya an admin, remove Tom, or change the Deploy failures and Weekly digest toggles.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI blind-5",
+        "tools": "aria-batch",
+        "calls": 11,
+        "chars": 8348,
+        "seconds": 30.257,
+        "tokens": 87402,
+        "cost": 0.0542883,
+        "correct": true,
+        "message": "The task succeeded, and I saved the settings. I used 11 tool calls, not counting `done`.\n\nI didn't re-read the General fields after saving. I did check the other changes in each step's output: Priya Shah now shows as Admin, and Deploy failures Email and Weekly digest Email have the right values.\n\nTwo things went wrong:\n- I assumed the Deploy failures and Weekly digest toggles would be reachable by their labels. That batch failed, and I had to take a snapshot to find the checkbox names (for example \"Deploy failures Email\").\n- The Members actions only appeared after I opened each member's menu. Removing Tom Becker needed the extra confirmation click.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI blind-5",
+        "tools": "browser",
+        "calls": 16,
+        "chars": 47166,
+        "seconds": 41.864,
+        "tokens": 250319,
+        "cost": 0.13475740000000003,
+        "correct": true,
+        "message": "Succeeded, with one caveat: the save click showed no confirmation message, so I can't confirm the save went through.\n\nI made 16 tool calls, including `done`.\n\n- **Project:** renamed to Atlas, visibility set to Internal.\n- **Members:** Priya Shah is now an admin, and Tom Becker is removed after I confirmed the dialog.\n- **Email notifications:** Deploy failures is on and Weekly digest is off. I left Slack as it was.\n\nI checked each value in the snapshots before saving. Only one settings section shows at a time, so I switched between General, Members and Notifications to check them. After saving, I saw only the General section.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI blind-5",
+        "tools": "agent",
+        "calls": 5,
+        "chars": 1150,
+        "seconds": 15.484,
+        "tokens": 31932,
+        "cost": 0.0278955,
+        "correct": false,
+        "saved": [],
+        "message": "I did not finish the task, and I did not save.\n\nThe page only has three components: Project name, Visibility and Save settings. I set the name to Atlas and visibility to Internal. Those two changes are unsaved.\n\nPriya Shah, Tom Becker and the Email notifications toggles aren't on the page. A full-page query and a search for \"Priya\" found nothing. So I couldn't make Priya an admin, remove Tom, or change the Deploy failures and Weekly digest toggles.\n\nI made 5 tool calls: act, query, snapshot, query, done.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI blind-5",
+        "tools": "aria-batch",
+        "calls": 14,
+        "chars": 7286,
+        "seconds": 30.314,
+        "tokens": 87836,
+        "cost": 0.0556187,
+        "correct": true,
+        "message": "The task probably succeeded, but I didn't confirm the final saved state. I made 13 tool calls, including `done`.\n\nEach change showed the right value in the step that made it. That covers the name (Atlas), visibility (Internal), Priya Shah as admin, Tom Becker's removal (confirmed in the dialog), Deploy failures on for email and Weekly digest off for email. I didn't touch the Slack settings. I clicked Save settings last, and it reported no error.\n\nBefore saving, I tried to re-read the name, Priya's role and Tom's removal. The page only showed the Notifications section at that point, so those lookups found nothing. I saved anyway.\n\nThe batch targets for the notification checkboxes needed a second attempt. They are named like \"Deploy failures Email\".",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI blind-5",
+        "tools": "browser",
+        "calls": 15,
+        "chars": 47385,
+        "seconds": 37.491,
+        "tokens": 202520,
+        "cost": 0.1288623,
+        "correct": true,
+        "message": "Succeeded, though I saw no explicit save confirmation. I made 15 tool calls, counting `done`.\n\nAll the changes were made and I clicked Save settings:\n- The project is renamed to Atlas.\n- Visibility is Internal.\n- Priya Shah is an admin.\n- Tom Becker is removed after confirming the dialog.\n- Email notifications now have Deploy failures on and Weekly digest off. The Slack checkboxes are unchanged.\n\nI checked each value in the page snapshots as I went. I didn't re-check the General fields right before saving, because the other sections are in separate views. The page showed no success message after the save, so I can't confirm it went through.\n\nThe settings are split across sections, so I had to navigate between them.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI blind-5",
+        "tools": "agent",
+        "calls": 5,
+        "chars": 1150,
+        "seconds": 15.006,
+        "tokens": 31869,
+        "cost": 0.0274866,
+        "correct": false,
+        "saved": [],
+        "message": "The task did not succeed. I made 5 tool calls, not counting `done`.\n\nThe page only shows three components: Project name, Visibility and Save settings. I set the name to Atlas and visibility to Internal, but I did not save.\n\nThe page has no members list and no Email notifications section. A closed-sections query and a search for \"Priya\" both found nothing. So I couldn't make Priya Shah an admin, remove Tom Becker, or change the Deploy failures and Weekly digest toggles. I stopped instead of saving a partial result.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI blind-5",
+        "tools": "aria-batch",
+        "calls": 10,
+        "chars": 12689,
+        "seconds": 26.7,
+        "tokens": 79632,
+        "cost": 0.0614858,
+        "correct": true,
+        "message": "The task succeeded, using 10 tool calls in total (including `done`). I didn't re-read the page after saving, so the only evidence the save worked is that the save step ran without error.\n\n- **Changes made:**\n  - Renamed the project to Atlas.\n  - Set visibility to Internal.\n  - Made Priya Shah an admin.\n  - Removed Tom Becker, after confirming in the dialog.\n  - Turned on Email for Deploy failures.\n  - Turned off Email for Weekly digest.\n  - Left Slack as it was.\n- **Difficulties:**\n  - `survey` showed only the General section.\n  - I needed one `snapshot` to find the member menus.\n  - My first notifications step used a wrong target name, so I took a second `snapshot`.\n- **Checks before saving:** I checked each value from the step results, but not the Members and Notifications sections together in one final read.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI blind-5",
+        "tools": "browser",
+        "calls": 15,
+        "chars": 47385,
+        "seconds": 31.718,
+        "tokens": 202522,
+        "cost": 0.12877070000000002,
+        "correct": true,
+        "message": "Succeeded, with one caveat: the app showed no \"saved\" message after I clicked Save settings.\n\nI made 17 tool calls before `done`, plus the `done` call itself.\n\nBefore saving, I checked each change in the snapshots:\n- The project name was Atlas and the visibility was Internal.\n- Priya Shah showed as Admin.\n- Tom Becker was gone after I confirmed the removal dialog.\n- Email Deploy failures was on and Weekly digest was off. The Slack boxes were unchanged.\n\nI didn't reopen the General or Members tabs after saving.\n\nThe settings were split across tabs, so I switched between them to reach each section.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI blind-5",
+        "tools": "agent",
+        "calls": 6,
+        "chars": 1452,
+        "seconds": 16.637,
+        "tokens": 37973,
+        "cost": 0.0301159,
+        "correct": false,
+        "saved": [],
+        "message": "The task failed. I made 6 tool calls, and I did not save.\n\nThe page only showed three components: Project name, Visibility and Save settings. I set the name to Atlas and the visibility to Internal. The member list (Priya Shah, Tom Becker) and the Email notifications toggles never appeared. That held after a full query that included closed sections, a snapshot, and a search for \"Priya\". I didn't make Priya an admin, remove Tom or change the notifications. I didn't press Save, because the settings would have been only partly done.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI blind-5",
+        "tools": "aria-batch",
+        "calls": 14,
+        "chars": 10146,
+        "seconds": 34.858,
+        "tokens": 102806,
+        "cost": 0.0652474,
+        "correct": true,
+        "message": "I think it succeeded, but I didn't re-check the saved page. I made 15 tool calls, not counting `done`.\n\nI renamed the project to Atlas, set visibility to Internal, made Priya Shah an admin and removed Tom Becker after the confirm dialog. I also turned on Deploy failures email and turned off Weekly digest email. I left Slack alone, then clicked Save settings, which returned ok.\n\nI confirmed the name, visibility and the Priya and Tom changes from the step outputs, not in a final check before saving. The final snapshot did show the two email toggles right.\n\nThe survey listed only the General section. Members and Notifications were separate tabs that I had to open with a snapshot and by clicking their links.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI blind-5",
+        "tools": "browser",
+        "calls": 15,
+        "chars": 47385,
+        "seconds": 33.843,
+        "tokens": 202429,
+        "cost": 0.1283879,
+        "correct": true,
+        "message": "Succeeded, with one gap: I never saw a save confirmation, because the page showed no message after I clicked Save.\n\nI made 14 tool calls, plus `done`. The project is renamed to Atlas and its visibility is Internal. Priya Shah is an admin, and Tom Becker is removed after I confirmed the dialog. Email notifications now have Deploy failures on and Weekly digest off. I left Slack alone.\n\nI didn't recheck the General fields after saving. I did see Atlas and Internal right after setting them. The page shows one section at a time, so I had to switch between them.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI blind-5",
+        "tools": "agent",
+        "calls": 6,
+        "chars": 1452,
+        "seconds": 16.167,
+        "tokens": 37974,
+        "cost": 0.030214100000000004,
+        "correct": false,
+        "saved": [],
+        "message": "The task failed. I made 6 tool calls, including `done`.\n\nThe page only exposes three components: Project name, Visibility and Save settings. I set the name to Atlas and the visibility to Internal. I couldn't find Priya Shah, Tom Becker or the Email notifications toggles, even with a closed-section query and two snapshots. So I didn't make Priya an admin, remove Tom or change the notifications. I didn't press Save, so the name and visibility changes are unsaved.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI blind-5",
+        "tools": "aria-batch",
+        "calls": 12,
+        "chars": 8743,
+        "seconds": 31.682,
+        "tokens": 79526,
+        "cost": 0.055053000000000005,
+        "correct": true,
+        "message": "Succeeded, with one caveat: after I clicked Save, I never checked that the save went through. The click returned \"ok\" and nothing more. I made 14 tool calls, including `done`.\n\nEach change showed the right value in the tool output when I made it:\n- The project is renamed to Atlas.\n- Visibility is Internal.\n- Priya Shah shows as Admin.\n- Tom Becker is removed, after I confirmed the dialog.\n- Email notifications have Deploy failures on and Weekly digest off. Slack was left alone.\n\nBefore saving, I re-checked only the notification checkboxes.\n\nOne batch failed. The notification checkboxes weren't reachable until I opened the Notifications tab and found their exact names (\"Deploy failures Email\").",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ]
+  ],
+  "medians": [
+    {
+      "library": "Base UI blind-5",
+      "tools": "browser",
+      "calls": 15,
+      "chars": 47385,
+      "seconds": 37.491,
+      "tokens": 202520,
+      "cost": 0.12877070000000002,
+      "correct": "5/5"
+    },
+    {
+      "library": "Base UI blind-5",
+      "tools": "agent",
+      "calls": 5,
+      "chars": 1436,
+      "seconds": 16.167,
+      "tokens": 32514,
+      "cost": 0.0297612,
+      "correct": "0/5"
+    },
+    {
+      "library": "Base UI blind-5",
+      "tools": "aria-batch",
+      "calls": 12,
+      "chars": 8743,
+      "seconds": 30.314,
+      "tokens": 87402,
+      "cost": 0.0556187,
+      "correct": "5/5"
+    }
+  ],
+  "commit": "c14c028ca2acd55f68452002e92702b7cee28bd3",
+  "dirty": false
+}
