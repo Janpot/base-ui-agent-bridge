@@ -1,5 +1,9 @@
+import type { Reader } from "../dom"
 import { item, required, single } from "./driver"
 import type { Driver } from "./driver"
+
+const labelOf = (option: HTMLOptionElement, reader: Reader) =>
+  option.getAttribute("label") ?? reader.textOf(option, undefined, true)
 
 export const nativeSelect: Driver = {
   selector: "select:not([multiple])",
@@ -7,13 +11,13 @@ export const nativeSelect: Driver = {
   read({ anchor }, reader) {
     const select = anchor as HTMLSelectElement
     const option = select.selectedOptions[0]
-    const value = !option || reader.marks.hidden(option) ? null : reader.marks.privateText(option) ? "[redacted]" : option.label
+    const value = !option || reader.marks.hidden(option) ? null : reader.marks.privateText(option) ? "[redacted]" : labelOf(option, reader)
     return { value, required: required(select) }
   },
   items({ anchor }, reader) {
     return [...(anchor as HTMLSelectElement).options].map(option => ({
       ...item(option, reader, option.selected, option.value),
-      label: option.label.trim().slice(0, 80),
+      label: labelOf(option, reader).trim().slice(0, 80),
       disabled: option.disabled || (option.parentElement instanceof HTMLOptGroupElement && option.parentElement.disabled),
     }))
   },

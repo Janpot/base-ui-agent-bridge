@@ -383,26 +383,30 @@ test("excludes a NumberField input and drives its increment as a button", async 
   expect(agent.snapshot()).toEqual(entries)
 })
 
-test("currently exposes the trailing OTP digits and requires a ref to set the whole code", async () => {
+test("redacts every OTP slot and requires a ref to set the whole code", async () => {
   const changed = vi.fn(), completed = vi.fn()
   const root = mount(components.otpField(changed, completed))
   const agent = createAgent()
   const label = "Verification code"
-  const slots = (values: string[]) => values.map((value, index) => ({ ...input(label, value, `c${index + 1}`), section: label }))
-  await read(agent, slots(["[redacted]", "2", "3"]))
+  const slots = [1, 2, 3].map(index => ({ ...input(label, "[redacted]", `c${index}`), section: label }))
+  await read(agent, slots)
+  expect(JSON.stringify(agent.snapshot())).not.toMatch(/[456]/)
+  expect(JSON.stringify(await agent.query({ closed: true }))).not.toMatch(/[456]/)
   const error = '"Verification code" names 3 components: c1 Verification code > Verification code, c2 Verification code > Verification code, c3 Verification code > Verification code. Use a ref, or put its section first, like "Verification code > Verification code". A page tells them apart with a word in one label the other lacks, like a verb or the row\'s name.'
-  await rejectStep(agent, error, label, "setValue", "456")
+  const rejected = await rejectStep(agent, error, label, "setValue", "789")
+  expect(JSON.stringify(rejected)).not.toMatch(/[456789]/)
   expect(changed).not.toHaveBeenCalled()
   expect(completed).not.toHaveBeenCalled()
 
-  const result = await act(agent, "c1", "setValue", "456")
+  const result = await act(agent, "c1", "setValue", "789")
   expect(result).toMatchObject({ ok: true, values: {
-    "c1 Verification code > Verification code": "[redacted]", "c2 Verification code > Verification code": "5", "c3 Verification code > Verification code": "6",
+    "c1 Verification code > Verification code": "[redacted]", "c2 Verification code > Verification code": "[redacted]", "c3 Verification code > Verification code": "[redacted]",
   } })
-  expect(changed).toHaveBeenCalledExactlyOnceWith("456", expect.any(Object))
+  expect(JSON.stringify(result)).not.toMatch(/[456789]/)
+  expect(changed).toHaveBeenCalledExactlyOnceWith("789", expect.any(Object))
   expect(completed).not.toHaveBeenCalled()
-  expect([...root.querySelectorAll<HTMLInputElement>("input:not([aria-hidden=true])")].map(slot => slot.value)).toEqual(["4", "5", "6"])
-  expect(agent.snapshot()).toEqual(slots(["[redacted]", "5", "6"]))
+  expect([...root.querySelectorAll<HTMLInputElement>("input:not([aria-hidden=true])")].map(slot => slot.value)).toEqual(["7", "8", "9"])
+  expect(agent.snapshot()).toEqual(slots)
 })
 
 test("recognises a closed Popover trigger as a dialog and can open and dismiss it", async () => {
@@ -598,8 +602,7 @@ test("excludes a non-modal Toast and lets the agent press its exposed close butt
   expect(agent.snapshot()).toEqual([showNotice])
 })
 
-// §§5 and 11 exclude toasts, but src/drivers/dialog.ts:7 accepts non-modal alertdialogs.
-test.fails("excludes a high-priority Toast from dialogs after a person focuses it", async () => {
+test("excludes a high-priority Toast from dialogs after a person focuses it", async () => {
   const closed = vi.fn()
   const root = mount(<Notifications priority="high" closed={closed} />)
   const agent = createAgent()

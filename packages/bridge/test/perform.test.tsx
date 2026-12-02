@@ -630,8 +630,7 @@ test("verifies the chosen Base UI radio state even when there is no companion in
   expect(changed).toHaveBeenCalledExactlyOnceWith("public", expect.any(Object))
 })
 
-// §5 cleanup: press.ts:45 only records a trigger click after the open wait succeeds.
-test.fails("closes a menu this step opened when its open wait times out", async () => {
+test("closes a menu this step opened when its open wait times out", async () => {
   const opened = vi.fn()
   const pressed = vi.fn()
   mount(<>
@@ -651,8 +650,21 @@ test.fails("closes a menu this step opened when its open wait times out", async 
   expect(expanded).toBe("false")
 }, 8000)
 
-// §5 collapsible close postcondition: perform.ts:112 accepts a missing trigger without reading the prior panel.
-test.fails("requires the old panel to close even when a collapsible trigger is removed", async () => {
+test("closes a Select this step opened when its open wait times out", async () => {
+  const opened = vi.fn()
+  const changed = vi.fn()
+  mount(<>
+    <style>{'[role=listbox] { opacity:0 !important }'}</style>
+    {Country({ onOpenChange: opened, onValueChange: changed })}
+  </>)
+  const result = await set(createAgent(), "Country", "setValue", "Germany")
+  expect(result.error?.message).toContain("didn't take")
+  expect(changed).not.toHaveBeenCalled()
+  expect(opened.mock.calls.map(([open]) => open)).toEqual([true, false])
+  expect(get(document, "[aria-haspopup=listbox]").getAttribute("aria-expanded")).toBe("false")
+}, 8000)
+
+test("requires the old panel to close even when a collapsible trigger is removed", async () => {
   const root = html('<button aria-expanded="true" aria-controls="panel">Target</button><div id="panel">Content</div>')
   const panel = get(root, "#panel")
   const trigger = get(root, "button")

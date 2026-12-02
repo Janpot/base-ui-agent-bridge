@@ -50,7 +50,7 @@ export class Reader {
 
   textOf(el: Element, skip: ReadonlySet<Element> = new Set(), own = false, separate = false): string {
     if (this.marks.hidden(el) || this.marks.privateNodes.has(el) || (!own && this.marks.privateText(el)) ||
-      el.matches(unread) || el.closest(leaving)) return ""
+      el.matches(unread) || el.closest(`${leaving},[hidden],${hidden}:not([data-base-ui-inert])`)) return ""
     const walk = (parent: Element): string => {
       let text = ""
       for (const node of parent.childNodes) {

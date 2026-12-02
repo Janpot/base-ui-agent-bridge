@@ -90,8 +90,7 @@ test.each(["timeout", "abort"] as const)("%s releases the queue and aborts the a
   expect(callbacks).toHaveBeenCalledTimes(1)
 })
 
-// §8 requires another approval when the anchor changes; src/scan.ts:170 rejects the replacement at src/dispatch.ts:58.
-test.fails("asks again when a new anchor reclaims the approved field's ref", async () => {
+test("asks again when a new anchor reclaims the approved field's ref", async () => {
   const root = html('<section aria-label="Profile"><input aria-label="Name" value="Before"></section>')
   const original = get(root, "input") as HTMLInputElement
   const replacement = original.cloneNode() as HTMLInputElement
@@ -110,6 +109,26 @@ test.fails("asks again when a new anchor reclaims the approved field's ref", asy
   expect({ requests: allow.mock.calls.map(([step]) => step.ref), ok: result.ok, writes: written.mock.calls.length })
     .toEqual({ requests: [ref, ref], ok: true, writes: 1 })
   expect(replacement.value).toBe("After")
+})
+
+test("keeps verification on the dispatched field when a later remount reclaims its ref", async () => {
+  const root = html('<input aria-label="Name" value="Before">')
+  const original = get(root, "input") as HTMLInputElement
+  const approved = original.cloneNode() as HTMLInputElement
+  const later = original.cloneNode() as HTMLInputElement
+  later.value = "After"
+  approved.addEventListener("input", () => approved.replaceWith(later))
+  const allow = vi.fn<Allow>(() => {
+    if (original.isConnected) original.replaceWith(approved)
+    return true
+  })
+  const agent = createAgent({ allow })
+  const [{ ref }] = agent.snapshot()
+  const result = await agent.act({ steps: [{ ref, action: "setValue", args: ["After"] }] })
+  expect(allow).toHaveBeenCalledTimes(2)
+  expect(later.isConnected).toBe(true)
+  expect(agent.snapshot()).toMatchObject([{ ref, value: "After" }])
+  expect(result.ok).toBe(false)
 })
 
 test.each([["B", "A; B"], ["A", "A"]])("joins step confirmations with a chosen-item mark of %s", async (mark, confirm) => {

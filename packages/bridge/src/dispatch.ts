@@ -34,6 +34,7 @@ const sameApproval = (a: Approval, b: Approval) =>
 export class Dispatch {
   dispatched = false
   private readonly approvals: Approval[] = []
+  private resumed?: { entry: Entry; current: Entry }
   constructor(
     readonly scanner: Scanner,
     readonly signal: AbortSignal | undefined,
@@ -42,20 +43,30 @@ export class Dispatch {
     readonly attribute?: Attribute,
   ) {}
 
+  current(entry: Entry) {
+    return this.scanner.lookup(this.resumed?.entry === entry ? this.resumed.current : entry)
+  }
+
   async run(
     entry: Entry, action: string, args: unknown[], plan: Plan,
     mode: "explicit" | "speculative" | "inverse" | "cleanup" = "explicit",
     what = "make this change",
   ): Promise<"done" | "satisfied" | "skipped"> {
-    const { ref, found } = entry
+    const { ref } = entry
     const skip = mode !== "explicit"
     const preapproved = mode === "inverse" || mode === "cleanup"
     const failOrSkip = (message: string) => skip ? "skipped" as const : msg.fail(message)
     let approved: Approval | undefined
     let changes = 0
+    let rechecking = false
     for (;;) {
       if (this.signal?.aborted && !preapproved) msg.fail(msg.cancelled(ref, action))
-      const current = this.scanner.lookup(entry)
+      let current = skip ? this.scanner.lookup(entry) : this.current(entry)
+      if (!current && rechecking) {
+        current = this.scanner.lookup(ref)
+        if (current) this.resumed = { entry, current }
+      }
+      rechecking = false
       if (!current || current.hidden || !current.listed) {
         return failOrSkip(current?.hidden ? msg.hidden(ref) : msg.unavailable(ref))
       }
@@ -73,7 +84,7 @@ export class Dispatch {
       const confirm = marks.confirm(affected)
       const chosen = op.chosen ?? []
       const displaced = op.displaced ?? []
-      const key: Approval = { ref, anchor: found.anchor, action, confirm, args, chosen, displaced }
+      const key: Approval = { ref, anchor: current.found.anchor, action, confirm, args, chosen, displaced }
       const known = (approved && sameApproval(approved, key)) ||
         (mode === "explicit" && this.approvals.some(each => sameApproval(each, key)))
       if (op.satisfied) return "satisfied"
@@ -94,7 +105,10 @@ export class Dispatch {
             if (skip && error instanceof Refused) return "skipped"
             throw error
           }
-          if (mode === "explicit") this.approvals.push(approved)
+          if (mode === "explicit") {
+            this.approvals.push(approved)
+            rechecking = true
+          }
           continue
         }
       }
@@ -121,7 +135,7 @@ export class Dispatch {
 }
 
 export function live(ctx: Dispatch, entry: Entry) {
-  const current = ctx.scanner.lookup(entry)
+  const current = ctx.current(entry)
   if (!current?.hidden) return current
 }
 

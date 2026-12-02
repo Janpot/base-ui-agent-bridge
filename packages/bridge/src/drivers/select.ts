@@ -9,8 +9,8 @@ export const select: Driver = {
   group(el) {
     const found = single("select", el)
     const popup = linked(el)
-    if (popup?.matches('[role=listbox]') && shown(popup, true)) found.parts.push(popup)
-    return { ...found, trigger: el, popup: found.parts[1] }
+    if (!popup?.matches('[role=listbox]') || !shown(popup, true)) return { ...found, trigger: el }
+    return { ...found, trigger: el, popup, parts: [el, popup], members: elements(popup, "[role=option]") }
   },
   read({ anchor }, reader) {
     return {
@@ -18,8 +18,8 @@ export const select: Driver = {
       open: expanded(anchor), required: required(anchor),
     }
   },
-  items({ popup }, reader) {
-    return popup && elements(popup, "[role=option]").map(el => item(el, reader, aria(el, "aria-selected")))
+  items({ members }, reader) {
+    return members?.map(el => item(el, reader, aria(el, "aria-selected")))
   },
   actions: ["setValue", "setOpen"],
 }
