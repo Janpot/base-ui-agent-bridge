@@ -264,8 +264,7 @@ test("describes a quoted argument without a JSON representation as nothing", asy
   expect(result.error).toEqual({ step: 0, message: "setValue on Name (c1) takes text, not nothing." })
 })
 
-// §4.4, src/drivers/native-select.ts:10,16 reads native option.label without filtering marked descendants.
-test.fails("omits marked descendant text from a native option's label and selected display", () => {
+test("omits marked descendant text from a native option's label and selected display", () => {
   const root = html('<select aria-label="Choice"><option value="public">Public</option></select>')
   const secret = document.createElement("span")
   secret.setAttribute("data-agent-secret", "")
@@ -274,4 +273,14 @@ test.fails("omits marked descendant text from a native option's label and select
   expect(createAgent().snapshot()).toMatchObject([{
     label: "Choice", value: "Public", items: [{ label: "Public", value: "public" }],
   }])
+})
+
+// §4.7: src/drivers/native-select.ts reads option.value, which is the option's whole text when it has no value attribute.
+test.fails("omits marked descendant text from the value of a native option that has no value attribute", () => {
+  const root = html('<select aria-label="Choice"><option>Public</option></select>')
+  const secret = document.createElement("span")
+  secret.setAttribute("data-agent-secret", "")
+  secret.textContent = " private text"
+  get(root, "option").append(secret)
+  expect(JSON.stringify(createAgent().snapshot())).not.toContain("private text")
 })

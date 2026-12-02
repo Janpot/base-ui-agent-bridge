@@ -187,8 +187,12 @@ test.each([200, 201])("trims and caps confirmation with %s source characters", l
   ])
 })
 
-// §4.4, src/dom.ts:52–53 checks the linked node itself for hidden but misses its ancestors.
-test.fails("omits a description linked directly to a descendant of a hidden subtree", () => {
+test("omits a description linked directly to a descendant of a hidden subtree", () => {
   html('<div hidden><span id="hint">Hidden text</span></div><input aria-label="Name" aria-describedby="hint">')
+  expect(createAgent().snapshot()[0].text).toBeUndefined()
+})
+
+test("omits a description linked directly to a descendant of an aria-hidden subtree", () => {
+  html('<div aria-hidden="true"><span id="hint">Hidden text</span></div><input aria-label="Name" aria-describedby="hint">')
   expect(createAgent().snapshot()[0].text).toBeUndefined()
 })

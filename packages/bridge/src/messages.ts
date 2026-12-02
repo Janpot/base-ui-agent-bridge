@@ -25,7 +25,7 @@ export function malformed(input: unknown) {
     return fail(0, `act takes { "steps": [${stepShape}] }, not ${given}.`)
   }
   const extra = Object.keys(input).find((key) => key !== "steps")
-  if (extra) {
+  if (extra !== undefined) {
     return fail(0, `act takes "steps" and nothing else, not "${extra}".`)
   }
   for (const [index, step] of input.steps.entries()) {
@@ -37,7 +37,7 @@ export function malformed(input: unknown) {
     const unknown = Object.keys(step).find(
       (key) => key !== "ref" && key !== "action" && key !== "args"
     )
-    if (unknown) {
+    if (unknown !== undefined) {
       const given = step[unknown]
       return fail(
         index,

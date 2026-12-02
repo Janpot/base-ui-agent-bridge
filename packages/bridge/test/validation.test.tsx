@@ -73,8 +73,7 @@ test.each([
   expect(click).not.toHaveBeenCalled()
 })
 
-// §6.1 rejects all extra keys, but messages.ts:28 and :40 treat the empty key as if no key was found.
-test.fails.each([
+test.each([
   ["the input", { steps: [press], "": true }, 0, 'act takes "steps" and nothing else, not "".'],
   ["a later step", { steps: [press, { ...press, "": true }] }, 1,
     `steps[1] has "", which a step doesn't take: a step is ${shape}. A value goes in "args", like "args": [true].`],

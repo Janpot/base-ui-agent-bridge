@@ -133,8 +133,8 @@ export const components = {
   </NumberField.Root>,
   otpField: (changed: Callback, completed: Callback) => <>
     <label htmlFor="verification-code">Verification code</label>
-    <OTPField.Root id="verification-code" name="code" length={3} defaultValue="123" onValueChange={changed} onValueComplete={completed}>
-      <OTPField.Input /><OTPField.Input /><OTPField.Input />
+    <OTPField.Root id="verification-code" name="code" length={3} defaultValue="456" onValueChange={changed} onValueComplete={completed}>
+      <OTPField.Input /><OTPField.Input spellCheck /><OTPField.Input />
     </OTPField.Root>
   </>,
   popover: (opened: Callback, closed: () => void) => <Popover.Root onOpenChange={opened}>

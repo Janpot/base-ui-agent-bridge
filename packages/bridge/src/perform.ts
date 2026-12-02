@@ -23,9 +23,9 @@ function itemOf(entry: Entry, arg: unknown) {
 async function selectValue(ctx: Dispatch, entry: Entry, args: unknown[]) {
   const action = "setValue"
   if (Array.isArray(args[0])) msg.fail(msg.onlyItem(entry, action))
-  let opened = false
+  let opened: Entry | undefined
   try {
-    if (!entry.state.open) opened = await changePopup(ctx, entry, action, args, true) === "done"
+    if (!entry.state.open) opened = await changePopup(ctx, entry, action, args, true)
     const current = live(ctx, entry) ?? msg.fail(msg.unavailable(entry.ref))
     if (isMultiple(current.found.popup ?? current.found.anchor)) {
       msg.fail(msg.unsupported(entry, action, ["setOpen"]))
@@ -59,13 +59,13 @@ async function selectValue(ctx: Dispatch, entry: Entry, args: unknown[]) {
     // A standard-looking display that stays unchanged is indistinguishable from a veto.
     const unchanged = selected && fold(selected.label) === fold(String(display)) && same(display, after?.state.value)
     if (!unchanged) {
-      opened = await changePopup(ctx, entry, action, args, true) === "done"
+      opened = await changePopup(ctx, entry, action, args, true)
       const reopened = live(ctx, entry)
       if (reopened?.items?.some(each => each.selected && fold(each.label) === fold(option.label))) return
     }
     await verify(ctx, entry, action, display, option.label, () => live(ctx, entry)?.state.value)
   } finally {
-    if (opened && live(ctx, entry)?.state.open) await changePopup(ctx, entry, action, args, false, "cleanup")
+    if (opened) await changePopup(ctx, opened, action, args, false, "cleanup")
   }
 }
 
@@ -106,10 +106,10 @@ async function setFlag(ctx: Dispatch, entry: Entry, action: "setOpen" | "setChec
     return
   }
   const key = action === "setOpen" ? "open" : "checked"
-  const oldPanel = key === "open" ? panelOf(entry.found.anchor) : undefined
+  let oldPanel: HTMLElement | undefined
   const check = () => {
     const fresh = live(ctx, entry)
-    if (!fresh) return arg === false && key === "open" ? false : undefined
+    if (!fresh) return arg === false && key === "open" ? !!oldPanel?.isConnected && !oldPanel.hidden : undefined
     if (key === "open" && !panelReady(fresh.found.anchor, arg, undefined, oldPanel)) return !arg
     return fresh.state[key]
   }
@@ -118,7 +118,10 @@ async function setFlag(ctx: Dispatch, entry: Entry, action: "setOpen" | "setChec
     if (el instanceof HTMLInputElement && el.indeterminate && arg === el.checked) {
       msg.fail(msg.noTake(fresh, action, "mixed"))
     }
-    return { target: el, satisfied: fresh.state[key] === arg, run: click }
+    return { target: el, satisfied: fresh.state[key] === arg, run() {
+      if (key === "open") oldPanel = panelOf(el)
+      click(el)
+    } }
   })
   if (status === "done") await verify(ctx, entry, action, entry.state[key], arg, check)
 }

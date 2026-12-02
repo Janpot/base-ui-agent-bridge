@@ -64,6 +64,7 @@ export class Scanner {
     const claim = (driver: Driver, group: Found) => {
       if (claimed.has(group.anchor) || group.anchor.matches('[aria-hidden=true]')) return
       for (const part of group.parts) claimed.add(part)
+      for (const member of group.members ?? []) claimed.add(member)
       found.push({ driver, found: group, buttons: [] })
     }
     const pass = (driver: Driver) => {

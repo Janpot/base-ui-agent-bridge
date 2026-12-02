@@ -233,9 +233,10 @@ A failed hit test reports the cover message (§6.7) when the hit lies in an acti
 These rules follow UI SDK (`marks.ts:22–43`, `registry.ts:183–190,231–282`) **(verified)**. Marks are looked up along the owner chain (§4.3).
 
 - **`data-agent-hidden`.** The component is off-limits and absent from all three tools. A step that names it fails with `"{ref}" isn't available to agents here. Ask the person.`
-- **Secret.** A component is secret when either of these holds:
+- **Secret.** A component is secret when any of these holds:
   - `data-agent-secret` is on its owner chain;
-  - one of its parts matches `/\b(password|current-password|new-password|one-time-code|cc-[a-z-]+)\b/i` against `type + " " + autocomplete` (`registry.ts:231–235`).
+  - one of its parts matches `/\b(password|current-password|new-password|one-time-code|cc-[a-z-]+)\b/i` against `type + " " + autocomplete` (`registry.ts:231–235`);
+  - it is a slot in a Base UI OTP Field, including slots without `autocomplete="one-time-code"`.
 
   Secret status is sticky for the life of the anchor. Tool results redact filled secret values and omit secret item lists. A secret Select's displayed selection is excluded from its component name. Errors on secret items omit their labels, values and supplied arguments. `expect` refuses secret fields, and `setValue` on secret text skips value comparison.
 - **Private-node set.** Each scan computes this set once. It holds every element inside `[data-agent-secret]`, plus every element referenced by `aria-describedby` or `aria-errormessage` of a secret field, together with their descendants. Base UI's Field error is such a referenced node (`BUI field/error/FieldError.tsx:59–69`) **(verified)**. `textOf` skips the set wherever it runs (§4.4), so a secret field's error is absent from its name, from the row around it and from a dialog's `text`. A secret field's own `text` reads `"[redacted]"` when it has any.
@@ -762,3 +763,4 @@ There is no `open` key, because nothing a step acted on is still open. No entry 
 - **§6.2, open-owner fallback.** Resolution uses an in-place hit test. Only dispatch can scroll.
 - **§13, smoke coverage.** The Base UI agent arm's smoke now runs the unchanged golden input through the real benchmark tool server and checks the saved settings.
 - **§5, §7 and §11, wording corrected against tests.** Tests added after the MVP showed four sentences that did not describe the code, and in each case the code was right: a closed query shares the 24-place budget as UI SDK's does, an accordion takes its root's ARIA label, an open Popover's buttons belong to its `dialog` entry, and a restore still runs after a person closes a different item (§12 already required that).
+- **§4.7, OTP Field.** Base UI only sets `autocomplete="one-time-code"` on the first visible slot by default. The bridge treats every slot as secret.

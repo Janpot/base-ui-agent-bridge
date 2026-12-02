@@ -8,6 +8,7 @@ import type { Entry } from "./scan"
 
 export async function changePopup(ctx: Dispatch, entry: Entry, action: string, args: unknown[], open: boolean,
   mode: "explicit" | "cleanup" = "explicit", what?: string) {
+  let opened: Entry | undefined
   let closing: HTMLElement | undefined
   const status = await ctx.run(entry, action, args, current => {
     const target = open ? current.found.trigger : current.found.popup
@@ -15,8 +16,10 @@ export async function changePopup(ctx: Dispatch, entry: Entry, action: string, a
     if (!target && !satisfied) return
     const affected = current.found.popup ? [current.found.popup] : []
     return { target: target ?? current.found.anchor, satisfied, affected, run(el) {
-      if (open) click(el)
-      else {
+      if (open) {
+        opened = current
+        click(el)
+      } else {
         closing = el
         escape(el)
       }
@@ -29,20 +32,23 @@ export async function changePopup(ctx: Dispatch, entry: Entry, action: string, a
       if (open) return !!current?.found.popup?.checkVisibility({ opacityProperty: true })
       return !current?.found.popup && (!closing || !visible(closing))
     }, 60)
-    if (!ready && mode === "explicit") msg.fail(msg.noTake(entry, action, !open))
+    if (!ready && mode === "explicit") {
+      if (opened) await changePopup(ctx, opened, action, args, false, "cleanup")
+      msg.fail(msg.noTake(entry, action, !open))
+    }
   }
-  return status
+  return opened
 }
 
 export async function press(ctx: Dispatch, entry: Entry, args: unknown[]) {
-  let opened = false
+  let opened: Entry | undefined
   const what = args.length && !entry.secret ? `press "${String(args[0])}"` : "make this change"
   try {
     let current = entry
     let matching = matchPress(current, args[0])
     const opensPopup = entry.found.kind === "menu" || entry.found.kind === "dialog"
     if (!matching.match && args.length && !entry.state.open && entry.found.trigger && opensPopup) {
-      opened = await changePopup(ctx, entry, "press", args, true, "explicit", what) === "done"
+      opened = await changePopup(ctx, entry, "press", args, true, "explicit", what)
     }
     for (let tries = 0; tries < 60 && !matching.match && (opened || performance.now() < ctx.deadline); tries++) {
       current = live(ctx, entry) ?? msg.fail(msg.unavailable(entry.ref))
@@ -71,7 +77,7 @@ export async function press(ctx: Dispatch, entry: Entry, args: unknown[]) {
       }
     }, "explicit", what)
     if (status === "satisfied") {
-      if (opened && live(ctx, entry)?.state.open) await changePopup(ctx, entry, "press", args, false, "cleanup")
+      if (opened) await changePopup(ctx, opened, "press", args, false, "cleanup")
       return
     }
     const radio = button.el.matches('[role=menuitemradio]')
@@ -81,25 +87,25 @@ export async function press(ctx: Dispatch, entry: Entry, args: unknown[]) {
       if (button.el.isConnected) await frames()
       if (!button.el.isConnected || aria(button.el, "aria-checked") !== desired) {
         const after = live(ctx, entry)
-        let reopened = false
+        let reopened: Entry | undefined
         try {
-          if (!after?.state.open && !button.el.isConnected) reopened = await changePopup(ctx, entry, "press", args, true, "explicit", what) === "done"
+          if (!after?.state.open && !button.el.isConnected) reopened = await changePopup(ctx, entry, "press", args, true, "explicit", what)
           await verify(ctx, entry, "press", wasChecked, desired, () => {
             const owner = live(ctx, entry)
             const item = owner && matchPress(owner, button.label).match
             return item && aria(item.el, "aria-checked")
           }, checkbox)
         } finally {
-          if (reopened && live(ctx, entry)?.state.open) await changePopup(ctx, entry, "press", args, false, "cleanup")
+          if (reopened) await changePopup(ctx, reopened, "press", args, false, "cleanup")
         }
       }
     }
     await quiet()
     const after = live(ctx, entry)
     const label = entry.secret || current.secret || after?.secret ? "[redacted]" : button.label
-    return msg.pressed(entry.ref, label, opened, current.state.open !== undefined && !after?.state.open)
+    return msg.pressed(entry.ref, label, !!opened, current.state.open !== undefined && !after?.state.open)
   } catch (error) {
-    if (opened && live(ctx, entry)?.state.open) await changePopup(ctx, entry, "press", args, false, "cleanup")
+    if (opened) await changePopup(ctx, opened, "press", args, false, "cleanup")
     throw error
   }
 }

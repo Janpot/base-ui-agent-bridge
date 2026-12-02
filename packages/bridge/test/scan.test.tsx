@@ -295,8 +295,7 @@ test("reuses a scan in the same turn and reads fresh state after an await", asyn
   }
 })
 
-// §4.3 item 1, src/scan.ts:66 and src/drivers/select.ts:11–13 claim the popup but skip its option nodes.
-test.fails("claims a Select option rendered as a button before listing standalone buttons", () => {
+test("claims a Select option rendered as a button before listing standalone buttons", () => {
   html(`
     <button role="combobox" aria-haspopup="listbox" aria-label="Choice" aria-expanded="true" aria-controls="choices">First</button>
     <div role="listbox" id="choices"><button role="option" aria-selected="true">First</button></div>`)
