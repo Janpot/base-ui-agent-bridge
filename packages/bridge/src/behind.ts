@@ -216,6 +216,7 @@ export async function search(ctx: Dispatch, step: AgentStep, seen: (entries: Ent
     const restores: (() => Promise<void>)[] = []
     let committed = false
     try {
+      let entries: Entry[] = []
       let revealed: Entry[] = []
       for (const place of winner.route) {
         const before = new Set(listed(ctx).map(entry => entry.ref))
@@ -226,10 +227,12 @@ export async function search(ctx: Dispatch, step: AgentStep, seen: (entries: Ent
           break
         }
         // A skipped restore can leave the route open, so reuse its original reveal set in that case.
-        revealed = listed(ctx).filter(entry => entered.alreadySelected ? winner.revealed.has(entry.ref) : !before.has(entry.ref))
+        entries = listed(ctx)
+        revealed = entries.filter(entry => entered.alreadySelected ? winner.revealed.has(entry.ref) : !before.has(entry.ref))
       }
       const current = match(revealed)
       if (current) {
+        ctx.checkEarlier?.(entries)
         committed = true
         return { entry: current }
       }

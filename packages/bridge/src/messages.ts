@@ -128,6 +128,16 @@ export function finishError(error: string, index: number, rest: number) {
   return `${error}${completed} Send it again with the ${remaining} after it, ${rest + 1} steps in one call.` // 3475
 }
 
+export function didNotLast(entry: Entry | undefined, now: unknown, step: number, ran: number, rest: number) {
+  const firstLater = step + 2
+  const completed = ran < firstLater ? "" : ran === firstLater
+    ? ` Step ${ran} already ran and was left in place.` : ` Steps ${firstLater}–${ran} already ran and were left in place.`
+  const remaining = rest ? ` ${rest} ${rest === 1 ? "step" : "steps"} didn't run.` : ""
+  const change = entry ? `The change to ${nameOf(entry)} didn't last: it is ${quoted(now)} now.` :
+    `The change at step ${step + 1} didn't last.`
+  return change + completed + remaining
+}
+
 export function ambiguous(ref: string, entries: Entry[], labels: string[]) {
   const section = entries.map(entry => entry.sections.at(-1)).find(Boolean)
   return `"${ref}" names ${entries.length} components: ${labels.join(", ")}. Use a ref${section ? `, or put its section first, like "${section} > ${ref}"` : ""}. A page tells them apart with a word in one label the other lacks, like a verb or the row's name.` // 1313

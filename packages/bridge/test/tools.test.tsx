@@ -46,6 +46,9 @@ const sdkSnapshot = 'Lists the components on the page now, for when you need to 
 test("keeps the SDK descriptions with the documented changes for this bridge", () => {
   expect(agentTools.map(({ description }) => description)).toEqual([
     sdkAct.replace(
+      "when every change before it is in place",
+      "when earlier value changes the bridge can still verify in place hold",
+    ).replace(
       "It finds the component wherever it is, on another tab or in a closed section, and opens what it is behind.",
       "It can look behind closed tabs and sections, searches only inside the frontmost open popup when one is open, and may skip a place to preserve unsaved input.",
     ),

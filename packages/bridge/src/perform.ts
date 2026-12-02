@@ -32,16 +32,28 @@ async function selectValue(ctx: Dispatch, entry: Entry, args: unknown[]) {
       msg.fail(msg.unsupported(entry, action, ["setOpen"]))
     }
     let option = itemOf(current, args[0])
-    if (option.selected) return
+    const rememberDisplay = (source: Entry, label: string, value = source.state.value) => {
+      if (typeof value === "string" && fold(value) === fold(label) &&
+        source.items?.filter(each => fold(each.label) === fold(label)).length === 1) {
+        ctx.writtenValue = { key: "display", expected: label }
+      }
+    }
+    if (option.selected) {
+      rememberDisplay(current, option.label)
+      return
+    }
+    let choices = current
     let selected = current.items?.find(each => each.selected)
     let display = current.state.value
     const status = await ctx.run(entry, action, args, fresh => {
       const choice = itemOf(fresh, args[0])
+      if (choice.selected) rememberDisplay(fresh, choice.label)
       return {
         target: choice.el, chosen: [choice.el], displaced: (fresh.allItems ?? []).filter(each => each.selected).map(each => each.el),
         satisfied: choice.selected,
         disabledMessage: msg.itemDisabled(fresh, choice.label),
         run(el) {
+          choices = fresh
           option = choice
           selected = fresh.items?.find(each => each.selected)
           display = fresh.state.value
@@ -58,6 +70,7 @@ async function selectValue(ctx: Dispatch, entry: Entry, args: unknown[]) {
     if (!after?.state.open && !alreadyMatched && matchesDisplay(after?.state.value)) {
       ctx.postcondition = await verify(ctx, entry, action, display, option.label, () => read()?.state.value,
         false, undefined, matchesDisplay)
+      rememberDisplay(choices, option.label, after?.state.value)
       return
     }
     // A standard-looking display that stays unchanged is indistinguishable from a veto.
@@ -149,6 +162,7 @@ async function setFlag(ctx: Dispatch, entry: Entry, action: "setOpen" | "setChec
       click(el)
     } }
   })
+  if (key === "checked") ctx.writtenValue = { key, expected: arg }
   if (status !== "done") return
   if (key === "open") await ctx.settleBeforeVerification()
   ctx.postcondition = await verify(ctx, entry, action, entry.state[key], arg, check, false, key === "open" ? () => {
@@ -170,8 +184,11 @@ async function setText(ctx: Dispatch, entry: Entry, action: string, args: unknow
       setNativeValue(el, value)
     } }
   })
-  if (status === "done" && !secret) {
-    ctx.postcondition = await verify(ctx, entry, action, entry.state.value, value, () => live(ctx, entry)?.state.value)
+  if (!secret) {
+    ctx.writtenValue = { key: "value", expected: value }
+    if (status === "done") {
+      ctx.postcondition = await verify(ctx, entry, action, entry.state.value, value, () => live(ctx, entry)?.state.value)
+    }
   }
 }
 
@@ -190,6 +207,9 @@ async function setItem(ctx: Dispatch, entry: Entry, action: string, args: unknow
     if (nativeOption) {
       const matches = fresh.allItems?.filter(each => (each.el as HTMLOptionElement).value === nativeOption.value) ?? []
       if (matches[0]?.el !== nativeOption) msg.fail(msg.ambiguousItem(fresh, arg, matches.map(each => each.value)))
+    }
+    if (nativeOption || fresh.found.kind === "radio") {
+      ctx.writtenValue = { key: nativeOption ? "option" : "value", expected: choice.value }
     }
     const companionInput = fresh.found.kind === "radio" && companion(choice.el, "radio")
     const displaced = (fresh.allItems ?? []).filter(each => each.selected && (fresh.driver === accordion || each.el !== choice.el))
