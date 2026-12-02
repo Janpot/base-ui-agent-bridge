@@ -1,0 +1,44 @@
+
+Run 1, react, sonnet
+
+Library           Tools            Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI           aria-batch-plan  24          9.0k       40 s  90.9k   $0.072  yes    
+Base UI roles     aria-batch-plan  2           0.6k       14 s  13.5k   $0.018  yes    
+Base UI continue  aria-batch-plan  11          7.2k       34 s  70.3k   $0.053  yes    
+
+Run 2, react, sonnet
+
+Library           Tools            Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI           aria-batch-plan  15          11.8k      37 s  108.8k  $0.073  yes    
+Base UI roles     aria-batch-plan  2           0.6k       14 s  13.5k   $0.018  yes    
+Base UI continue  aria-batch-plan  12          7.1k       33 s  70.6k   $0.054  yes    
+
+Run 3, react, sonnet
+
+Library           Tools            Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI           aria-batch-plan  10          6.8k       31 s  70.5k   $0.051  yes    
+Base UI roles     aria-batch-plan  2           0.6k       14 s  13.5k   $0.017  yes    
+Base UI continue  aria-batch-plan  15          7.6k       35 s  88.9k   $0.063  yes    
+
+Run 4, react, sonnet
+
+Library           Tools            Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI           aria-batch-plan  16          7.1k       30 s  74.6k   $0.057  yes    
+Base UI roles     aria-batch-plan  3           0.6k       16 s  18.3k   $0.020  yes    
+Base UI continue  aria-batch-plan  14          7.8k       39 s  99.0k   $0.064  yes    
+
+Run 5, react, sonnet
+
+Library           Tools            Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI           aria-batch-plan  14          7.2k       30 s  75.2k   $0.057  yes    
+Base UI roles     aria-batch-plan  3           0.6k       16 s  18.2k   $0.019  yes    
+Base UI continue  aria-batch-plan  14          11.5k      41 s  102.1k  $0.068  yes    
+
+Median of 5 runs
+
+Library           Tools            Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI           aria-batch-plan  15          7.2k       31 s  75.2k   $0.057  5/5    
+Base UI roles     aria-batch-plan  2           0.6k       14 s  13.5k   $0.018  5/5    
+Base UI continue  aria-batch-plan  14          7.6k       35 s  88.9k   $0.063  5/5    
+
+Results and every tool call: results/2026-12-02-batch-only/1

@@ -1,0 +1,100 @@
+{
+  "framework": "react",
+  "model": "sonnet",
+  "rounds": [
+    [
+      {
+        "library": "Base UI mix",
+        "tools": "aria-batch-plan",
+        "calls": 19,
+        "chars": 7936,
+        "seconds": 38.599,
+        "tokens": 112000,
+        "cost": 0.07329050000000001,
+        "correct": true,
+        "message": "I think the task succeeded, but I didn't see a save confirmation. I made 19 tool calls.\n\nThe project is renamed to Atlas and visibility is Internal. Priya Shah is now Admin, and Tom Becker is removed. Weekly digest is off, and Deploy failures shows as on. I left Slack alone. I checked these values before clicking Save settings.\n\nWhat was hard:\n- Members sit on a separate tab and are paginated, so I used search.\n- Changing a role needed the \"Change role\" menu.\n- The removal dialog's button was labeled \"Remove\", not \"Confirm\".\n- Deploy failures looked already on, so my check step \"failed\" even though the state was right.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI mix",
+        "tools": "aria-batch-plan",
+        "calls": 22,
+        "chars": 9955,
+        "seconds": 45.93,
+        "tokens": 142881,
+        "cost": 0.0862666,
+        "correct": true,
+        "message": "The task probably succeeded, but I didn't see a save confirmation. I made 16 tool calls, including `done`.\n\nBefore saving, I checked these:\n- The project name is Atlas and the visibility is Internal.\n- Priya Shah shows as Admin.\n- Tom Becker no longer appears in the members list.\n- Deploy failures is on and Weekly digest is off.\n\nI left Slack alone.\n\nThree things made it harder:\n- The members are paginated and the role lives in a menu, so I had to search for each person.\n- The remove dialog's button is \"Remove\", not \"Confirm\".\n- The toggle checks gave confusing results, so I clicked Weekly digest directly.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI mix",
+        "tools": "aria-batch-plan",
+        "calls": 16,
+        "chars": 8731,
+        "seconds": 36.243,
+        "tokens": 93544,
+        "cost": 0.07103380000000001,
+        "correct": true,
+        "message": "Succeeded, probably. I made 15 tool calls, including `done`. I didn't re-check the General tab (name and visibility) just before saving. I also didn't see any confirmation after the save.\n\nChecked before saving:\n- Priya Shah showed as Admin.\n- Tom Becker no longer appeared in the member list.\n- Deploy failures was on and Weekly digest was off.\n\nProblems:\n- The first batch failed because Priya's role sat behind the Members tab and her \"⋯\" actions menu.\n- The Tom removal dialog's button was labelled \"Remove\", not \"Confirm\".\n- The Deploy failures check reported a failure, though it showed as on afterward.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI mix",
+        "tools": "aria-batch-plan",
+        "calls": 15,
+        "chars": 7372,
+        "seconds": 37.75,
+        "tokens": 100144,
+        "cost": 0.0682572,
+        "correct": true,
+        "message": "Succeeded, with some uncertainty. I made 13 tool calls, counting `done`.\n\nThe project is renamed to Atlas and visibility is Internal. Priya Shah is now Admin. I removed Tom Becker after confirming the dialog. Deploy failures shows as pressed (on) and Weekly digest is off. I then clicked Save settings.\n\nProblems:\n- The first batch failed because Priya was on the Members tab and the list is paginated. I had to search for her and open her Change role menu.\n- The Remove confirm button was named \"Remove\", not \"Confirm\".\n- The toggle checks gave confusing feedback, so I clicked Weekly digest directly.\n- I didn't re-check Priya's role or Tom's removal after the Notifications step.\n- I didn't see a save confirmation message.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI mix",
+        "tools": "aria-batch-plan",
+        "calls": 20,
+        "chars": 10289,
+        "seconds": 36.993,
+        "tokens": 112602,
+        "cost": 0.0763409,
+        "correct": true,
+        "message": "Succeeded, with some uncertainty. I made 15 tool calls, including `done`.\n\nI renamed the project to Atlas and set visibility to Internal. Priya Shah is now Admin. Tom Becker is removed, and I confirmed the dialog. Deploy failures is on and Weekly digest is off. I clicked Save settings, but I didn't check for a save confirmation afterward.\n\nSome things were hard:\n- The member list is paginated, so I had to search for each person.\n- The role change sits in a submenu, and the remove dialog's button is \"Remove\", not \"Confirm\".\n- The batch's check step on Deploy failures reported a failure, though the toggle already showed on.\n- I toggled Weekly digest by clicking it.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ]
+  ],
+  "medians": [
+    {
+      "library": "Base UI mix",
+      "tools": "aria-batch-plan",
+      "calls": 19,
+      "chars": 8731,
+      "seconds": 37.75,
+      "tokens": 112000,
+      "cost": 0.07329050000000001,
+      "correct": "5/5"
+    }
+  ],
+  "commit": "bad10eac53a8486901f7abd4f686ae1aabf13b42",
+  "dirty": true
+}
