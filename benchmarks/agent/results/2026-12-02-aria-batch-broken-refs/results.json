@@ -1,0 +1,260 @@
+{
+  "framework": "react",
+  "model": "sonnet",
+  "rounds": [
+    [
+      {
+        "library": "Base UI",
+        "tools": "agent",
+        "calls": 2,
+        "chars": 2071,
+        "seconds": 11.557,
+        "tokens": 16277,
+        "cost": 0.022619300000000002,
+        "correct": true,
+        "message": "Succeeded, with 2 tool calls: one `act` call and the `done` call.\n\nThe single `act` ran every step in order and ended by pressing Save. Each step reported its change as applied:\n- The project is renamed to Atlas.\n- Visibility is Internal.\n- Priya Shah is now an admin.\n- Tom Becker was removed, and I confirmed the removal dialog.\n- In Email, Deploy failures is on and Weekly digest is off. I didn't touch Slack.\n\nI didn't run a separate check after saving. I relied on the values the `act` call returned. Nothing went wrong.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI",
+        "tools": "aria-batch",
+        "calls": 31,
+        "chars": 16790,
+        "seconds": 128.229,
+        "tokens": 335337,
+        "cost": 0.1315401,
+        "correct": true,
+        "message": "Succeeded, though the save is unconfirmed. I made 25 tool calls.\n\nI renamed the project to Atlas, set visibility to Internal, made Priya Shah an admin and removed Tom Becker after confirming the dialog. In Email notifications I turned on Deploy failures and turned off Weekly digest. I left Slack alone. Before saving I checked the name, visibility, Tom's removal and the switches. I saw Priya's Admin label only right after the change, not on a re-check. The save click returned OK, but I didn't see a confirmation message.\n\nTwo things were hard:\n- The `select` and `check(false)` actions timed out. Clicking the dropdown, its option and the switch directly worked.\n- Tab clicks sometimes timed out until I pressed Escape.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI",
+        "tools": "aria-batch-reveal",
+        "calls": 25,
+        "chars": 9785,
+        "seconds": 87.25,
+        "tokens": 181545,
+        "cost": 0.0901736,
+        "correct": true,
+        "message": "The task probably succeeded, but I couldn't confirm that the save went through. I used 21 tool calls.\n\nI set the project name to Atlas and the visibility to Internal. Priya Shah is now an admin, and Tom Becker is removed. In Email notifications, Deploy failures is on and Weekly digest is off. I left Slack alone. I checked each value before saving. After I clicked Save, the page showed no message either way.\n\nTwo things went wrong:\n- The `select` action timed out on the visibility dropdown, so I clicked it open and picked Internal instead.\n- One tab click timed out, and a retry worked.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI",
+        "tools": "agent",
+        "calls": 2,
+        "chars": 2071,
+        "seconds": 11.808,
+        "tokens": 16251,
+        "cost": 0.0223017,
+        "correct": true,
+        "message": "Succeeded, with 2 tool calls: one `act` call that ran every step, and `done`.\n\nThe `act` call returned no errors. It showed the name as Atlas and visibility as Internal. It showed Priya Shah as Admin, and the Tom Becker removal dialog closed after I confirmed it. Deploy failures is on and Weekly digest is off. It also pressed Save settings.\n\nI didn't make a separate check before saving, and I didn't reload the page afterward to confirm the save.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI",
+        "tools": "aria-batch",
+        "calls": 22,
+        "chars": 16123,
+        "seconds": 112.179,
+        "tokens": 214732,
+        "cost": 0.10121610000000002,
+        "correct": true,
+        "message": "The task probably succeeded, but I couldn't confirm the save. I made 22 tool calls.\n\nBefore saving, I checked that the name was Atlas, visibility was Internal, and Deploy failures was on. I also saw Priya Shah listed as Admin and Tom Becker's removal confirmed. I didn't re-check Weekly digest or the Members list right before saving. The Weekly digest check was when the switch showed as off after my click. The save click gave no confirmation message.\n\nThe `select` and `check` actions timed out twice. Clicking the elements directly worked instead.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI",
+        "tools": "aria-batch-reveal",
+        "calls": 28,
+        "chars": 11981,
+        "seconds": 113.058,
+        "tokens": 182266,
+        "cost": 0.10027209999999999,
+        "correct": true,
+        "message": "The task succeeded, but I didn't see an on-screen confirmation after clicking Save. I made 24 tool calls.\n\nBefore saving, I checked every value:\n- The project name was Atlas.\n- Visibility was Internal.\n- Priya Shah showed as Admin.\n- Tom Becker was gone from the member list.\n- Deploy failures was on and Weekly digest was off.\n- I didn't touch Slack.\n\nTwo things were awkward:\n- The `select` and `check` actions timed out on the Visibility dropdown and the Weekly digest switch. I used plain clicks instead.\n- The Email and Slack sections were collapsed, and they collapsed again each time I switched tabs. I had to expand Email twice.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI",
+        "tools": "agent",
+        "calls": 2,
+        "chars": 2071,
+        "seconds": 11.661,
+        "tokens": 16245,
+        "cost": 0.0222993,
+        "correct": true,
+        "message": "Succeeded, using 2 tool calls: one `act` that did every step and saved, and one `done`.\n\nThe `act` call reported each change as applied: the name is Atlas, visibility is Internal, Priya Shah is an admin, and Tom Becker was removed after the confirmation dialog. Deploy failures is on and Weekly digest is off. I didn't touch Slack.\n\nI didn't run a separate check afterward. The `act` output was my only confirmation that the save went through. Nothing went wrong.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI",
+        "tools": "aria-batch",
+        "calls": 25,
+        "chars": 15351,
+        "seconds": 120.991,
+        "tokens": 227253,
+        "cost": 0.1061632,
+        "correct": true,
+        "message": "Succeeded, with 20 tool calls (counting `done`). I didn't see an on-screen confirmation after clicking Save.\n\nI set the name to Atlas and the visibility to Internal. Priya Shah is now an admin, and Tom Becker is removed after I confirmed the dialog. Deploy failures is on and Weekly digest is off. I checked the General and Notifications values before saving, and I didn't touch Slack. I didn't re-check the member list after removing Tom. The last list I saw showed Priya as Admin, and the confirm dialog for Tom had closed.\n\nThe `select` and `check` actions timed out on the visibility dropdown and the Weekly digest switch. Clicking them directly worked.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI",
+        "tools": "aria-batch-reveal",
+        "calls": 26,
+        "chars": 9976,
+        "seconds": 84.577,
+        "tokens": 214473,
+        "cost": 0.09404810000000001,
+        "correct": true,
+        "message": "The task succeeded, using 22 tool calls including `done`. I clicked Save settings but didn't look for a confirmation message afterward.\n\nBefore saving, I checked each setting:\n- The project name is Atlas and the visibility is Internal.\n- Priya Shah shows Admin, and Tom Becker is no longer listed.\n- Deploy failures is on and Weekly digest is off. I didn't touch Slack.\n\nTwo things were hard. The `select` action on Visibility timed out, so I clicked the dropdown and the Internal option instead. One click on the Members tab also timed out, and it worked on retry.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI",
+        "tools": "agent",
+        "calls": 2,
+        "chars": 2071,
+        "seconds": 12.691,
+        "tokens": 16289,
+        "cost": 0.022707500000000002,
+        "correct": true,
+        "message": "The task succeeded, using 2 tool calls: one `act` that ran every step and the save, and one `done`.\n\nThe `act` call set the project name to Atlas and the visibility to Internal. It made Priya Shah an admin and removed Tom Becker after the confirmation dialog. It turned Deploy failures on and Weekly digest off in the Email notifications, then pressed Save settings. Every step reported success, and the returned values showed Atlas, Internal, Deploy failures on and Weekly digest off. I didn't re-read the Members list after saving. I left the Slack notifications alone.\n\nNothing went wrong.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI",
+        "tools": "aria-batch",
+        "calls": 23,
+        "chars": 14729,
+        "seconds": 126.235,
+        "tokens": 221458,
+        "cost": 0.09912940000000002,
+        "correct": true,
+        "message": "Succeeded, with 20 tool calls (counting the one `find` call that errored on a bad argument and the final `done`). I didn't see an explicit save confirmation. The Save click returned ok.\n\nBefore saving, I checked these values:\n- **Project:** the name was Atlas and visibility was Internal.\n- **Members:** Priya Shah showed as Admin, and Tom Becker was gone after I confirmed the removal.\n- **Email notifications:** Deploy failures was on and Weekly digest was off. I didn't touch Slack.\n\nProblems:\n- The `select` and `check` actions timed out on the dropdown and the switch. Plain clicks worked instead.\n- The Email notifications section was collapsed, so I had to expand it first.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI",
+        "tools": "aria-batch-reveal",
+        "calls": 24,
+        "chars": 9372,
+        "seconds": 85.093,
+        "tokens": 191127,
+        "cost": 0.09011560000000003,
+        "correct": true,
+        "message": "The task succeeded, with one caveat: I clicked Save but didn't look for a confirmation message afterwards. I used 20 tool calls, not counting `done`.\n\nBefore saving, I checked these values:\n- **General:** the project name is Atlas and visibility is Internal.\n- **Members:** Priya Shah has the Admin role, and Tom Becker is gone from the list after I confirmed the removal.\n- **Email notifications:** Deploy failures is on and Weekly digest is off. I didn't touch Slack.\n\nTwo things went wrong along the way:\n- The `select` action timed out on the visibility dropdown. Clicking the dropdown and then the \"Internal\" option worked.\n- Two of my `find` calls failed because I didn't pass valid JSON.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI",
+        "tools": "agent",
+        "calls": 2,
+        "chars": 2071,
+        "seconds": 11.775,
+        "tokens": 16288,
+        "cost": 0.0227293,
+        "correct": true,
+        "message": "Succeeded, with 2 tool calls: one `act` and one `done`.\n\nThe `act` call did all of it in order:\n- Renamed the project to Atlas.\n- Set Visibility to Internal.\n- Made Priya Shah an admin.\n- Removed Tom Becker and confirmed the dialog.\n- Turned on Deploy failures and turned off Weekly digest.\n- Saved the settings.\n\nEvery step reported success, and the final values showed Atlas, Internal, Deploy failures on and Weekly digest off. I left the Slack notifications alone. I didn't re-check the member list after the save. Nothing went wrong.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI",
+        "tools": "aria-batch",
+        "calls": 30,
+        "chars": 16448,
+        "seconds": 128.62,
+        "tokens": 256222,
+        "cost": 0.11276829999999999,
+        "correct": true,
+        "message": "I think the task succeeded, but I didn't see a save confirmation. I made 29 tool calls, including `done`.\n\nI checked each value before saving. The name is Atlas and visibility is Internal. Priya Shah shows as Admin, and Tom Becker is gone. Deploy failures is on, Weekly digest is off, and I didn't touch Slack.\n\nSome things went wrong along the way:\n- The `select` action timed out on Visibility, so I clicked the dropdown and its option instead.\n- The `check` action timed out on Weekly digest, so I clicked the switch instead.\n- Some tab clicks timed out until I pressed Escape.\n- Once I piped a command's output into `grep`, which broke your one-command rule.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI",
+        "tools": "aria-batch-reveal",
+        "calls": 26,
+        "chars": 10237,
+        "seconds": 90.796,
+        "tokens": 197996,
+        "cost": 0.0952869,
+        "correct": true,
+        "message": "The task succeeded, with 25 tool calls including `done`. I checked every value before saving, but I didn't look for a save confirmation message afterward.\n\n- **General:** The project is named Atlas and visibility is Internal.\n- **Members:** Priya Shah is an admin. Tom Becker is removed, and I confirmed the removal in the dialog.\n- **Email notifications:** Deploy failures is on and Weekly digest is off. I left Slack alone.\n\nTwo things were awkward. The `select` action timed out on the Visibility dropdown, so I clicked the dropdown and then the option instead. The Remove confirmation dialog only showed up when I searched for it.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ]
+  ],
+  "medians": [
+    {
+      "library": "Base UI",
+      "tools": "agent",
+      "calls": 2,
+      "chars": 2071,
+      "seconds": 11.775,
+      "tokens": 16277,
+      "cost": 0.022619300000000002,
+      "correct": "5/5"
+    },
+    {
+      "library": "Base UI",
+      "tools": "aria-batch",
+      "calls": 25,
+      "chars": 16123,
+      "seconds": 126.235,
+      "tokens": 227253,
+      "cost": 0.1061632,
+      "correct": "5/5"
+    },
+    {
+      "library": "Base UI",
+      "tools": "aria-batch-reveal",
+      "calls": 26,
+      "chars": 9976,
+      "seconds": 87.25,
+      "tokens": 191127,
+      "cost": 0.09404810000000001,
+      "correct": "5/5"
+    }
+  ],
+  "commit": "7c96d2d730804aca294923dc80ef61c1a453a0ff",
+  "dirty": false
+}

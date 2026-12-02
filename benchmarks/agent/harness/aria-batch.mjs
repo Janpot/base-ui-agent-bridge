@@ -5,6 +5,7 @@
 // for a target it cannot find.
 
 const settle = (page) => page.waitForTimeout(150)
+const timeout = 3000
 
 // The tree without what a reader does not need: unnamed wrappers, aria-hidden
 // mirrors of form controls, and cursor hints.
@@ -41,8 +42,18 @@ const snapshotOf = async (page) =>
   prune(await page.locator("body").ariaSnapshot({ mode: "ai" }))
 
 // One line for an element as the tree shows it, for example
-// `switch "Weekly digest" [checked]`.
+// `switch "Weekly digest" [checked]`. Snapshotting one element clears
+// Playwright's table of the page's refs, so the page is snapshotted again after
+// it: refs stay the same for elements that are still there.
 async function describe(locator) {
+  try {
+    return await describeOnce(locator)
+  } finally {
+    await locator.page().locator("body").ariaSnapshot({ mode: "ai" }).catch(() => {})
+  }
+}
+
+async function describeOnce(locator) {
   try {
     const tree = await locator.ariaSnapshot({ timeout: 500 })
     const lines = tree.split("\n").map((line) => line.trim().replace(/^- /, ""))
@@ -76,11 +87,10 @@ function targetText(target) {
 // group, dialog, tab panel...) or, for a list item or row, by its text, and
 // either may contain the other: "Email notifications" matches region "Email".
 async function candidates(page, target) {
-  if (typeof target === "string") {
-    return [page.locator(`aria-ref=${target}`)]
-  }
-  if (target.ref) {
-    return [page.locator(`aria-ref=${target.ref}`)]
+  const ref = typeof target === "string" ? target : target.ref
+  if (ref) {
+    const locator = page.locator(`aria-ref=${ref}`)
+    return (await locator.count()) > 0 ? [locator] : []
   }
   const roles = target.role ? [target.role] : interactiveRoles
   const byRole = (exact) =>
@@ -130,7 +140,7 @@ async function candidates(page, target) {
           }
         }
         return Infinity
-      }, target.within)
+      }, target.within, { timeout })
     )
   )
   const best = Math.min(...distances)
@@ -216,7 +226,7 @@ const stateOf = (locator) =>
   locator.evaluate((element) => {
     const aria = element.getAttribute("aria-checked")
     return aria != null ? aria === "true" : Boolean(element.checked)
-  })
+  }, undefined, { timeout })
 
 async function runStep(page, step, { revealHidden }) {
   const { action, target, value } = step
@@ -235,7 +245,11 @@ async function runStep(page, step, { revealHidden }) {
       }
     }
     if (found.length === 0) {
-      throw new Error(`No visible ${targetText(target)}.`)
+      throw new Error(
+        typeof target === "string" || target.ref
+          ? `Ref ${targetText(target.ref ?? target)} is not on the page now. Use a ref from the tree below, or a role and name.`
+          : `No visible ${targetText(target)}.`
+      )
     }
     if (found.length > 1) {
       const options = (await Promise.all(found.slice(0, 5).map(describe))).filter(Boolean)
@@ -257,20 +271,20 @@ async function runStep(page, step, { revealHidden }) {
   switch (action) {
     case "click":
       needs()
-      await locator.click({ timeout: 3000 })
+      await locator.click({ timeout })
       break
     case "fill":
       needs("the text")
-      await locator.fill(String(value), { timeout: 3000 })
+      await locator.fill(String(value), { timeout })
       break
     case "select": {
       needs("the option's text")
-      const tag = await locator.evaluate((element) => element.tagName)
+      const tag = await locator.evaluate((element) => element.tagName, undefined, { timeout })
       if (tag === "SELECT") {
-        await locator.selectOption({ label: String(value) }, { timeout: 3000 })
+        await locator.selectOption({ label: String(value) }, { timeout })
         break
       }
-      await locator.click({ timeout: 3000 })
+      await locator.click({ timeout })
       const options = await resolve(page, { role: "option", name: String(value) })
       if (options.length !== 1) {
         await page.keyboard.press("Escape")
@@ -278,14 +292,14 @@ async function runStep(page, step, { revealHidden }) {
           options.length ? `${options.length} options match "${value}".` : `No option "${value}".`
         )
       }
-      await options[0].click({ timeout: 3000 })
+      await options[0].click({ timeout })
       break
     }
     case "check": {
       needs("true or false")
       const wanted = value === true || value === "true"
       if ((await stateOf(locator)) !== wanted) {
-        await locator.click({ timeout: 3000 })
+        await locator.click({ timeout })
         await settle(page)
         if ((await stateOf(locator)) !== wanted) {
           throw new Error(`${targetText(target)} did not change to ${wanted ? "on" : "off"}.`)
@@ -336,7 +350,12 @@ async function batch(page, input, options) {
 
 // Matching lines of the tree, each under the lines of its ancestors.
 async function find(page, input) {
-  const { text } = JSON.parse(input || "{}")
+  let text
+  try {
+    ;({ text } = JSON.parse(input || "{}"))
+  } catch {
+    text = input
+  }
   if (!text) {
     return "Error: send {\"text\": \"...\"}."
   }

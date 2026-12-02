@@ -134,8 +134,22 @@ try {
         assert.doesNotMatch(result, /^### Error/m, `${label}: ${result}`)
       }
       if (arm.tools === "aria-batch") {
+        // Refs from the snapshot keep working for every step of a batch.
+        const ref = (pattern) => snapshot.match(new RegExp(`${pattern} \\[ref=(e\\d+)\\]`))[1]
+        const name = ref('textbox "Project name"')
+        const byRefs = await call(screen.port, "batch", [JSON.stringify({ steps: [
+          { action: "fill", target: name, value: "Atlas" },
+          { action: "select", target: ref('combobox "Visibility"'), value: "Internal" },
+          { action: "click", target: ref('tab "Members"') },
+        ] })])
+        assert.match(byRefs, /All 3 steps done/, byRefs)
+        // The General panel is gone, and its ref with it.
+        const started = Date.now()
+        const stale = await call(screen.port, "batch", [JSON.stringify({ steps: [{ action: "click", target: name }] })])
+        assert.match(stale, /is not on the page now/, stale)
+        assert.ok(Date.now() - started < 3000, `A stale ref took ${Date.now() - started} ms to fail.`)
         const stopped = await call(screen.port, "batch", [JSON.stringify({ steps: [
-          step("fill", "textbox", "Project name", "Atlas"),
+          step("click", "tab", "General"),
           step("click", "menuitem", "Not on the page"),
           step("click", "button", "Save settings"),
         ] })])
