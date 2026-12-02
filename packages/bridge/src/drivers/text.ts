@@ -1,3 +1,4 @@
+import { setText } from "../perform"
 import { byLinks } from "../marks"
 import { required, single } from "./driver"
 import type { Driver } from "./driver"
@@ -15,5 +16,5 @@ export const text: Driver = {
   text({ anchor }, reader) {
     return byLinks(anchor, "aria-describedby").map(el => reader.textOf(el)).filter(Boolean)
   },
-  actions: ["setValue", "clear"],
+  actions: { setValue: setText, clear: setText },
 }

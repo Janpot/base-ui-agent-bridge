@@ -9,11 +9,11 @@ import type { Entry } from "./scan"
 
 export function rowOf(found: Found, reader: Reader) {
   const selector = "li,tr,[role=row],[role=listitem]"
-  const row = found.anchor.closest(selector) ?? found.trigger?.closest(selector) ?? found.parts[0]?.closest(selector)
+  const row = found.anchor.closest(selector)
   if (!row || row.closest("thead") || (row.children.length && [...row.children].every(cell => cell.matches("th,[role=columnheader]"))) ||
     found.parts.some(part => part.contains(row))) return {}
   const skip = new Set(found.parts.flatMap(part => [part, ...labelsOf(part), ...byLinks(part, "aria-labelledby")]))
-  return { row, text: reader.textOf(row, skip, false, true).slice(0, 200) || undefined }
+  return { row, text: reader.textOf(row, { skip, separate: true }).slice(0, 200) || undefined }
 }
 
 export function sectionsOf(found: Found, reader: Reader) {
@@ -54,17 +54,17 @@ export const closedOf = (closed: string[]): AgentComponent => ({
 export function listings(entries: Entry[]) {
   const keys = new Map<string, number>()
   for (const entry of entries) {
-    const key = identity(entry, false)
+    const key = identity(entry, { section: false })
     keys.set(key, (keys.get(key) ?? 0) + 1)
   }
   return entries.map((entry, index) => {
     const value = describe(entry)
-    if (entry.sections.length && (keys.get(identity(entry, false)) ?? 0) > 1) value.section = entry.sections.join(" > ")
+    if (entry.sections.length && keys.get(identity(entry, { section: false }))! > 1) value.section = entry.sections.join(" > ")
     if (value.row && entry.row === entries[index - 1]?.row) value.row = brief(value.row)
     return value
   })
 }
 
-export const identity = (entry: Entry, section = true) => JSON.stringify([
+export const identity = (entry: Entry, { section = true } = {}) => JSON.stringify([
   entry.found.kind, entry.label, entry.rowText, ...(section ? [entry.sections] : []),
 ])

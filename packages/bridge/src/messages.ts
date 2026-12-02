@@ -151,7 +151,7 @@ export function missing(ref: string, entries: Entry[], cover?: Entry, looked = f
   const closed = entries.flatMap(entry => {
     if (entry.secret) return []
     const labels = entry.items?.filter(each => !each.selected).map(each => each.label)
-    return ["tabs", "accordion"].includes(entry.found.kind) && labels?.length
+    return entry.driver.panels && labels?.length
       ? [`${nameOf(entry)}: ${labels.join(", ")}`] : []
   })
   const buttons = cover && !cover.secret ? cover.buttons.map(each => each.label) : []

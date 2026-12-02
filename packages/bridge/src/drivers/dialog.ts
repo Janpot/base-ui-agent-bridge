@@ -1,3 +1,4 @@
+import { press, setPopupOpen } from "../press"
 import { linked, shown } from "../dom"
 import { byLinks } from "../marks"
 import { popupButtons } from "./button"
@@ -9,7 +10,7 @@ export const dialog: Driver = {
   selector: '[aria-haspopup=dialog]',
   group(el) {
     const popup = linked(el)
-    const open = popup?.matches(dialogPopup) && shown(popup, true) ? popup : undefined
+    const open = popup?.matches(dialogPopup) && shown(popup, { seen: true }) ? popup : undefined
     return {
       ...single(open?.matches('[role=alertdialog]') ? "alert-dialog" : "dialog", el),
       named: open ?? el, trigger: el, popup: open, parts: open ? [el, open] : [el],
@@ -21,9 +22,10 @@ export const dialog: Driver = {
     if (!popup) return []
     const links = [...byLinks(popup, "aria-labelledby"), ...byLinks(popup, "aria-describedby")]
     const named = links.map(el => reader.textOf(el)).filter(Boolean)
-    const body = reader.textOf(popup, new Set(links))
+    const body = reader.textOf(popup, { skip: new Set(links) })
     if (body) named.push(body.length > 1500 ? `${body.slice(0, 1500)}…` : body)
     return named
   },
-  actions: ["press", "setOpen"],
+  actions: { press, setOpen: setPopupOpen },
+  popupPress: "buttons",
 }

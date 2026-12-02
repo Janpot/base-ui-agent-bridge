@@ -8,10 +8,9 @@ import { asAgent, asking } from "./permissions"
 import { query } from "./query"
 import { Scanner } from "./scan"
 import { agentTools } from "./tools"
-import type { ActResult, AgentComponent, AgentStep, Allow, Query } from "./types"
+import type { ActInput, ActResult, AgentComponent, Allow, Query } from "./types"
 
-type ActInput = { steps: AgentStep[] }
-interface Agent {
+export interface Agent {
   act(input: ActInput, options?: { signal?: AbortSignal }): Promise<ActResult>
   query(input: Query): Promise<AgentComponent[] | { error: string }>
   snapshot(): AgentComponent[]
@@ -30,18 +29,21 @@ export function createAgent(options: { allow?: Allow; timeout?: number } = {}): 
   let queue: Promise<unknown> = Promise.resolve()
   function enqueue<T>(run: () => Promise<T>, signal?: AbortSignal, stopped?: () => T) {
     return new Promise<T>((resolve, reject) => {
-      const cancel = () => { if (stopped) resolve(stopped()) }
-      if (signal?.aborted && stopped) return cancel()
-      if (stopped) signal?.addEventListener("abort", cancel, { once: true })
+      const cancel = stopped && (() => resolve(stopped()))
+      if (cancel && signal?.aborted) return cancel()
+      if (cancel) signal?.addEventListener("abort", cancel, { once: true })
       const next = queue.then(async () => {
-        signal?.removeEventListener("abort", cancel)
-        if (signal?.aborted && stopped) return
+        if (cancel) {
+          signal?.removeEventListener("abort", cancel)
+          if (signal?.aborted) return
+        }
         try {
           resolve(await run())
         } catch (error) {
           reject(error)
         }
       })
+      // A rejected queue would prevent every later call from running.
       queue = next.catch(() => {})
     })
   }
@@ -60,7 +62,7 @@ export function createAgent(options: { allow?: Allow; timeout?: number } = {}): 
     query: input => runQuery(input),
     tools: agentTools,
     snapshot() {
-      const entries = scanner.scan(true).filter(entry => entry.listed)
+      const entries = scanner.scan({ fresh: true }).filter(entry => entry.listed)
       const listed = listings(entries)
       const closed = places(entries).map(place => place.label)
       const open = listed.filter(entry => entry.open)

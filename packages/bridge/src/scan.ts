@@ -1,25 +1,16 @@
 import { backdrops, elements, guarded, Reader, shown } from "./dom"
 import { Marks, portalOf } from "./marks"
 import { identity, rowOf, sectionsOf } from "./describe"
-import { accordion } from "./drivers/accordion"
 import { button } from "./drivers/button"
-import { collapsible } from "./drivers/collapsible"
+import { controls } from "./drivers/controls"
 import { dialog, dialogPopup } from "./drivers/dialog"
 import { single } from "./drivers/driver"
 import type { Driver, Found, Item } from "./drivers/driver"
-import { menu } from "./drivers/menu"
-import { nativeRadio } from "./drivers/native-radio"
-import { nativeSelect } from "./drivers/native-select"
-import { nativeToggle } from "./drivers/native-toggle"
-import { radio } from "./drivers/radio"
-import { isMultiple, select } from "./drivers/select"
-import { tabs } from "./drivers/tabs"
+import { select } from "./drivers/select"
 import { text } from "./drivers/text"
-import { toggle } from "./drivers/toggle"
 import { compact } from "./text"
 import type { State } from "./types"
 
-const controls = [select, tabs, accordion, radio, nativeRadio, toggle, nativeToggle, nativeSelect, text, collapsible, menu, dialog]
 export interface Entry {
   found: Found
   driver: Driver
@@ -31,8 +22,8 @@ export interface Entry {
   sections: string[]
   state: State
   items?: Item[]
-  allItems?: Item[]
-  allButtons: HTMLElement[]
+  rawItems?: Item[]
+  rawButtons: HTMLElement[]
   buttons: { el: HTMLElement; label: string }[]
   text: string[]
   actions: readonly string[]
@@ -49,15 +40,15 @@ export interface Entry {
 type Identity = { node: WeakRef<HTMLElement>; ref: string; key: string }
 export class Scanner {
   private count = 0
-  private cached?: Entry[]
+  private cached?: { entries: Entry[]; marks: Marks }
   private readonly refs = new WeakMap<HTMLElement, string>()
   private readonly identities = new Map<string, Identity>()
   private readonly retired = new Map<string, string[]>()
   private readonly seen = new WeakSet<HTMLElement>()
   private readonly secrets = new WeakSet<HTMLElement>()
 
-  scan(fresh = false) {
-    if (!fresh && this.cached) return this.cached
+  scan({ fresh = false } = {}) {
+    if (!fresh && this.cached) return this.cached.entries
     const doc = document
     const marks = new Marks(doc)
     const reader = new Reader(marks)
@@ -78,7 +69,7 @@ export class Scanner {
     }
     controls.forEach(pass)
     for (const popup of elements(doc, dialogPopup)) {
-      if (shown(popup, true)) claim(dialog, {
+      if (shown(popup, { seen: true })) claim(dialog, {
         ...single(popup.matches('[role=alertdialog]') ? "alert-dialog" : "dialog", popup), popup,
       })
     }
@@ -100,57 +91,72 @@ export class Scanner {
     const entries: Entry[] = []
     found.sort((a, b) => a.found.anchor.compareDocumentPosition(b.found.anchor) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1)
     for (const { driver, found: group, buttons } of found) {
-      const hidden = group.parts.some(el => marks.hidden(el))
-      const listed = !hidden && group.parts.some(el => shown(el, this.seen.has(el)))
-      if (listed) {
-        for (const el of [...group.parts, ...buttons]) {
-          if (!el.closest('[aria-hidden=true]')) this.seen.add(el)
-        }
-      }
-      const secret = this.secrets.has(group.anchor)
-      const gates = driver.gates?.(group) ?? [group.anchor]
-      const disabled = gates.some(guarded)
-      const allItems = driver.items?.(group, reader)
-      const choices = allItems?.filter(each => !marks.hidden(each.el) && (secret || !marks.privateText(each.el)))
-      const row = rowOf(group, reader)
-      // An unnamed secret Select trigger can contain the selected item's label.
-      const name = group.named && reader.nameOf(group.named, !(secret && driver === select))
-      const placeholderName = !name && !secret && driver === text
-        ? compact(group.anchor.getAttribute("placeholder") ?? "").slice(0, 80) || undefined : undefined
-      const label = name || placeholderName
-      const redactText = secret && group.parts.some(el => el.hasAttribute("aria-describedby") || el.hasAttribute("aria-errormessage"))
-      const restrictedSelect = driver === select && isMultiple(group.popup)
-      let help: string[] = []
-      if (!hidden) help = redactText ? ["[redacted]"] : driver.text?.(group, reader) ?? []
-      let actions: readonly string[] = []
-      if (!disabled) actions = restrictedSelect ? ["setOpen"] : driver.actions
-      const entry: Entry = {
-        found: group, driver, ref: this.refs.get(group.anchor) ?? "", label, placeholderName,
-        row: row.row, rowText: row.text, sections: sectionsOf(group, reader), state: driver.read(group, reader),
-        items: choices, allItems, allButtons: buttons, buttons: buttons.filter(el => !marks.hidden(el) && !marks.privateText(el))
-          .map(el => ({ el, label: reader.textOf(el) || reader.nameOf(el) })).filter(each => each.label),
-        text: help, actions, gates, confirm: marks.confirm([group.anchor]),
-        disabled, covered: !!cover && !group.parts.some(part => cover.contains(part)) && !group.parts.includes(marks.owner(cover)!),
-        hidden, listed, secret, reader,
-      }
-      if (secret || hidden) this.identities.delete(entry.ref)
-      if (listed) {
-        const key = identity(entry)
-        if (!entry.ref) {
-          const retired = secret ? undefined : this.retired.get(key)
-          entry.ref = retired?.shift() ?? `c${++this.count}`
-          if (retired && !retired.length) this.retired.delete(key)
-          this.refs.set(group.anchor, entry.ref)
-        }
-        if (!secret) this.identities.set(entry.ref, { node: new WeakRef(group.anchor), ref: entry.ref, key })
-      }
+      const entry = this.entryOf(driver, group, buttons, reader, cover)
+      this.assignRef(entry)
       entries.push(entry)
     }
-    this.cached = entries
+    const cached = { entries, marks }
+    this.cached = cached
     queueMicrotask(() => {
-      if (this.cached === entries) this.cached = undefined
+      if (this.cached === cached) this.cached = undefined
     })
     return entries
+  }
+
+  get marks() {
+    this.scan()
+    return this.cached!.marks
+  }
+
+  private entryOf(driver: Driver, group: Found, buttons: HTMLElement[], reader: Reader, cover?: Element | null): Entry {
+    const { marks } = reader
+    const hidden = group.parts.some(el => marks.hidden(el))
+    const listed = !hidden && group.parts.some(el => shown(el, { seen: this.seen.has(el) }))
+    if (listed) {
+      for (const el of [...group.parts, ...buttons]) {
+        if (!el.closest('[aria-hidden=true]')) this.seen.add(el)
+      }
+    }
+    const secret = this.secrets.has(group.anchor)
+    const gates = driver.gates?.(group) ?? [group.anchor]
+    const disabled = gates.some(guarded)
+    const rawItems = driver.items?.(group, reader)
+    const choices = rawItems?.filter(each => !marks.hidden(each.el) && (secret || !marks.privateText(each.el)))
+    const row = rowOf(group, reader)
+    // An unnamed secret Select trigger can contain the selected item's label.
+    const name = group.named && reader.nameOf(group.named, { useContent: !(secret && driver === select) })
+    const placeholderName = !name && !secret && driver === text
+      ? compact(group.anchor.getAttribute("placeholder") ?? "").slice(0, 80) || undefined : undefined
+    const label = name || placeholderName
+    const redactText = secret && group.parts.some(el => el.hasAttribute("aria-describedby") || el.hasAttribute("aria-errormessage"))
+    let help: string[] = []
+    if (!hidden) help = redactText ? ["[redacted]"] : driver.text?.(group, reader) ?? []
+    let actions: readonly string[] = []
+    if (!disabled) actions = driver.restrictActions?.(group) ?? Object.keys(driver.actions)
+    return {
+      found: group, driver, ref: this.refs.get(group.anchor) ?? "", label, placeholderName,
+      row: row.row, rowText: row.text, sections: sectionsOf(group, reader), state: driver.read(group, reader),
+      items: choices, rawItems, rawButtons: buttons, buttons: buttons.filter(el => !marks.hidden(el) && !marks.privateText(el))
+        .map(el => ({ el, label: reader.textOf(el) || reader.nameOf(el) })).filter(each => each.label),
+      text: help, actions, gates, confirm: marks.confirm([group.anchor]),
+      disabled, covered: !!cover && !group.parts.some(part => cover.contains(part)) && !group.parts.includes(marks.owner(cover)!),
+      hidden, listed, secret, reader,
+    }
+  }
+
+  private assignRef(entry: Entry) {
+    const { found: { anchor } } = entry
+    if (entry.secret || entry.hidden) this.identities.delete(entry.ref)
+    if (entry.listed) {
+      const key = identity(entry)
+      if (!entry.ref) {
+        const retired = entry.secret ? undefined : this.retired.get(key)
+        entry.ref = retired?.shift() ?? `c${++this.count}`
+        if (retired && !retired.length) this.retired.delete(key)
+        this.refs.set(anchor, entry.ref)
+      }
+      if (!entry.secret) this.identities.set(entry.ref, { node: new WeakRef(anchor), ref: entry.ref, key })
+    }
   }
 
   private retireDisconnected() {
@@ -159,6 +165,7 @@ export class Scanner {
       if (node?.isConnected) continue
       this.identities.delete(ref)
       if (node) this.refs.delete(node)
+      // A secret anchor must never leave a ref available for reuse (§4.3.5).
       if (node && this.secrets.has(node)) continue
       const refs = this.retired.get(record.key) ?? []
       // Reinsert the key at the end so the cap evicts the oldest key.

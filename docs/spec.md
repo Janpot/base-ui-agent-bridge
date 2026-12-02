@@ -120,13 +120,13 @@ Only sentences that would be false for this bridge change:
 | `agent.ts` | Agent creation, call queue and snapshot |
 | `act.ts`, `query.ts` | Step orchestration and results for `act`, listing and filtering for `query` |
 | `find.ts`, `behind.ts` | Target and button matching, walk and restore of closed panels |
-| `perform.ts`, `dispatch.ts` | Plan field actions, re-resolve and guard each dispatch, verify results |
+| `perform.ts`, `dispatch.ts` | Select a driver's action implementation, plan field writes, guard dispatch and verify results |
 | `press.ts` | Open, close and press popup controls |
 | `scan.ts`, `describe.ts` | Driver passes, refs, and public component descriptions |
 | `dom.ts`, `marks.ts`, `text.ts` | DOM reads, hit testing and events, portal ownership and marks, text matching |
 | `permissions.ts`, `messages.ts` | Approval, cancellation and event attribution, error text |
 | `tools.ts`, `webmcp.ts` | Tool definitions and WebMCP registration |
-| `drivers/*.ts` | Recognize and read individual kinds of controls |
+| `drivers/*.ts` | Recognize and read controls, declare their actions and item panels, and register drivers in scan order |
 
 ### 4.2 Driver interface
 
@@ -138,14 +138,26 @@ interface Driver {
   items?(found: Found, reader: Reader): Item[] | undefined
   buttons?(found: Found, claimed: ReadonlySet<Element>): HTMLElement[]
   text?(found: Found, reader: Reader): string[]
-  actions: readonly string[]
+  actions: Readonly<Record<string, Perform>>
+  restrictActions?(found: Found): readonly string[] | undefined
+  aliases?: Readonly<Record<string, { requires: string; perform: Perform }>>
+  panels?: ItemPanels
+  popupPress?: "buttons" | "menu-items"
+  item?: { rememberValue: boolean; gate(el: HTMLElement): HTMLElement | undefined }
   gates?(found: Found): HTMLElement[]
+}
+
+interface ItemPanels {
+  find(item: HTMLElement): HTMLElement | undefined
+  state: "aria-selected" | "aria-expanded"
+  enter: string
+  exit?: string
 }
 ```
 
-A `Found` holds the kind, ref anchor and owned parts, plus optional naming, trigger, popup and group member nodes. An `Item` holds a node, label, value, selection and disabled state. The scanner sets driver order and uses the anchor as the default gate.
+A `Found` holds the kind, ref anchor and owned parts, plus optional naming, trigger, popup and group member nodes. An `Item` holds a node, label, value, selection and disabled state. The scanner uses the order in `drivers/controls.ts` and takes the anchor as the default gate.
 
-The action and walk modules plan operations from fresh entries. Each operation supplies the target, optional chosen and displaced nodes, and a synchronous event or write. `Dispatch.run` checks approval and reachability before performing it (§8).
+Action names map to shared implementations. Aliases name the advertised action they require, and item panels declare how the walk finds them, enters them, and restores them. The action and walk modules plan operations from fresh entries. Each operation supplies the target, optional chosen and displaced nodes, and a synchronous event or write. `Dispatch.run` checks approval and reachability before performing it (§8).
 
 ### 4.3 Scan, ownership and refs
 

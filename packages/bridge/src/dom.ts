@@ -9,7 +9,7 @@ export const linked = (el: HTMLElement) => byLinks(el, "aria-controls")[0] as HT
 export const visible = (el: HTMLElement) => el.isConnected && el.checkVisibility({
   visibilityProperty: true, checkVisibilityCSS: true,
 })
-export function shown(el: HTMLElement, seen = false) {
+export function shown(el: HTMLElement, { seen = false } = {}) {
   if (!visible(el) || el.closest(leaving) || el.matches(hidden)) return false
   for (let node = el.parentElement; node; node = node.parentElement) {
     if (node.matches(hidden) && (!seen || !node.hasAttribute("data-base-ui-inert"))) return false
@@ -17,15 +17,20 @@ export function shown(el: HTMLElement, seen = false) {
   return true
 }
 
+export const popupSelector = '[role=menu],[role=dialog],[role=alertdialog],[role=listbox],dialog[open]'
+
 export const aria = (el: Element, attr: string) => el.getAttribute(attr) === "true"
+
+export const isMultipleSelect = (el?: Element) => !!el && aria(el, "aria-multiselectable")
 
 export const panelOf = (trigger: HTMLElement) => linked(trigger) ?? (trigger.id ? Array.from(
   trigger.ownerDocument.querySelectorAll<HTMLElement>('[aria-labelledby]')
-).find(el => (el.getAttribute("aria-labelledby") ?? "").split(/\s+/).includes(trigger.id)) : undefined)
+).find(el => el.getAttribute("aria-labelledby")!.split(/\s+/).includes(trigger.id)) : undefined)
 
-export function panelReady(trigger: HTMLElement, open: boolean, prior?: HTMLElement) {
-  const panel = panelOf(trigger) ?? prior
-  if (panel) return shown(panel, true) === open
+export function panelReady(trigger: HTMLElement,
+  { open, prior, find = panelOf }: { open: boolean; prior?: HTMLElement; find?: typeof panelOf }) {
+  const panel = find(trigger) ?? prior
+  if (panel) return shown(panel, { seen: true }) === open
   return !open || !trigger.getAttribute("aria-controls")?.trim()
 }
 
@@ -48,16 +53,16 @@ const byContent = 'button,a[href],h1,h2,h3,h4,h5,h6,option,[role=button],[role=t
 export class Reader {
   constructor(readonly marks: Marks) {}
 
-  textOf(el: Element, skip: ReadonlySet<Element> = new Set(), own = false, separate = false): string {
+  textOf(el: Element, { skip, own = false, separate = false }: { skip?: ReadonlySet<Element>; own?: boolean; separate?: boolean } = {}): string {
     if (this.marks.hidden(el) || this.marks.privateNodes.has(el) || (!own && this.marks.privateText(el)) ||
       el.matches(unread) || el.closest(`${leaving},[hidden],${hidden}:not([data-base-ui-inert])`)) return ""
     const walk = (parent: Element): string => {
       let text = ""
       for (const node of parent.childNodes) {
         if (node.nodeType === Node.TEXT_NODE) {
-          const value = node.nodeValue ?? ""
+          const value = (node as Text).data
           text += separate ? ` ${value.trim()} ` : value
-        } else if (node instanceof Element && !skip.has(node) && !node.matches(unread) &&
+        } else if (node instanceof Element && !skip?.has(node) && !node.matches(unread) &&
           !this.marks.hidden(node) && !this.marks.privateNodes.has(node) &&
           !node.hasAttribute("data-agent-secret") && (own || !this.marks.privateText(node))) {
           const piece = walk(node)
@@ -70,31 +75,29 @@ export class Reader {
     return compact(walk(el))
   }
 
-  nameOf(el: Element, useContent = true): string {
+  nameOf(el: Element, { useContent = true } = {}): string {
     if (this.marks.hidden(el) || this.marks.privateNodes.has(el)) return ""
     const skip = useContent ? undefined : new Set([el])
     const sources = (links: Element[]) => links.map(source => {
       const region = this.marks.marked(source, "data-agent-secret")
       if (this.marks.hidden(source) || this.marks.privateNodes.has(source) || (region && (source === region || !region.contains(el)))) return ""
       if (!useContent && el.contains(source)) return ""
-      return source.getAttribute("aria-label") || this.textOf(source, skip, !!region)
+      return source.getAttribute("aria-label") || this.textOf(source, { skip, own: !!region })
     }).filter(Boolean).join(" ")
     const legend = el.matches("fieldset") ? el.querySelector(":scope > legend") : null
     const wrap = el.matches('[role=switch],[role=checkbox],[role=radio]') ? el.closest("label") : null
     return compact(sources(byLinks(el, "aria-labelledby")) || el.getAttribute("aria-label") ||
       sources(labelsOf(el)) || (legend && sources([legend])) || (wrap && sources([wrap])) ||
-      (useContent && el.matches(byContent) && this.textOf(el, undefined, true)) ||
+      (useContent && el.matches(byContent) && this.textOf(el, { own: true })) ||
       (el instanceof HTMLInputElement && !this.marks.secret(el) && el.matches('[type=button],[type=submit]') && el.value) ||
       compact(el.getAttribute("title") ?? "")).slice(0, 80)
   }
 }
 
-export function reach(target: HTMLElement, scroll = true) {
+export function reach(target: HTMLElement, { scroll = true } = {}) {
   const doc = target.ownerDocument
   const alt = target.matches('[role=switch],[role=checkbox],[role=radio]') ? companion(target, target.matches('[role=radio]') ? "radio" : "checkbox") : undefined
   const labels = [...labelsOf(target), ...alt ? labelsOf(alt) : []]
-  const wrapping = target.closest("label")
-  if (alt && wrapping instanceof HTMLLabelElement && wrapping.control === alt && !labels.includes(wrapping)) labels.push(wrapping)
   const rect = target.getBoundingClientRect()
   const surfaces = rect.width && rect.height ? [target] : target.hasAttribute("role") ? labels : []
   const active = backdrops(doc)
@@ -169,7 +172,7 @@ async function observePair(test: () => boolean) {
   }
 }
 
-export async function until(test: () => boolean, pairs = 30, watchFirstPair = false) {
+export async function until(test: () => boolean, { pairs = 30, watchFirstPair = false } = {}) {
   await task()
   for (let i = 0; i < pairs; i++) {
     if (test()) return true

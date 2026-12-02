@@ -5,15 +5,13 @@ import { describe, listings } from "./describe"
 import { itemPanel, search } from "./behind"
 import { frames, task } from "./dom"
 import type { Settling } from "./dom"
-import { actionAlias, find, fromPlace, innermost, matchPress, openOwner } from "./find"
+import { actionAlias, find, fromPlace, innermost, matchPress, openOwner, standalonePress } from "./find"
 import * as msg from "./messages"
-import { Marks } from "./marks"
 import { expectation, perform } from "./perform"
 import { ApprovalTimeout } from "./permissions"
-import { press } from "./press"
 import { brief, compact, fold, same } from "./text"
 import type { Entry, Scanner } from "./scan"
-import type { ActResult, AgentChange, AgentStep, StepResult } from "./types"
+import type { ActInput, ActResult, AgentChange, AgentStep, StepResult } from "./types"
 
 const listed = (entries: Entry[]) => entries.filter(entry => entry.listed)
 const keys = ["value", "checked", "open", "row"] as const
@@ -39,11 +37,11 @@ async function resolveTarget(ctx: Dispatch, step: AgentStep, prior: Map<string, 
     ctx.checkEarlier?.(entries)
     capture(entries, prior)
     capture(entries, firstFound)
-    target = find(entries, step.ref, action, text)
+    target = find(entries, step.ref, action, { text })
     pending = target ? itemPanel(target, step) : []
     // A standalone button cannot take a setValue alias if its press text doesn't match.
     unmatchedAlias = !!target && target.ref !== compact(step.ref) && action === "setValue" && text !== undefined &&
-      target.found.kind === "button" &&
+      standalonePress(target) &&
       !matchPress(target, text).match
     if (performance.now() >= ctx.deadline || ctx.signal?.aborted ||
         (target && !pending.length && !unmatchedAlias && (action !== "expect" || target.secret || !expectation(target, step.args?.[0])))) break
@@ -58,10 +56,10 @@ async function resolveTarget(ctx: Dispatch, step: AgentStep, prior: Map<string, 
     if (owner) return { entry: owner, step: { ...step, args: [step.ref] } }
   }
   const hidden = entries.find(entry => entry.ref && entry.ref === step.ref && !entry.listed)
-  if (hidden) msg.fail(hidden.hidden ? msg.hidden(step.ref) : msg.unavailable(step.ref))
+  if (hidden) msg.fail(msg.unavailable(step.ref))
   const looked = await search(ctx, step, seen, pending.length ? target : undefined, () => {
     const current = target && ctx.scanner.lookup(target.ref)
-    return (unmatchedAlias ? undefined : current) ?? find(ctx.scanner.scan(), step.ref, action, text, true) ?? current
+    return (unmatchedAlias ? undefined : current) ?? find(ctx.scanner.scan(), step.ref, action, { text, near: true }) ?? current
   })
   if (looked.entry) {
     return { entry: looked.entry, button: looked.button, step, skipped: msg.walkSkipNote(looked.skips) }
@@ -78,7 +76,7 @@ function stepDiff(after: Entry[], prior: Map<string, Entry>, firstFound: Map<str
   const refs = new Set(after.map(entry => entry.ref))
   const gone = [...prior.values()].filter(entry => !refs.has(entry.ref))
   const changes: RecordOfStep["changes"] = []
-  const add = (entry: Entry, key: string, value: unknown) =>
+  const add = (entry: Entry, key: AgentChange["key"], value: AgentChange["value"]) =>
     changes.push({ entry, change: { component: entry.found.kind, ...(entry.label && { label: entry.label }), key, value } })
   for (const entry of after) {
     const before = firstFound.get(entry.ref)
@@ -91,8 +89,8 @@ function stepDiff(after: Entry[], prior: Map<string, Entry>, firstFound: Map<str
   return { changes, gone }
 }
 
-export async function act(scanner: Scanner, settling: Settling, input: { steps: AgentStep[] }, signal?: AbortSignal,
-  ask?: Ask, attribute?: Attribute): Promise<ActResult> {
+export async function act(scanner: Scanner, settling: Settling, input: ActInput, signal: AbortSignal | undefined,
+  ask: Ask, attribute: Attribute): Promise<ActResult> {
   const invalid = msg.malformed(input)
   const sequence = invalid ? [] : input.steps
   const start = indexed(listed(scanner.scan()))
@@ -111,7 +109,7 @@ export async function act(scanner: Scanner, settling: Settling, input: { steps: 
       if (!write || !entry.listed || entry.secret || (first && write.step >= first.step)) continue
       const { key, expected, step } = write
       const selected = key === "option" ? entry.items?.find(item => item.selected) : undefined
-      if (key === "option" && !selected && entry.allItems?.some(item => item.selected)) continue
+      if (key === "option" && !selected && entry.rawItems?.some(item => item.selected)) continue
       const now = key === "option" ? selected?.value ?? null : entry.state[key === "display" ? "value" : key]
       const holds = key === "display" && typeof now === "string" ? fold(now) === fold(expected) : now === expected
       if (!holds) first = { step, entry, now }
@@ -134,7 +132,7 @@ export async function act(scanner: Scanner, settling: Settling, input: { steps: 
       target = resolved.entry
       skipped = resolved.skipped ?? ""
       const performed = resolved.button
-        ? await press(ctx, target, [resolved.button], resolved.step)
+        ? await target.driver.actions.press(ctx, target, "press", [resolved.button], { scoped: resolved.step })
         : await perform(ctx, target, resolved.step)
       // Verify again after a settle even if the driver already settled before its initial read.
       if (ctx.postcondition) {
@@ -179,14 +177,13 @@ export async function act(scanner: Scanner, settling: Settling, input: { steps: 
     error = { step, message: msg.didNotLast(current?.hidden || current?.secret ? undefined : entry,
       now, step, log.length, sequence.length - log.length) }
   }
-  return summarize(final, start, visited, log, touched, error)
+  return summarize(final, start, visited, log, touched, error, scanner.marks)
 }
 
 function summarize(final: Entry[], start: Map<string, Entry>, visited: Map<string, Entry>,
-  log: RecordOfStep[], touched: Set<string>, error: ActResult["error"]): ActResult {
+  log: RecordOfStep[], touched: Set<string>, error: ActResult["error"], marks: Entry["reader"]["marks"]): ActResult {
   const after = listed(final)
   const last = indexed(final.filter(entry => !!entry.ref))
-  const marks = final[0]?.reader.marks ?? new Marks(document)
   const visible = (entry: Entry) => !last.get(entry.ref)?.hidden && !entry.found.parts.some(el => marks.hidden(el))
   const secret = (entry: Entry) => entry.secret || last.get(entry.ref)?.secret || entry.found.parts.some(el => marks.secret(el))
   const redactChange = ({ entry, change }: RecordOfStep["changes"][number]) =>
@@ -207,24 +204,24 @@ function summarize(final: Entry[], start: Map<string, Entry>, visited: Map<strin
   const appeared = descriptions.filter((entry, i) => !start.has(entry.ref) && !after[i].covered && !after[i].disabled)
   const open = descriptions.filter(entry => touched.has(entry.ref) && entry.open)
   for (const entry of after) visited.set(entry.ref, entry)
-  const values = fields(after, visited, start, touched, visible, secret)
+  const values = fields(after, visited, start, touched, { visible, secret })
   return { ok: !error, ...(error && { error }), steps, ...(open.length && { open }), appeared, values }
 }
 
 function fields(after: Entry[], visited: Map<string, Entry>, start: Map<string, Entry>, touched: Set<string>,
-  visible: (entry: Entry) => boolean, secret: (entry: Entry) => boolean | undefined) {
+  { visible, secret }: { visible: (entry: Entry) => boolean; secret: (entry: Entry) => boolean | undefined }) {
   const current = indexed(after)
   const fields = [...after, ...[...visited.values()].filter(entry => !current.has(entry.ref))]
     .flatMap(entry => {
       if (!visible(entry) || (current.has(entry.ref) && entry.state.open)) return []
       const field = entry.state.checked !== undefined ? "checked" : entry.state.value !== undefined ? "value" : undefined
       if (!field) return []
-      const raw = entry.state[field]
+      const raw = entry.state[field] as Exclude<Entry["state"][typeof field], undefined>
       const value = secret(entry) && raw !== "" && raw != null ? "[redacted]" : raw
-      return [{ entry, label: entry.label ?? entry.found.kind, value, first: touched.has(entry.ref) || !same(start.get(entry.ref)?.state[field], raw) }]
+      return [{ entry, label: entry.label ?? entry.found.kind, value, changed: touched.has(entry.ref) || !same(start.get(entry.ref)?.state[field], raw) }]
     })
-  const kept = new Set([...fields.filter(field => field.first), ...fields.filter(field => !field.first)].slice(0, 100))
-  const values: Record<string, unknown> = {}
+  const kept = new Set([...fields.filter(field => field.changed), ...fields.filter(field => !field.changed)].slice(0, 100))
+  const values: ActResult["values"] = {}
   for (const field of fields) {
     if (!kept.has(field)) continue
     const section = field.entry.sections.at(-1)
