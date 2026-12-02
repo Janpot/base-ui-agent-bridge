@@ -100,6 +100,29 @@ test("a failing final step says only that the earlier steps stay done", async ()
   expect(result.steps).toEqual([{ step: 0, ref: "c1" }])
 })
 
+test("reuses a clean settle across read-only steps and disconnects while idle", async () => {
+  html('<input aria-label="Name" value="Atlas">')
+  const frames = vi.spyOn(window, "requestAnimationFrame")
+  const observe = vi.spyOn(MutationObserver.prototype, "observe")
+  const disconnect = vi.spyOn(MutationObserver.prototype, "disconnect")
+  try {
+    const agent = createAgent()
+    expect(observe).not.toHaveBeenCalled()
+    const result = await agent.act({ steps: [
+      { ref: "Name", action: "expect", args: ["Atlas"] },
+      { ref: "Name", action: "expect", args: ["Atlas"] },
+    ] })
+    expect(result.ok).toBe(true)
+    expect(frames.mock.calls.length).toBeLessThanOrEqual(2)
+    expect(observe).toHaveBeenCalledTimes(1)
+    expect(disconnect.mock.contexts).toEqual(observe.mock.contexts)
+  } finally {
+    disconnect.mockRestore()
+    observe.mockRestore()
+    frames.mockRestore()
+  }
+})
+
 test("reports the next step as cancelled when a successful press aborts the call", async () => {
   const root = html("<button>First</button><button>Second</button><button>Third</button>")
   const [first, second, third] = root.querySelectorAll("button")
@@ -117,8 +140,7 @@ test("reports the next step as cancelled when a successful press aborts the call
   expect(clicked).not.toHaveBeenCalled()
 })
 
-// §6.2 grants a late-arrival window only after dispatch, but act.ts:87 and :97 keep the old deadline after a check.
-test.fails("a check does not extend an earlier press's late-arrival window", async () => {
+test("a check does not extend an earlier press's late-arrival window", async () => {
   const root = html('<button>Start</button><input aria-label="Name" value="Atlas">')
   const clicked = vi.fn()
   get(root, "button").onclick = () => {
@@ -144,4 +166,35 @@ test.fails("a check does not extend an earlier press's late-arrival window", asy
     steps: 2,
     clicks: 0,
   })
+})
+
+test.each([
+  { action: "press", ref: "Start", args: [], expected: true },
+  { action: "setChecked", ref: "Enabled", args: [true], expected: false },
+])("handles a target arriving 455 ms after $action", async ({ action, ref, args, expected }) => {
+  const root = html('<button>Start</button><label>Enabled<input type="checkbox"></label>')
+  const clicked = vi.fn()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const reveal = () => {
+    timer = setTimeout(() => {
+      const late = document.createElement("button")
+      late.textContent = "Continue"
+      late.onclick = clicked
+      root.append(late)
+    }, 455)
+  }
+  get(root, "button").onclick = reveal
+  get(root, "input").onchange = reveal
+  try {
+    const result = await createAgent().act({ steps: [
+      { ref, action, args },
+      { ref: "Continue", action: "press" },
+    ] })
+    expect(timer).toBeDefined()
+    expect(result.ok).toBe(expected)
+    expect(clicked).toHaveBeenCalledTimes(expected ? 1 : 0)
+    if (!expected) expect(result.error).toMatchObject({ step: 1, message: expect.stringContaining('No component "Continue"') })
+  } finally {
+    clearTimeout(timer)
+  }
 })

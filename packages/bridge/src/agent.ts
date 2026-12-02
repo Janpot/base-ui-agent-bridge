@@ -2,6 +2,7 @@
 import { act } from "./act"
 import { places, search } from "./behind"
 import { closedOf, listings, moreOf } from "./describe"
+import { Settling } from "./dom"
 import { cancelled, malformed } from "./messages"
 import { asAgent, asking } from "./permissions"
 import { query } from "./query"
@@ -24,6 +25,7 @@ export const allowing = new WeakMap<Agent, {
 
 export function createAgent(options: { allow?: Allow; timeout?: number } = {}): Agent {
   const scanner = new Scanner()
+  const settling = new Settling()
   const timeout = options.timeout ?? 300_000
   let queue: Promise<unknown> = Promise.resolve()
   function enqueue<T>(run: () => Promise<T>, signal?: AbortSignal, stopped?: () => T) {
@@ -44,13 +46,14 @@ export function createAgent(options: { allow?: Allow; timeout?: number } = {}): 
     })
   }
   const runAct = (input: ActInput, allow?: Allow, signal?: AbortSignal) =>
-    enqueue(() => act(scanner, input, signal, asking([options.allow, allow], timeout, signal), asAgent, search),
+    enqueue(() => settling.observe(() =>
+      act(scanner, settling, input, signal, asking([options.allow, allow], timeout, signal), asAgent, search)),
       signal, () => {
         const error = malformed(input) ?? { step: 0, message: cancelled(input.steps[0].ref, input.steps[0].action) }
         return { ok: false, error, steps: [], appeared: [], values: {} }
       })
   const runQuery = (input: Query, allow?: Allow, signal?: AbortSignal) =>
-    enqueue(() => query(scanner, input, signal, asking([options.allow, allow], timeout, signal), asAgent))
+    enqueue(() => query(scanner, settling, input, signal, asking([options.allow, allow], timeout, signal), asAgent))
 
   const agent: Agent = {
     act: (input, options) => runAct(input, undefined, options?.signal),

@@ -1,4 +1,5 @@
 import { frames, guarded, reach, shown, until } from "./dom"
+import type { Settling } from "./dom"
 import { portalOf } from "./marks"
 import { Refused } from "./permissions"
 import * as msg from "./messages"
@@ -33,16 +34,25 @@ const sameApproval = (a: Approval, b: Approval) =>
 
 export class Dispatch {
   dispatched = false
+  pressed = false
   postcondition?: () => void | Promise<void>
+  settledBeforeVerification = false
   private readonly approvals: Approval[] = []
   private resumed?: { entry: Entry; current: Entry }
   constructor(
     readonly scanner: Scanner,
+    readonly settling: Settling,
     readonly signal: AbortSignal | undefined,
     public deadline: number,
     readonly ask?: Ask,
     readonly attribute?: Attribute,
   ) {}
+
+  settleBeforeVerification() {
+    // Panel and popup writes keep both settle windows for rollback detection.
+    this.settledBeforeVerification = true
+    return this.settling.quiet(2)
+  }
 
   current(entry: Entry) {
     return this.scanner.lookup(this.resumed?.entry === entry ? this.resumed.current : entry)
@@ -127,6 +137,7 @@ export class Dispatch {
           each.found.popup && (each.found.popup === hit.cover || portalOf(each.found.popup) === hit.cover))
         return failOrSkip(hit.cover ? msg.covered(current, cover || undefined) : msg.unavailable(ref))
       }
+      this.settling.touch()
       if (this.attribute) this.attribute(step, () => op.run(op.target))
       else op.run(op.target)
       this.dispatched = true

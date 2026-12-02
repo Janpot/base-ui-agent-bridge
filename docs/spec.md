@@ -261,7 +261,7 @@ These rules follow UI SDK (`marks.ts:22–43`, `registry.ts:183–190,231–282`
 
 **Cleanup.** After a failure, the driver closes only a popup that this step opened and that a fresh read shows is still open. A popup that was already closed, or one the person opened, is left alone.
 
-**Open wait** is up to 60 frame pairs. It waits for the popup to be shown with nonzero opacity. **Take wait** is up to 30.
+**Open wait** is up to 60 frame pairs. It waits for the popup to be shown with nonzero opacity. A DOM mutation can wake the first pair as soon as the popup meets that condition. **Take wait** is up to 30 frame pairs. Both waits cross a task boundary before their first readiness check (§6.5).
 
 | Kind | Recognised by | State, items | Actions and how they are driven | Readiness / postcondition | Evidence and caveats |
 |---|---|---|---|---|---|
@@ -317,14 +317,14 @@ Each step resolves its target in this order. The order ports `agent.ts:1227–13
    2. The live tiers for `Name`, restricted to components whose sections together contain every word of `Place`.
    3. The live tiers for `Name`, restricted to the inside of one component matched by `Place`'s label words or kind.
 3. **Whitespace split, live** (only when `ref` has no `>`). Try each split into `Place Name` where `Name` is an exact label inside a matching live section.
-4. **Late arrival.** If the previous step of this call dispatched something, the step has a deadline of 500 ms after that step ended. Until the deadline, each of the following is retried every frame pair instead of failing at once:
+4. **Late arrival.** If the immediately preceding step of this call pressed a button or menu item, the step has a deadline of 500 ms after that press step ended. The bridge retries the following checks every frame pair until that deadline.
    - steps 1–3;
    - matching the requested button in an owner that is already open (§6.3);
    - a failed hit test on the resolved target (§4.6).
 
    A popup opened within a step also gives the remaining hit test a 500 ms window.
 
-   `quiet()` only sees DOM activity inside its own window. A dialog that the app opens from a 150 ms timer appeared after `quiet()` had returned (`docs/research/probe-round-2.md` C4, `probes/overlays/quiet.test.tsx:112`), so this deadline is what covers it. A component first seen during the retry has its name and state recorded at that moment, and it joins the step's `gone` baseline (§6.6).
+   App timers can fire after `quiet()` returns. In the original probe, a dialog opened from a 150 ms timer after the settle (`docs/research/probe-round-2.md` C4, `probes/overlays/quiet.test.tsx:112`). A component first seen during the retry has its name and state recorded at that moment, and it joins the step's `gone` baseline (§6.6).
 5. **Open-owner fallback.** For `press` with no args: the exact-text button inside the unique innermost open popup that passes the hit test without scrolling. Naming the owner and passing the button text lets dispatch scroll after approval.
 6. **Look behind** (§7). Its match test is steps 1–3, applied to what each place reveals, so `>` refs stay literal-or-scoped there as well.
 7. **Miss.** The error lists labels, places and cover as in `agent.ts:1324–1369`. A guessed name also gets the outline (§7).
@@ -355,19 +355,21 @@ This ports `agent.ts:1621–1735` **(verified)**.
 
 ### 6.5 Waits and verification
 
-- **`frames()`.** Two animation frames, or a 32 ms timer when `document.hidden` (`agent.ts:160–170`).
-- **`quiet()`.** Resolves when, over two consecutive frame pairs:
-  - no DOM mutation was observed (a `MutationObserver` on `document` watching `childList`, `subtree`, and every attribute except `style`);
+- **`frames()`.** Two animation frames, or a 32 ms timer when `document.hidden` (`agent.ts:160–170`). A single-frame wait uses a 16 ms timer when hidden.
+- **Readiness.** Cross one task boundary before the first readiness check so the app has a chance to commit the dispatched event.
+- **`quiet()`.** Returns immediately after a successful settle if there has been no relevant mutation or dispatch since that settle and no element is starting, ending or closing. Otherwise it resolves after one frame pair where all three conditions hold.
+  - no relevant DOM mutation was observed (a `MutationObserver` on `document` watches child-list and attribute mutations throughout the subtree and ignores `style` changes);
   - no element matches `[data-starting-style], [data-ending-style]`;
   - no open native dialog or `role=dialog|alertdialog|menu|listbox` element with `data-closed` is still connected and visible.
 
-  The wait is capped at 60 frame pairs, about 2 s. At the cap the step proceeds; it does not fail. `quiet()` runs before each step resolves and before the result is assembled.
+  The agent creates the observer with the bridge, connects it during `act` or a closed walk, and disconnects it when the operation finishes. Each dispatch marks the page dirty immediately. The wait is capped at 60 frame pairs, about 2 s. At the cap the step proceeds. `quiet()` runs before each step resolves and before the result is assembled.
 
-  It covers only DOM activity inside its window. On the benchmark screen it took 3 frame pairs for the alert to mount, 3 for it to leave, 2 when idle, and 12 for a 300 ms styled exit. It does not wait for timers; the late-arrival deadline (§6.2) covers those (`probes/overlays/quiet.test.tsx:61,112,153`, `docs/research/probe-round-2.md` C1–C6).
-- **Verify.** When `run` returns `expect`, poll `read` every frame pair for up to 30 pairs (`patience`, `agent.ts:173`). A controlled parent can accept within that window. After the step's existing `quiet()` wait, check the postcondition once more before logging success or running the next step. If the value is unchanged or has returned to its prior state, fail with `{action} on {name} didn't take: it is still {json}.` If it changed to something else, fail with `…took {now}, not {asked}. It is {now} now.`
+  The original two-pair settle probe took 3 frame pairs for the alert to mount, 3 for it to leave, 2 when idle, and 12 for a 300 ms styled exit (`probes/overlays/quiet.test.tsx:61,112,153`, `docs/research/probe-round-2.md` C1–C6).
+- **Verify.** When `run` returns `expect`, poll `read` every frame pair for up to 30 pairs (`patience`, `agent.ts:173`). A controlled parent can accept within that window. After a step settle, check the postcondition once more before logging success or running the next step. For Select choices, tab and accordion changes, collapsible changes, and menu radio or checkbox presses, allow at least two frame pairs at each of the two settles used for verification. If the value is unchanged or has returned to its prior state, fail with `{action} on {name} didn't take: it is still {json}.` If it changed to something else, fail with `…took {now}, not {asked}. It is {now} now.`
 - **Linked panels.** The control's state in §5 decides the result. Within the verification window, wait for a panel linked by `aria-controls` or reverse `aria-labelledby` to be shown on open, or detached or hidden on close. When there is no link or the window ends, the requested control state is enough.
 - **Remounts.** Select and holder verification may read the replacement of a disconnected control when it reclaims the original ref.
-- **Presses.** A press with no state is settled by `quiet()` and nothing else. Menu radio and checkbox items are verified against their postcondition (§5). A checkbox item that does not invert fails with `press on {name} changed nothing: it is still {json}.`
+- **Presses.** A press with no state uses `quiet()` to settle the step. Menu radio and checkbox items are verified against their postcondition (§5). A checkbox item that does not invert fails with `press on {name} changed nothing: it is still {json}.`
+- **Result window.** When the last dispatching step pressed a button or menu item, wait six frame pairs, then run `quiet()` before assembling the result.
 
 ### 6.6 Result assembly
 
@@ -401,7 +403,7 @@ The algorithm follows UI SDK (`agent.ts:1796–2049`, `[SDK §5]`). The reveal h
 **Each enter** runs through `Dispatch.run` as a speculative op (§8):
 
 1. Ask `setValue [label]` on tabs, or `open [label]` on an accordion. **Approving an enter also approves its exact inverse.**
-2. Read `before`, dispatch, then apply the control and linked-panel waits in §6.5 and settle with `quiet()`.
+2. Read `before`, dispatch, then apply the control and linked-panel waits in §6.5 and wait one animation frame before reading the destination.
 3. Record the transition as `Entered`:
    - `holder`: the holder's node;
    - `before`;
@@ -425,7 +427,7 @@ Otherwise it is skipped (compare `agent.ts:3100`). Restore asks nothing.
 - **Tabs:** click the `before` tab.
 - **Accordion:** click the opened item's trigger, then reopen only the `displaced` items that are still closed.
 
-After each restore click, wait for the control and any linked panel as in §6.5.
+After each restore click, wait for the control and any linked panel as in §6.5. Wait one animation frame after the final readiness wait.
 
 **Outcome.**
 
@@ -511,7 +513,8 @@ This ports `agent.ts:3901–3967` **(verified)**.
 | Retired identity keys | 500 | `[SDK §1]` |
 | Labels in a miss / items in an item error / refs in `gone` | 30 / 20 / 10 | `[SDK §3–4]` |
 | Take wait / open wait / quiet cap | 30 / 60 / 60 frame pairs | `agent.ts:173`, `1676–1697`; quiet is ours |
-| Late-arrival retry | 500 ms after the previous step ended | ours (§6.2) |
+| Late-arrival retry | 500 ms after the immediately preceding press step ended | ours (§6.2) |
+| Result window | 6 frame pairs if the last dispatching step pressed a button or menu item | ours (§6.5) |
 | Hidden-document frame pair | 32 ms | `agent.ts:163–170` |
 | `allow` timeout / quoted argument | 300,000 ms / 60 characters | `[SDK §4, §6]` |
 
@@ -637,7 +640,7 @@ docs/spec.md, docs/benchmark.md, docs/research/, probes/
 - **Hit test.** A control covered at all five points, a zero-size control outside a label, and a control with `pointer-events: none` are refused, as they would be for a pointer.
 - **Bridge created during a modal.** It omits the background until the modal closes (§4.6).
 - **Select cost.** A Select whose `Select.Value` renders something other than the option label can take one extra open and close per change. If a custom display exactly matched the old option label and remains unchanged, the bridge cannot distinguish it from a veto and stops the batch.
-- **Timing.** `quiet()` does not see work scheduled by timers. Late arrivals are covered only within 500 ms of the previous step. `quiet()` gives up after about 2 s on a page that never stops mutating.
+- **Timing.** App timers can fire after `quiet()` returns. Late-arrival retries run within 500 ms of the immediately preceding press step. `quiet()` gives up after about 2 s on a page that never stops mutating.
 - **Scan cost.** Verification polls rebuild the document-wide scan on each frame pair. The scan rebuilds ownership, refs and marks and reads names and rows, including computed display styles for text spacing. The cost on large pages has yet to be measured.
 - **Events and look-behind.** Scripted clicks, field edits and Escape run the app's event handlers. Looking behind tabs and accordions, including in a closed query, can move focus, run state-change callbacks and remount panels. The walk stays inside the frontmost open popup and preserves panels whose native fields differ from their DOM defaults. Other uncontrolled state can still reset on a remount (§7).
 - **State after success.** When a successful `act` finds a target behind a closed tab or accordion section, it leaves that route open, even for a read-only `expect` step.
@@ -676,7 +679,7 @@ Later refs are numbered by first sighting. Tests normalise refs to labels. Every
    - **Verify:** fast path. The list is closed and the trigger reads "Internal". Nothing to clean up.
 
 3. **`Priya Shah` press ["Admin"].**
-   - **Resolve:** the live tiers miss, and the late-arrival deadline expires. The step has args, so no open-owner fallback applies.
+   - **Resolve:** the live tiers miss. The preceding step set a value, so the walk can begin immediately. The step has args, so no open-owner fallback applies.
    - **Walk** from `c1`. There are no additive places.
      1. **Members.**
         - Enter: ask `setValue ["Members"]`, which also approves its inverse. `before` is General; click; `after` is Members, and it holds.
@@ -698,13 +701,13 @@ Later refs are numbered by first sighting. Tests normalise refs to labels. Every
    - Open, match "Remove" exactly, and click. The menu closes, and the app sets `removing`.
 
 5. **`dialog` press ["Remove"].**
-   - `quiet()` returns after the alert `c35` "Remove Tom Becker?" has mounted with its Remove button. This took 3 frame pairs in the probe. The alert has no trigger.
+   - The alert `c35` "Remove Tom Becker?" mounts with its Remove button. This took 3 frame pairs in the original settle probe. The alert has no trigger.
    - Resolve: tier 4 matches the kind `alert-dialog` by its suffix `-dialog`. Its open buttons match "Remove" exactly.
    - The hit test passes on Remove. Click it.
    - **Variant (f):** the button match retries until the late-arrival deadline, and the late alert joins the `gone` baseline.
 
 6. **`Email notifications > Deploy failures` setChecked [true].**
-   - `quiet()` returns once the alert and Tom's row have detached and the background markers are gone (3 frame pairs).
+   - The alert and Tom's row detach and the background markers clear (3 frame pairs in the original settle probe).
    - Resolve: no component's label is literally the whole string. The scoped live lookup misses on the Members page.
    - **Walk** from Members, using the same enter and restore rule as step 3:
      1. **General.** Enter (before Members, after General). No match. Restore: `c1` reads General, so click Members. The 23 menus reclaim their refs.
@@ -783,3 +786,8 @@ There is no `open` key, because nothing a step acted on is still open. No entry 
 - **§6.5, action verification.** The bridge checks a verified postcondition again after the step settles and stops the batch on a mismatch.
 - **§5, Select verification.** A display that already matched the requested option requires verifying that option's selection.
 - **§6.4, `expect`.** Controls with state compare that state and the selected label and report the actual state on a mismatch. Row and label words apply to controls without state.
+- **§§5 and 6.5, readiness.** The first check follows a task boundary. A DOM mutation can wake the first popup-open pair when the popup is ready.
+- **§6.5, quiet.** An observer connected during the operation lets clean pages skip redundant waits. Settling requires one clean pair, with the longer windows retained for the stateful verification paths.
+- **§§6.2, 10 and 15, late arrivals.** A press grants a 500 ms retry window to the next step only.
+- **§§6.5 and 10, result window.** When the last dispatching step pressed a button, the bridge waits six frame pairs and settles before assembling the result.
+- **§7, walk timing.** Enter and restore wait one frame after readiness.

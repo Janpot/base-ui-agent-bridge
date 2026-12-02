@@ -2,6 +2,7 @@ import { expect, test, vi } from "vitest"
 import { Select } from "@base-ui/react/select"
 import { Dialog } from "@base-ui/react/dialog"
 import { Tabs } from "@base-ui/react/tabs"
+import { useState } from "react"
 import { createAgent } from "../src"
 import { escape, until } from "../src/dom"
 import { get, html, mount } from "./fixtures/dom"
@@ -182,6 +183,27 @@ test("prioritizes acted-on and changed fields within the value cap", async () =>
   expect(result.values).toMatchObject({ "c103 Field 101": "101", "c104 Field 102": "Changed", more: 3 })
   expect(result.values["c100 Field 98"]).toBeUndefined()
   expect(result.steps[0]).toEqual({ ref: "c103", step: 0 })
+})
+
+test.each([
+  [2, "new"], [4, "new"], [6, "new"], [10, "new"], [14, "old"],
+] as const)("returns the %s-frame post-press update as %s", async (after, expected) => {
+  function Example() {
+    const [value, setValue] = useState("old")
+    const run = () => {
+      let remaining = after
+      const update = () => {
+        if (--remaining) requestAnimationFrame(update)
+        else setValue("new")
+      }
+      requestAnimationFrame(update)
+    }
+    return <><input aria-label="Status" value={value} onChange={event => setValue(event.target.value)} />
+      <button onClick={run}>Run</button></>
+  }
+  mount(<Example />)
+  const result = await createAgent().act({ steps: [{ ref: "Run", action: "press" }] })
+  expect(result).toMatchObject({ ok: true, values: { "c1 Status": expected } })
 })
 
 test("diffs and tracks fields first listed during the late-arrival retry", async () => {

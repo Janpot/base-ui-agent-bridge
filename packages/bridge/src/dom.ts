@@ -131,32 +131,85 @@ export const frames = () => new Promise<void>(resolve => {
   else requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
 })
 
-export async function until(test: () => boolean, pairs = 30) {
+export const frame = () => new Promise<void>(resolve => {
+  if (document.hidden) setTimeout(resolve, 16)
+  else requestAnimationFrame(() => resolve())
+})
+
+// Give the app a task to commit a dispatched event before the first readiness read.
+const task = () => new Promise<void>(resolve => {
+  const { port1, port2 } = new MessageChannel()
+  port1.onmessage = () => {
+    port1.close()
+    port2.close()
+    resolve()
+  }
+  port2.postMessage(null)
+})
+
+async function observePair(test: () => boolean) {
+  let observer: MutationObserver | undefined
+  const ready = new Promise<boolean>((resolve, reject) => {
+    observer = new MutationObserver(() => {
+      try {
+        if (test()) resolve(true)
+      } catch (error) {
+        reject(error)
+      }
+    })
+    observer.observe(document, { subtree: true, childList: true, attributes: true })
+  })
+  try {
+    return await Promise.race([ready, frames().then(() => false)])
+  } finally {
+    observer?.disconnect()
+  }
+}
+
+export async function until(test: () => boolean, pairs = 30, watchFirstPair = false) {
+  await task()
   for (let i = 0; i < pairs; i++) {
     if (test()) return true
-    await frames()
+    if (i === 0 && watchFirstPair) {
+      if (await observePair(test)) return true
+    } else await frames()
   }
   return test()
 }
 
-export async function quiet() {
-  let changed = false
-  let settled = 0
-  const observer = new MutationObserver(records => {
-    // Popup positioning can keep updating inline styles after the controls have settled.
-    if (records.some(record => record.attributeName !== "style")) changed = true
+// Popup positioning can keep updating inline styles after the controls have settled.
+const changed = (records: MutationRecord[]) => records.some(record => record.attributeName !== "style")
+const moving = () => !!document.querySelector("[data-starting-style],[data-ending-style]") ||
+  elements(document, ':is(dialog[open],[role=dialog],[role=alertdialog],[role=menu],[role=listbox])[data-closed]').some(visible)
+
+export class Settling {
+  private dirty = true
+  private readonly observer = new MutationObserver(records => {
+    if (changed(records)) this.touch()
   })
-  observer.observe(document, { subtree: true, childList: true, attributes: true })
-  try {
-    for (let i = 0; i < 60 && settled < 2; i++) {
-      changed = false
-      await frames()
-      if (changed || document.querySelector("[data-starting-style],[data-ending-style]") ||
-        elements(document, ':is(dialog[open],[role=dialog],[role=alertdialog],[role=menu],[role=listbox])[data-closed]').some(visible)) settled = 0
-      else settled++
+
+  touch() { this.dirty = true }
+
+  async observe<T>(run: () => Promise<T>) {
+    this.touch()
+    this.observer.observe(document, { subtree: true, childList: true, attributes: true })
+    try {
+      return await run()
+    } finally {
+      this.observer.disconnect()
     }
-  } finally {
-    observer.disconnect()
+  }
+
+  async quiet(minimumPairs = 1) {
+    if (changed(this.observer.takeRecords())) this.touch()
+    if (!this.dirty && !moving()) return
+    for (let i = 0; i < 60; i++) {
+      this.dirty = false
+      await frames()
+      if (changed(this.observer.takeRecords())) this.touch()
+      if (i + 1 >= minimumPairs && !this.dirty && !moving()) return
+    }
+    this.touch()
   }
 }
 

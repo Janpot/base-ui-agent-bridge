@@ -1,7 +1,7 @@
 // Adapted from UI SDK page/agent/agent.ts at b5468c6.
 import { live, verify } from "./dispatch"
 import type { Dispatch } from "./dispatch"
-import { aria, click, escape, frames, quiet, until, visible } from "./dom"
+import { aria, click, escape, frames, until, visible } from "./dom"
 import { matchPress } from "./find"
 import * as msg from "./messages"
 import type { Entry } from "./scan"
@@ -34,7 +34,7 @@ export async function changePopup(ctx: Dispatch, entry: Entry, action: string, a
       if (open) return !!current?.found.popup?.checkVisibility({ opacityProperty: true })
       return !current?.found.popup && (!closing || (closing instanceof HTMLDialogElement
         ? !closing.isConnected || !closing.open : !visible(closing)))
-    }, 60)
+    }, 60, open)
     if (ready && opened) ctx.deadline = Math.max(ctx.deadline, performance.now() + 500)
     if (!ready && mode === "explicit") {
       if (opened) await changePopup(ctx, opened, action, args, false, "cleanup")
@@ -74,6 +74,7 @@ export async function press(ctx: Dispatch, entry: Entry, args: unknown[]) {
         run(el) {
           button = item
           wasChecked = aria(el, "aria-checked")
+          ctx.pressed = true
           click(el)
         },
         satisfied: chosen.matches('[role=menuitemradio][aria-checked=true]'),
@@ -127,7 +128,8 @@ export async function press(ctx: Dispatch, entry: Entry, args: unknown[]) {
         }
       }
     }
-    await quiet()
+    if (radio || checkbox) await ctx.settleBeforeVerification()
+    else await ctx.settling.quiet()
     return radio || checkbox ? result : result()
   } catch (error) {
     if (opened) await changePopup(ctx, opened, "press", args, false, "cleanup")

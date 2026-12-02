@@ -1,6 +1,6 @@
 // Adapted from UI SDK page/agent/agent.ts at b5468c6.
 import type { Dispatch } from "./dispatch"
-import { click, panelOf, panelReady, quiet, until } from "./dom"
+import { click, frame, panelOf, panelReady, until } from "./dom"
 import { actionAlias, find, fromPlace, holder } from "./find"
 import * as msg from "./messages"
 import type { Entry } from "./scan"
@@ -115,12 +115,13 @@ async function enter(ctx: Dispatch, place: Place, skips: Skips, scope?: string) 
   if (status === "skipped" || !destination) return
   const item = destination
   let after: HTMLElement[] = []
-  await until(() => {
+  const readSelection = () => {
     const current = at(ctx, entry)
     after = current?.items?.some(each => each.el === item && each.selected) ? selected(current) : []
-    return !!after.length && panelReady(item, true)
-  })
-  if (after.length) await quiet()
+    return !!after.length
+  }
+  if (!await until(() => panelReady(item, true) && readSelection())) readSelection()
+  if (after.length) await frame()
   const ready = !!after.length && item.getAttribute(stateAttr) === "true"
   if (status === "satisfied") return { ready, alreadySelected: true, restore: async () => {} }
   if (!after.length) return
@@ -156,7 +157,7 @@ async function enter(ctx: Dispatch, place: Place, skips: Skips, scope?: string) 
         if (status === "done") await until(() => el.getAttribute("aria-expanded") === "true" && panelReady(el, true))
       }
     }
-    await quiet()
+    await frame()
   }
   return { ready, alreadySelected: false, restore }
 }

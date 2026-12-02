@@ -169,9 +169,9 @@ test("restores a multiple accordion without reopening a section the person close
     opens.push(value)
     if (value.includes("a") && value.includes("b")) {
       // Let the walk read both items as open before the person's click.
-      requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
         get(root, 'button[data-index="0"]').click()
-      })))
+      })
     }
   }}>
     <Accordion.Item value="a"><Accordion.Header><Accordion.Trigger>A</Accordion.Trigger></Accordion.Header><Accordion.Panel>One</Accordion.Panel></Accordion.Item>
@@ -780,12 +780,18 @@ test("captures revealed controls when the selected tab's linked panel stays hidd
   })
   original.onclick = () => changes(original)
   unready.onclick = () => changes(unready)
-  const result = await createAgent().query({ closed: true, kind: "button" })
-  expect(result).toMatchObject([
-    { label: "Original action", actions: ["press"] },
-    { label: "Unready action", offPage: true, actions: [] },
-  ])
-  expect(changes.mock.calls.map(([tab]) => tab)).toEqual([unready, original])
+  const selectors = vi.spyOn(document, "querySelectorAll")
+  try {
+    const result = await createAgent().query({ closed: true, kind: "button" })
+    expect(result).toMatchObject([
+      { label: "Original action", actions: ["press"] },
+      { label: "Unready action", offPage: true, actions: [] },
+    ])
+    expect(changes.mock.calls.map(([tab]) => tab)).toEqual([unready, original])
+    expect(selectors.mock.calls.filter(([selector]) => selector === "[role=tablist]").length).toBeLessThan(20)
+  } finally {
+    selectors.mockRestore()
+  }
 })
 
 test.each(["query", "missed step"] as const)("bounds frame waits for panel-less tabs during a %s", async mode => {
@@ -813,7 +819,7 @@ test.each(["query", "missed step"] as const)("bounds frame waits for panel-less 
     }
     expect(changes.mock.calls.map(([value]) => value)).toEqual(Array.from({ length: 10 }, () => ["second", "first"]).flat())
     expect(root.querySelectorAll('[aria-selected="true"]').length).toBe(10)
-    expect(frames.mock.calls.length).toBeLessThan(200)
+    expect(frames.mock.calls.length).toBeLessThan(80)
   } finally {
     frames.mockRestore()
   }
