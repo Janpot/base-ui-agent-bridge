@@ -345,13 +345,13 @@ test("lists a NavigationMenu and opens a closed item to press its link", async (
   const agent = createAgent()
   const items = [item("Documentation"), item("Products")]
   const entry = { ref: "c1", component: "navigation-menu", label: "Site navigation", value: null, open: false,
-    items, actions: ["setValue", "close", "press"] }
+    items, actions: ["setValue", "close", "press", "setOpen"] }
   expect(agent.snapshot()).toEqual([entry, outline("Documentation", "Products")])
   await expect(act(agent, "Site navigation", "setValue", "Documentation")).resolves.toMatchObject({ ok: true })
   await waitForPopup("#nav-content")
   expect(agent.snapshot()).toEqual([
     { ...entry, value: "Documentation", open: true, buttons: ["API reference"] },
-    input("Search docs", "", "c2"), outline("Products"), linkCount(1),
+    input("Search docs", "", "c2"), outline("Products"),
   ])
   await expect(act(agent, "Site navigation", "close")).resolves.toMatchObject({ ok: true })
   await waitForClose("#nav-content")
@@ -377,10 +377,9 @@ test("restores a NavigationMenu on a miss and preserves edited input when skippi
   await waitForPopup("#nav-content")
   changed.mockClear()
   const links = await agent.query({ kind: "link", closed: true })
-  expect({ links, changes: changed.mock.calls.map(([value]) => value) }).toEqual({ links: [
-    expect.objectContaining({ label: "API reference", actions: ["press"] }),
-    expect.objectContaining({ label: "Product guide", offPage: true, section: "Products" }),
-  ], changes: ["products", null, "docs"] })
+  expect({ links, changes: changed.mock.calls.map(([value]) => value) }).toEqual({
+    links: [], changes: ["products", null, "docs"],
+  })
   const field = get(document, "#nav-content input") as HTMLInputElement
   field.value = "draft"
   changed.mockClear()
@@ -400,6 +399,31 @@ test("keeps a NavigationMenu closed while another popup is open", async () => {
     ok: false, error: { message: expect.stringContaining("Not searched while Open actions is open: Documentation") },
   })
   expect(changed).not.toHaveBeenCalled()
+})
+
+test("sets the open state of a named NavigationMenu item and keeps bare press idempotent", async () => {
+  const changed = vi.fn()
+  const allow = vi.fn((_step: AgentAction) => true)
+  mount(components.navigationMenu(changed))
+  const agent = createAgent({ allow })
+  await expect(act(agent, "Documentation", "setOpen", true)).resolves.toMatchObject({ ok: true })
+  await waitForPopup("#nav-content")
+  await expect(act(agent, "Documentation", "press")).resolves.toMatchObject({ ok: true })
+  await expect(act(agent, "Products", "setOpen", false)).resolves.toMatchObject({ ok: true })
+  expect(agent.snapshot()[0]).toMatchObject({ value: "Documentation", open: true })
+  await expect(act(agent, "Documentation", "setOpen", false)).resolves.toMatchObject({ ok: true })
+  await waitForClose("#nav-content")
+  expect(changed.mock.calls.map(([value]) => value)).toEqual(["docs", null])
+  expect(allow.mock.calls.map(([step]) => step)).toEqual([
+    expect.objectContaining({ action: "setOpen", args: [true, "Documentation"] }),
+    expect.objectContaining({ action: "setOpen", args: [false, "Documentation"] }),
+  ])
+  await expect(act(agent, "Documentation", "setOpen", "true")).resolves.toMatchObject({
+    ok: false, error: { message: expect.stringContaining("takes true or false") },
+  })
+  await expect(act(agent, "Site navigation", "setOpen", true)).resolves.toMatchObject({
+    ok: false, error: { message: expect.stringContaining("takes one of its items") },
+  })
 })
 
 test("sets a NumberField and preserves its stepper buttons", async () => {
@@ -1176,6 +1200,37 @@ test("refuses a navigation link used as a combobox option", async () => {
   expect(followed).not.toHaveBeenCalled()
   expect(changed).not.toHaveBeenCalled()
   expect(agent.snapshot()[0].open).toBe(false)
+})
+
+test.each([false, true])("lists link-backed combobox options only as items (secret: %s)", async secret => {
+  mount(<Combobox.Root defaultOpen items={["Private pear"]}>
+    <Combobox.Input aria-label="Fruit" data-agent-secret={secret ? "" : undefined} />
+    <Combobox.Portal><Combobox.Positioner><Combobox.Popup>
+      <Combobox.List>{(name: string) => <Combobox.Item key={name} value={name}
+        render={<a href="#pear" />}>{name}</Combobox.Item>}</Combobox.List>
+    </Combobox.Popup></Combobox.Positioner></Combobox.Portal>
+  </Combobox.Root>)
+  await waitForPopup("[role=listbox]")
+  const agent = createAgent()
+  expect(await agent.query({ kind: "link" })).toEqual([])
+  const snapshot = agent.snapshot()
+  expect(snapshot).toHaveLength(1)
+  expect(snapshot[0].items).toEqual(secret ? undefined : [item("Private pear")])
+  const byText = await agent.query({ text: "Private pear" })
+  if (secret) expect(byText).toEqual([])
+  else expect(byText).toMatchObject([{ component: "combobox", items: [item("Private pear")] }])
+})
+
+test("keeps a secret combobox link out of its surrounding dialog's listing", async () => {
+  html(`<div role="dialog" aria-label="Filters">
+    <input role="combobox" aria-haspopup="listbox" aria-expanded="true" aria-controls="secret-fruit"
+      aria-label="Fruit" data-agent-secret>
+    <input type="text" aria-hidden="true" tabindex="-1">
+    <div role="listbox" id="secret-fruit"><a role="option" href="#pear">Private pear</a></div>
+  </div>`)
+  const snapshot = createAgent().snapshot()
+  expect(snapshot.map(entry => entry.component)).toEqual(["dialog", "combobox"])
+  expect(JSON.stringify(snapshot)).not.toContain("Private pear")
 })
 
 test("refuses chip removal when the chip has no remove control", async () => {

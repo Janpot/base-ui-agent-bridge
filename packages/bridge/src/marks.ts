@@ -69,12 +69,15 @@ export class Marks {
     return this.privateNodes.has(el) || !!this.marked(el, "data-agent-secret")
   }
 
+  protectText(el: Element) {
+    if (this.privateNodes.has(el)) return
+    this.privateNodes.add(el)
+    for (const child of el.querySelectorAll("*")) this.privateNodes.add(child)
+  }
+
   protect(el: Element) {
     for (const attr of ["aria-describedby", "aria-errormessage"]) {
-      for (const link of byLinks(el, attr)) {
-        this.privateNodes.add(link)
-        for (const child of link.querySelectorAll("*")) this.privateNodes.add(child)
-      }
+      for (const link of byLinks(el, attr)) this.protectText(link)
     }
   }
 

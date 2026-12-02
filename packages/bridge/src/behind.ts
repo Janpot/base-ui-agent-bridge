@@ -1,8 +1,9 @@
 // Adapted from UI SDK page/agent/agent.ts at b5468c6.
 import type { Dispatch } from "./dispatch"
-import { click, elements, frame, frames, panelReady, shown, task, until } from "./dom"
+import { click, elements, frame, frames, otherLinkTarget, panelReady, popupLink, sameDocumentFragment, shown, task, until } from "./dom"
 import { expandingPanels } from "./drivers/driver"
-import { accordionAction, actionAlias, availableAlias, find, findInOwner, findLink, fromPlace, itemMatches, itemPlace, scopedPopup, unique } from "./find"
+import { accordionAction, actionAlias, availableAlias, find, findInOwner, fromPlace, itemMatches, itemPlace,
+  matchingLinks, openOwner, scopedPopup, unique, uniqueLink } from "./find"
 import { byLinks, portalOf } from "./marks"
 import * as msg from "./messages"
 import type { Entry } from "./scan"
@@ -14,17 +15,26 @@ interface Capture { entry: Entry; path: string[] }
 type Skips = Map<string, string>
 
 const selected = (entry: Entry) => entry.items?.filter(each => each.selected).map(each => each.el) ?? []
-// Clicking a NavigationMenu trigger rendered as a link can change routes.
-const canReveal = (entry: Entry, trigger: HTMLElement) =>
-  entry.found.kind !== "navigation-menu" || !trigger.closest("a[href]")
+function canReveal(entry: Entry, trigger: HTMLElement) {
+  const anchor = trigger.closest("a[href]")
+  return !anchor || (entry.found.kind === "tabs" && anchor instanceof HTMLAnchorElement && !otherLinkTarget(anchor) &&
+    sameDocumentFragment(anchor.href, anchor.ownerDocument))
+}
 
-export function places(entries: Entry[], known = new Set<string>()): Place[] {
+function skipLink(entry: Entry, target: HTMLElement, current: HTMLElement[], skips?: Skips, restoring = false) {
+  const link = !canReveal(entry, target) ? target : current.find(el => !canReveal(entry, el))
+  if (!link) return false
+  const place = placeName(entry, target)
+  skips?.set(msg.skippedForLink(place, placeName(entry, link), restoring), place)
+  return true
+}
+
+export function places(entries: Entry[], known = new Set<string>(), skips?: Skips): Place[] {
   return entries.filter(entry => entry.driver.panels && entry.actions.length && !known.has(entry.ref) && !entry.secret)
     .flatMap(entry => {
       const current = selected(entry)
-      if (current.some(el => !canReveal(entry, el))) return []
       const replacing = !entry.driver.panels!.exit || current.length > 0
-      return entry.items!.filter(item => !item.selected && !item.disabled && canReveal(entry, item.el) && !entry.reader.marks.confirm([
+      return entry.items!.filter(item => !item.selected && !item.disabled && !skipLink(entry, item.el, current, skips) && !entry.reader.marks.confirm([
         entry.found.anchor, item.el, ...current,
       ])).map(item => ({ ref: entry.ref, label: item.label, el: item.el, replacing }))
     })
@@ -90,7 +100,7 @@ function skipOutsidePopup(front: ReturnType<typeof frontPopup>, target: HTMLElem
 
 function skipUnsafeClick(ctx: Dispatch, entry: Entry, target: HTMLElement, displacing: (el: HTMLElement) => boolean,
   skips: Skips, { restoring = false } = {}) {
-  if (!canReveal(entry, target) || selected(entry).some(el => !canReveal(entry, el))) return true
+  if (skipLink(entry, target, selected(entry), skips, restoring)) return true
   const place = placeName(entry, target)
   if (skipOutsidePopup(frontPopup(ctx.listed()), target, place, skips, { restoring })) return true
   const draft = entry.rawItems?.find(item => item.selected && displacing(item.el) && edited(item.el))
@@ -214,7 +224,7 @@ async function insideItem(ctx: Dispatch, entry: Entry, step: AgentStep, seen: (e
   if (!named.length) return
   const item = named[0]
   if (item.selected) return nestedItem(inPanel(ctx.listed(), entry, item.el), entry, step)
-  const destination = places([entry]).find(place => place.el === item.el)
+  const destination = places([entry], undefined, skips).find(place => place.el === item.el)
   if (!destination) return
   const entered = await enter(ctx, destination, skips)
   let committed = false
@@ -230,7 +240,17 @@ async function insideItem(ctx: Dispatch, entry: Entry, step: AgentStep, seen: (e
   }
 }
 
-type Route = { route: Place[]; revealed: Entry[] }
+type Route = { route: Place[]; revealed: Entry[]; linkOwners: Entry[] }
+
+function revealedLinkOwners(entries: Entry[], before: Entry[]) {
+  const previous = new Map(before.map(entry => [entry.ref, entry.buttons]))
+  return entries.flatMap(entry => {
+    const buttons = previous.get(entry.ref)
+    if (!buttons) return []
+    const links = entry.buttons.filter(({ el }) => popupLink(el) && !buttons.some(button => button.el === el))
+    return links.length ? [{ ...entry, buttons: links }] : []
+  })
+}
 
 export async function walk(ctx: Dispatch, match?: (entries: Entry[], item: HTMLElement) => Entry | undefined, scope?: string) {
   const captures = new Map<string, Capture>()
@@ -243,7 +263,7 @@ export async function walk(ctx: Dispatch, match?: (entries: Entry[], item: HTMLE
     const start = ctx.listed()
     const previous = new Set(start.map(each => each.ref))
     const front = frontPopup(start)
-    const closed = places(start, known).filter(place => !skipOutsidePopup(front, place.el, place.label, skips))
+    const closed = places(start, known, skips).filter(place => !skipOutsidePopup(front, place.el, place.label, skips))
     for (const replacing of [false, true]) {
       const beforeRoutes = routes.length
       for (const place of closed.filter(each => each.replacing === replacing)) {
@@ -259,7 +279,7 @@ export async function walk(ctx: Dispatch, match?: (entries: Entry[], item: HTMLE
           const labels = revealed.flatMap(entry => entry.found.kind !== "link" ? entry.label ?? [] : [])
           if (labels.length) outline.push({ path: path.join(" > "), labels })
           for (const entry of revealed) if (!captures.has(entry.ref)) captures.set(entry.ref, { entry, path })
-          const found = { route: next, revealed }
+          const found = { route: next, revealed, linkOwners: match ? revealedLinkOwners(entries, start) : [] }
           if (match?.(revealed, entered.item)) routes.push(found)
           else {
             if (match) visited.push(found)
@@ -281,7 +301,7 @@ export async function search(ctx: Dispatch, step: AgentStep, seen: (entries: Ent
   const action = actionAlias(step.action)
   const text = typeof step.args?.[0] === "string" ? step.args[0] : undefined
   const exact = (entries: Entry[]) => {
-    const entry = find(entries, step.ref, action, { text }) ?? (action === "press" ? findLink(entries, step.ref) : undefined)
+    const entry = find(entries, step.ref, action, { text })
     if (entry && !itemPanel(entry, step).length) return entry
   }
   const near = (entries: Entry[]) => find(entries, step.ref, action, { text, near: true })
@@ -289,15 +309,23 @@ export async function search(ctx: Dispatch, step: AgentStep, seen: (entries: Ent
   const named = namedOwner && itemPanel(namedOwner, step)
   const destination = named?.length === 1 && !named[0].selected ? named[0].el : undefined
   let panelEntries: Entry[] = []
+  const popupMatches = new Set<Entry>()
+  const barePress = action === "press" && !step.args?.length
   const result = await walk(ctx, (entries, item) => {
     if (item === destination) panelEntries = inPanel(entries, namedOwner!, item)
-    return exact(entries)
+    const entry = exact(entries)
+    if (!entry && barePress) {
+      const owner = openOwner(entries, step.ref)
+      if (owner) popupMatches.add(owner)
+    }
+    return entry
   }, scope?.place)
   const { skips } = result
   seen(result.captures.map(({ entry }) => entry))
   if (ctx.signal?.aborted) msg.fail(msg.cancelled(step.ref, action))
 
-  const replay = async (routes: Route[], match: (entries: Entry[], item: HTMLElement) => { entry: Entry; button?: string } | undefined) => {
+  const replay = async (routes: Route[], match: (entries: Entry[], item: HTMLElement, linkOwners: Entry[]) =>
+    { entry: Entry; button?: string } | undefined) => {
     if (routes.length > 1) msg.fail(msg.ambiguousPlaces(scope?.name ?? step.ref, routes.map(({ route }) => route.map(each => each.label))) +
       msg.walkSkipNote(skips))
     const winner = routes[0]
@@ -307,9 +335,11 @@ export async function search(ctx: Dispatch, step: AgentStep, seen: (entries: Ent
     try {
       let entries: Entry[] = []
       let revealed: Entry[] = []
+      let linkOwners: Entry[] = []
       let item: HTMLElement | undefined
       for (const place of winner.route) {
-        const before = new Set(ctx.listed().map(entry => entry.ref))
+        const start = ctx.listed()
+        const before = new Set(start.map(entry => entry.ref))
         const entered = await enter(ctx, place, skips, scope?.place)
         if (entered) restores.push(entered.restore)
         if (!entered?.ready) {
@@ -321,8 +351,13 @@ export async function search(ctx: Dispatch, step: AgentStep, seen: (entries: Ent
         entries = ctx.listed()
         revealed = entries.filter(entry => entered.alreadySelected
           ? winner.revealed.some(original => original.ref === entry.ref) : !before.has(entry.ref))
+        linkOwners = entered.alreadySelected ? entries.flatMap(entry => {
+          const original = winner.linkOwners.find(each => each.ref === entry.ref)
+          return original ? [{ ...entry, buttons: entry.buttons.filter(button =>
+            original.buttons.some(each => each.label === button.label)) }] : []
+        }) : revealedLinkOwners(entries, start)
       }
-      const current = item && match(revealed, item)
+      const current = item && match(revealed, item, linkOwners)
       if (current) {
         ctx.checkEarlier?.(entries)
         committed = true
@@ -354,6 +389,12 @@ export async function search(ctx: Dispatch, step: AgentStep, seen: (entries: Ent
         entries => component(fallback(entries)))
       if (behind) match = { entry: await insideItem(ctx, behind.entry, step, seen, skips) ?? behind.entry }
     }
+    if (!match && popupMatches.size) {
+      match = await replay(result.visited.filter(({ revealed }) => revealed.some(entry => popupMatches.has(entry))), entries => {
+        const entry = openOwner(entries, step.ref)
+        return entry && { entry, button: step.ref }
+      })
+    }
   }
   if (!match && scope) {
     const owners = (entries: Entry[], near: boolean) => component(findInOwner(entries, scope, action, { text, near })) ??
@@ -361,6 +402,23 @@ export async function search(ctx: Dispatch, step: AgentStep, seen: (entries: Ent
     for (const near of action === "expect" ? [false] : [false, true]) {
       const matchOwner = (entries: Entry[]) => owners(entries, near)
       match = matchOwner(ctx.listed()) ?? await replay(result.visited.filter(({ revealed }) => matchOwner(revealed)), matchOwner)
+      if (match) break
+    }
+  }
+  if (!match && action === "press") {
+    const candidates = (entries: Entry[], near: boolean) => matchingLinks(entries, step.ref, { near, popupButtons: !step.args?.length })
+    for (const near of [false, true]) {
+      const live = near ? candidates(ctx.listed(), true) : []
+      const routes = result.visited.filter(({ revealed, linkOwners }) => candidates([...revealed, ...linkOwners], near).length)
+      if (live.length) {
+        const alreadyLive = new Set(live.map(link => link.el))
+        for (const { revealed, linkOwners } of routes) {
+          live.push(...candidates([...revealed, ...linkOwners], near).filter(link => !alreadyLive.has(link.el)))
+        }
+        match = uniqueLink(live, step.ref)
+      } else {
+        match = await replay(routes, (entries, _, linkOwners) => uniqueLink(candidates([...entries, ...linkOwners], near), step.ref))
+      }
       if (match) break
     }
   }

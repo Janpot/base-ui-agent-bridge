@@ -149,6 +149,26 @@ test("counts hundreds of links without using the control cap or shifting control
   expect(agent.snapshot()[0]).toMatchObject({ ref: "c1", component: "button" })
 })
 
+test("keeps live and revealed controls ahead of matching links under the text query cap", async () => {
+  html(Array.from({ length: 100 }, (_, i) => `<a href="#item${i}">Catalog ${i}</a>`).join("") +
+    "<button>Catalog settings</button>")
+  mount(<Tabs.Root defaultValue="general">
+    <Tabs.List aria-label="Sections"><Tabs.Tab value="general">General</Tabs.Tab><Tabs.Tab value="data">Data</Tabs.Tab></Tabs.List>
+    <Tabs.Panel value="general">General panel</Tabs.Panel>
+    <Tabs.Panel value="data"><button>Catalog export</button></Tabs.Panel>
+  </Tabs.Root>)
+  const agent = createAgent()
+  expect(await agent.query({ text: "Catalog" })).toMatchObject([
+    { component: "button", label: "Catalog settings" },
+    ...Array.from({ length: 99 }, () => ({ component: "link" })), more(1),
+  ])
+  expect(await agent.query({ text: "Catalog", closed: true })).toMatchObject([
+    { component: "button", label: "Catalog settings" },
+    { component: "button", label: "Catalog export", offPage: true },
+    ...Array.from({ length: 98 }, () => ({ component: "link" })), more(2),
+  ])
+})
+
 test.each([{}, { closed: false }, { text: "", kind: "", within: "" }])("returns a shape error for an empty search %j", async input => {
   expect(await createAgent().query(input)).toEqual({
     error: "query takes text, within, kind or closed. snapshot lists what is on the page.",
