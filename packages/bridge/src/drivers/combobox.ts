@@ -14,6 +14,7 @@ const dismissSelector = "span[role=button][aria-label=Dismiss]"
 // Combobox.Chip is a div with tabindex -1 and no role; its remove button and the input are excluded.
 const chipSelector = ':not(input,button,a,[role])[tabindex="-1"]'
 const chipButton = ':is(button,[role=button])[tabindex="-1"]'
+const chipsSelector = "[role=toolbar],[data-slot=combobox-chips]"
 const modes = new WeakMap<HTMLElement, "single" | "multiple">()
 const chipContainers = new WeakMap<HTMLElement, HTMLElement>()
 const named = new WeakSet<HTMLElement>()
@@ -30,21 +31,26 @@ const unlisted = (entry: Entry, action: string) =>
 
 // Combobox.Root renders its children, then a hidden companion input, then one hidden input per value of a named multiple Root.
 function rootOf(el: HTMLElement) {
+  // The trigger's own popup can be portalled into a container before the companion.
+  const popup = linked(el)
+  const foreign = (node: Element) => node.matches("[role=combobox]") && !popup?.contains(node)
   for (let node: HTMLElement | null = el; node; node = node.parentElement) {
     for (let sibling = node.nextElementSibling; sibling; sibling = sibling.nextElementSibling) {
       if (sibling instanceof HTMLInputElement && sibling.type === "text" && sibling.tabIndex === -1 && aria(sibling, "aria-hidden")) {
         return { node, field: sibling }
       }
       // Another combobox's markup means the companion belongs to a different Root.
-      if (sibling.matches("[role=combobox]") || sibling.querySelector("[role=combobox]")) return
+      if (foreign(sibling) || elements(sibling, "[role=combobox]").some(foreign)) return
     }
   }
 }
+// A multiple Root's companion has neither name nor value, and its hidden inputs all carry the Root's name.
 function hiddenValues(field: HTMLInputElement) {
   const values: string[] = []
-  for (let next = field.nextElementSibling; next instanceof HTMLInputElement && next.type === "hidden"; next = next.nextElementSibling) {
-    values.push(next.value)
-  }
+  const first = field.nextElementSibling
+  if (field.name || field.value || !(first instanceof HTMLInputElement)) return values
+  for (let next: Element | null = first; next instanceof HTMLInputElement && next.type === "hidden" && next.name && next.name === first.name;
+    next = next.nextElementSibling) values.push(next.value)
   return values
 }
 // A container belongs to this Combobox only inside the Root's own markup, which never contains the companion.
@@ -69,15 +75,21 @@ const chipsOf = ({ anchor }: Found) => {
   const chips = elements(container, chipSelector)
   return chips.filter(chip => !chips.some(other => other !== chip && other.contains(chip)))
 }
+const held = (found: Found) => {
+  const field = rootOf(found.anchor)?.field
+  return field ? hiddenValues(field) : []
+}
 // The form value: the companion's, or a multiple Root's hidden inputs, which survive its list closing.
 export function comboboxValue(found: Found) {
-  const field = rootOf(found.anchor)?.field
-  const hidden = field && hiddenValues(field)
-  return hidden?.length ? JSON.stringify(hidden.sort()) : field?.value
+  const hidden = held(found)
+  return hidden.length ? JSON.stringify(hidden.sort()) : rootOf(found.anchor)?.field.value
 }
 
 function optionLabel(el: HTMLElement, reader: Reader) {
-  return el.getAttribute("aria-label") || reader.textOf(el, { own: true, readPrivatePart: true })
+  // aria-labelledby names first (§4.4), read as names are while the open list hides the page from assistive technology.
+  // nameOf reads nothing in a secret list, whose options are private parts.
+  const labelled = el.hasAttribute("aria-labelledby") && !reader.marks.privateParts.has(el) ? reader.nameOf(el, { naming: true }) : ""
+  return labelled || el.getAttribute("aria-label") || reader.textOf(el, { own: true, readPrivatePart: true })
 }
 // Base UI hides the chips from assistive technology while the list is open, so read them as names are read.
 function chipLabel(chip: HTMLElement, reader: Reader) {
@@ -92,9 +104,11 @@ function visibleSelection(found: Found, reader: Reader) {
   if (options.some(el => reader.marks.hidden(el) || (reader.marks.privateText(el) && !reader.marks.privateText(list)))) return
   return options.map(el => optionLabel(el, reader))
 }
+// The marker is current evidence; a remembered name only counts where there is no marker.
 function emptyNow(found: Found) {
-  const field = rootOf(found.anchor)?.field
-  return !!markerOf(found)?.hasAttribute("data-placeholder") || (named.has(found.anchor) && !!field && !hiddenValues(field).length)
+  const marker = markerOf(found)
+  if (marker) return marker.hasAttribute("data-placeholder")
+  return named.has(found.anchor) && !!rootOf(found.anchor) && !held(found).length
 }
 
 const equalLabel = (label: unknown, asked: string) => typeof label === "string" && fold(label) === fold(asked)
@@ -237,16 +251,13 @@ async function setSingle(ctx: Dispatch, entry: Entry, action: string, args: unkn
   const popupLayout = inPopup(start.found)
   const committed = comboboxValue(start.found)!
   const prior = verified.get(anchor)
-  const shows = (current: Entry) => popupLayout || equalLabel(current.state.value, value)
-  // Already satisfied only by Base UI's empty companion or this bridge's own verified write, never by a matching label.
-  if (!start.state.open && shows(start) &&
-    (value ? prior?.committed === committed && equalLabel(prior.label, value) : !committed)) {
+  // Base UI offers no way to clear a single selection from a popup-mounted input (§5).
+  if (popupLayout && !value && committed) msg.fail(msg.unsupported(start, action, ["setValue", "setOpen"]))
+  // Already satisfied by Base UI's empty companion, or by an outside input showing the request that the companion holds
+  // as free text or from this bridge's verified write. A popup display can be anything, so its choice is read in the list.
+  if (popupLayout ? !value : !entry.state.open && equalLabel(start.state.value, value) &&
+    (value ? committed === value || (prior?.committed === committed && equalLabel(prior.label, value)) : !committed)) {
     ctx.writtenValue = { key: "combobox", expected: start.state.value, committed }
-    return
-  }
-  if (popupLayout && !value) {
-    // Base UI offers no way to clear a single selection from a popup-mounted input (§5).
-    if (committed) msg.fail(msg.unsupported(start, action, ["setValue", "setOpen"]))
     return closeOpened(ctx, entry, action, args)
   }
   if (popupLayout) {
@@ -280,7 +291,7 @@ async function setSingle(ctx: Dispatch, entry: Entry, action: string, args: unkn
       } finally {
         if (ctx.live(entry)?.state.open) await popupOpen(ctx, entry, action, args, false, { cleanup: true })
       }
-    }
+    } else if (stored() !== committed) msg.fail(changedAgain(live(ctx, entry), action))
   } else {
     // Base UI shows the selected option's label in an outside input once the companion holds its value.
     const matches = () => {
@@ -300,13 +311,14 @@ async function setSingle(ctx: Dispatch, entry: Entry, action: string, args: unkn
     await check?.()
     const now = live(ctx, entry)
     if (comboboxValue(now.found) !== form) msg.fail(msg.noTake(now, action, now.state.value))
-    verified.set(anchor, { label: popupLayout ? want : now.state.value, committed: form })
+    if (!popupLayout) verified.set(anchor, { label: now.state.value, committed: form })
   }
   ctx.writtenValue = { key: "combobox", expected: after.state.value, committed: form }
 }
 
 async function setChips(ctx: Dispatch, entry: Entry, action: string, args: unknown[], labels: string[], replace: boolean) {
   const current = live(ctx, entry)
+  if (!Array.isArray(current.state.value)) msg.fail(unreadable(current, action))
   let expected = current.state.value as string[]
   if (replace ? sameSelection(expected, labels) : labels.every(label => expected.some(value => equalLabel(value, label)))) {
     ctx.writtenValue = { key: "value", expected }
@@ -346,10 +358,8 @@ async function setChips(ctx: Dispatch, entry: Entry, action: string, args: unkno
 async function setChipless(ctx: Dispatch, entry: Entry, action: string, args: unknown[], label?: string) {
   const start = live(ctx, entry)
   const { anchor } = start.found
-  const prior = verified.get(anchor)
-  // Satisfied by the empty-selection marker, or by this bridge's verified write that the hidden inputs still hold.
-  const held = named.has(anchor) && prior?.committed === comboboxValue(start.found) ? prior?.label : undefined
-  if (label ? Array.isArray(held) && held.some(value => equalLabel(value, label)) : emptyNow(start.found)) {
+  // Satisfied without opening only by an empty selection; an addition is read in the open list.
+  if (!label && emptyNow(start.found)) {
     ctx.writtenValue = { key: "combobox", expected: start.state.value, committed: comboboxValue(start.found)! }
     return closeOpened(ctx, entry, action, args)
   }
@@ -358,7 +368,9 @@ async function setChipless(ctx: Dispatch, entry: Entry, action: string, args: un
   if (label) await until(() => !!optionOf(live(ctx, entry), label), { pairs: 60, watchFirstPair: true })
   const current = live(ctx, entry)
   const before = visibleSelection(current.found, current.reader)
-  if (!before) msg.fail(unlisted(current, action))
+  // A limit can hide a selected value that the hidden inputs still hold.
+  const hidden = held(current.found).length
+  if (!before || (hidden && hidden !== before.length)) msg.fail(unlisted(current, action))
   const read = () => {
     const now = ctx.live(entry)
     return now && visibleSelection(now.found, now.reader)
@@ -366,10 +378,11 @@ async function setChipless(ctx: Dispatch, entry: Entry, action: string, args: un
   let expected = before
   if (label) {
     const choice = optionOf(current, label) ?? msg.fail(msg.noItem(current, label))
-    if (choice.selected) return closeOpened(ctx, entry, action, args)
-    await clickOption(ctx, entry, action, args, label, true)
-    expected = [...before, choice.label]
-    ctx.postcondition = await ctx.verify(entry, action, { before, want: expected, read, matches: now => sameSelection(now, expected) })
+    if (!choice.selected) {
+      await clickOption(ctx, entry, action, args, label, true)
+      expected = [...before, choice.label]
+      ctx.postcondition = await ctx.verify(entry, action, { before, want: expected, read, matches: now => sameSelection(now, expected) })
+    } else if (!hidden) return closeOpened(ctx, entry, action, args)
   } else {
     for (const selected of before) {
       const previous = expected
@@ -386,8 +399,8 @@ async function setChipless(ctx: Dispatch, entry: Entry, action: string, args: un
     ctx.postcondition = empty
   }
   const after = live(ctx, entry)
-  // Hidden inputs, or the empty-selection marker after a clear, keep the result checkable once the list closes.
-  if (named.has(after.found.anchor) || (!label && markerOf(after.found))) {
+  // Hidden inputs after an addition, or the empty-selection evidence after a clear, keep the result checkable once the list closes.
+  if (label ? held(after.found).length : named.has(anchor) || markerOf(after.found)) {
     const form = comboboxValue(after.found)!
     // The open-list check of an addition cannot run once the list closes; the empty check of a clear can.
     const check = label ? undefined : ctx.postcondition
@@ -395,7 +408,6 @@ async function setChipless(ctx: Dispatch, entry: Entry, action: string, args: un
       await check?.()
       const now = live(ctx, entry)
       if (comboboxValue(now.found) !== form) msg.fail(changedAgain(now, action))
-      verified.set(anchor, { label: expected, committed: form })
     }
     await closeOpened(ctx, entry, action, args)
     ctx.writtenValue = { key: "combobox", expected: live(ctx, entry).state.value, committed: form }
@@ -450,15 +462,16 @@ async function withCleanup(ctx: Dispatch, entry: Entry, action: string, args: un
       }, { mode: "cleanup" })
       await ctx.settling.quiet(2)
     }
-    const after = ctx.live(entry)
+    // A replaced input still shows what is left in it.
+    const after = ctx.live(entry, { followRemount: true })
     const shown = (value: unknown) => JSON.stringify(entry.secret || current?.secret || after?.secret ? "[redacted]" : value)
     const notes: string[] = []
     if (after && after.state.open !== entry.state.open) notes.push(after.state.open ? " The popup is still open." : " The popup is now closed.")
     const value = after?.state.value
     const form = after && comboboxValue(after.found)
     if (Array.isArray(value) && !same(entry.state.value, value)) notes.push(` Selection now: ${shown(value)}.`)
-    else if (form !== undefined && form !== committed && modes.get(entry.found.anchor) !== "multiple") {
-      notes.push(` Selection now: ${shown(form)}.`)
+    else if (after && form !== undefined && form !== committed) {
+      notes.push(` Selection now: ${shown(modes.get(after.found.anchor) === "multiple" ? held(after.found) : form)}.`)
     }
     if (value === undefined && selecting.has(ctx) && modes.get(entry.found.anchor) === "multiple") notes.push(" The selection could not be read.")
     const text = after && inputOf(after.found)?.value
@@ -498,14 +511,16 @@ export const combobox: Driver = {
     const triggers = group ? elements(group, "button[aria-haspopup=listbox]:not([role])") : []
     // Combobox.Chips is a toolbar once it holds a chip; shadcn marks it with data-slot. Base UI keeps the node when emptied.
     const previous = chipContainers.get(el)
-    const container = outside ? own(el, "[role=toolbar],[data-slot=combobox-chips]") ??
+    const container = outside ? own(el, chipsSelector) ??
       (previous?.contains(el) && root.node.contains(previous) ? previous : undefined) : undefined
     if (container) chipContainers.set(el, container)
     else chipContainers.delete(el)
     const hidden = hiddenValues(root.field)
     if (hidden.length) named.add(el)
-    if (container || hidden.length || (list && aria(list, "aria-multiselectable"))) modes.set(el, "multiple")
-    else if (list || root.field.name || root.field.value) modes.set(el, "single")
+    // The list says which, a named or filled companion says single (a multiple Root's has neither), then chips or hidden inputs.
+    if (list) modes.set(el, aria(list, "aria-multiselectable") ? "multiple" : "single")
+    else if (root.field.name || root.field.value) modes.set(el, "single")
+    else if (container || hidden.length) modes.set(el, "multiple")
     const chips = chipsOf(found) ?? []
     const parts = [el, ...triggers, ...open ? [open] : [], ...input && input !== el ? [input] : [],
       ...list && list !== open ? [list] : [], root.field, ...chips.flatMap(chip => [chip, ...elements(chip, chipButton)])]
@@ -518,7 +533,9 @@ export const combobox: Driver = {
     const chips = chipsOf(found)
     let value: string | string[] | undefined
     if (mode === "single") value = input?.value
-    else if (chips) value = chips.map(chip => chipLabel(chip, reader))
+    // Chips that read empty while the form or the marker shows a selection were not all recognised.
+    else if (chips) value = chips.length || (!held(found).length && markerOf(found)?.hasAttribute("data-placeholder") !== false)
+      ? chips.map(chip => chipLabel(chip, reader)) : undefined
     else if (mode === "multiple") {
       // A list showing nothing selected does not prove an empty selection; only the marker or hidden inputs do.
       const visible = visibleSelection(found, reader)
@@ -539,10 +556,11 @@ export const combobox: Driver = {
     const form = rootOf(found.anchor)?.field
     return [found.anchor, ...input && input !== found.anchor ? [input] : [], ...form ? [form] : []]
   },
-  // clear is listed only where its result can be proven: a single outside input, chips, or an empty-selection marker.
+  // clear is listed only where it can be carried out: an outside input that is single or not yet known, chips, or
+  // empty-selection evidence. A popup single can never be cleared, so an unknown popup does not list it either.
   restrictActions(found) {
-    const mode = modes.get(found.anchor)
-    if (mode === "single" ? inPopup(found) : !chipContainers.has(found.anchor) && !markerOf(found) && !named.has(found.anchor)) {
+    const { anchor } = found
+    if (modes.get(anchor) === "multiple" ? !chipContainers.has(anchor) && !markerOf(found) && !named.has(anchor) : inPopup(found)) {
       return ["setValue", "setOpen"]
     }
   },
@@ -553,11 +571,21 @@ export const combobox: Driver = {
 function privateOf(anchor: HTMLElement, { node, field }: { node: HTMLElement; field: HTMLElement }, list?: HTMLElement) {
   const labels: Element[] = [...labelsOf(anchor), ...byLinks(anchor, "aria-labelledby")]
   const parts: HTMLElement[] = list ? [list] : []
+  const chips = (el: Element) => el.matches(chipsSelector) ? [el as HTMLElement] : elements(el, chipsSelector)
   const consider = (el: Element) => {
-    if (labels.includes(el) || !(el instanceof HTMLElement)) return
-    if (el === anchor || el.contains(anchor) || labels.some(label => el.contains(label))) [...el.children].forEach(consider)
+    if (!(el instanceof HTMLElement)) return
+    // A label keeps its own words; only what holds the input or chips in it is read further.
+    if (labels.includes(el)) {
+      for (const child of el.children) {
+        if (child.contains(anchor)) consider(child)
+        else parts.push(...chips(child))
+      }
+    } else if (el === anchor || el.contains(anchor) || labels.some(label => el.contains(label))) [...el.children].forEach(consider)
     else parts.push(el)
   }
+  // Chips can come before the input; an input or another combobox marks where the Root's markup starts at the latest.
+  for (let prev = node.previousElementSibling; prev && !prev.matches("input,[role=combobox]") && !prev.querySelector("[role=combobox]");
+    prev = prev.previousElementSibling) parts.push(...chips(prev))
   consider(node)
   for (let next = node.nextElementSibling; next && next !== field; next = next.nextElementSibling) consider(next)
   return parts
