@@ -121,7 +121,13 @@ async function candidates(page, target) {
         const labelOf = (node) => {
           const ids = node.getAttribute("aria-labelledby")
           if (ids) {
-            return ids.split(/\s+/).map((id) => document.getElementById(id)?.textContent ?? "").join(" ")
+            return ids
+              .split(/\s+/)
+              .map((id) => {
+                const label = document.getElementById(id)
+                return label?.getAttribute("aria-label") ?? label?.textContent ?? ""
+              })
+              .join(" ")
           }
           return node.getAttribute("aria-label") ?? (node.tagName === "FIELDSET" ? node.querySelector("legend")?.textContent : null) ?? ""
         }

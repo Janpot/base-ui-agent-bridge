@@ -54,7 +54,8 @@ const ariaBatchSteps = [
   step("click", "button", "Priya Shah"),
   step("click", "menuitem", "Make admin"),
   step("click", "button", "Tom Becker"),
-  step("click", "menuitem", "Remove"),
+  // A menu is labelled by its trigger's aria-label, not its text.
+  { ...step("click", "menuitem", "Remove"), target: { role: "menuitem", name: "Remove", within: "Actions for Tom Becker" } },
   step("click", "button", "Remove"),
   step("click", "tab", "Notifications"),
   step("click", "button", "Email"),
