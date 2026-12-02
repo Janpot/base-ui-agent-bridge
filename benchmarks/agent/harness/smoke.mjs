@@ -146,9 +146,15 @@ try {
         const result = JSON.parse(await call(screen.port, "act", [JSON.stringify(golden)]))
         console.log(`  bridge's usual call on the roles screen: ok=${result.ok}`, JSON.stringify(result.error ?? "").slice(0, 300))
       }
-      if (arm.tools === "aria-batch-survey") {
+      if (arm.tools.startsWith("aria-batch-survey")) {
         // Survey lists what is hidden and leaves the page as it was.
-        const listed = await call(screen.port, "survey")
+        const deep = arm.tools === "aria-batch-survey-deep"
+        const listed = await call(screen.port, "survey", deep ? [JSON.stringify({ focus: ["Priya Shah", "Tom Becker"] })] : [])
+        if (deep) {
+          const items = roles ? /Admin, Member/ : /each row of the list \(23 rows\) opens: Make admin, Remove/
+          assert.match(listed, items, `${label}: deep survey lacks the row menus:\n${listed}`)
+          assert.match(listed, /"Visibility" opens: Private, Internal, Public/, `${label}:\n${listed}`)
+        }
         for (const text of ["Priya Shah", "Weekly digest", 'Section "Slack"']) {
           assert.ok(listed.includes(text), `${label}: survey lacks ${text}:\n${listed}`)
         }
@@ -210,6 +216,7 @@ try {
           "aria-batch-reveal": ariaBatchRevealSteps,
           "aria-batch-plan": ariaBatchPlanSteps,
           "aria-batch-survey": ariaBatchPlanSteps,
+          "aria-batch-survey-deep": ariaBatchPlanSteps,
         }[arm.tools]
         const result = await call(screen.port, "batch", [JSON.stringify({ steps })])
         assert.match(result, new RegExp(`All ${steps.length} steps done`), `${label}:\n${result}`)

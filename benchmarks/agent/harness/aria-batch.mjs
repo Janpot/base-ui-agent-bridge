@@ -494,9 +494,139 @@ const indent = (text, by) =>
 // The page in one read: the current view, then each other tab and each
 // collapsed section, opened one at a time and put back. Menus and dialogs are
 // not opened.
-async function survey(page) {
+const popupTriggerSelector = '[aria-haspopup]:not([aria-haspopup="false"])[aria-expanded="false"]'
+
+// Where a popup trigger sits: its name, the text of its row, and which list the
+// row is in, so identical menus on the rows of one list can be listed once.
+const placeOf = (handle) =>
+  handle.evaluate((element) => {
+    const labelledBy = element.getAttribute("aria-labelledby")
+    const name = (
+      element.getAttribute("aria-label") ??
+      (labelledBy
+        ? labelledBy.split(/\s+/).map((id) => document.getElementById(id)?.textContent ?? "").join(" ")
+        : null) ??
+      element.textContent ??
+      ""
+    ).trim()
+    const role = element.getAttribute("role") ?? (element.tagName === "BUTTON" ? "button" : element.tagName.toLowerCase())
+    const row = element.closest('li, tr, [role="listitem"], [role="row"]')
+    const list = row?.parentElement?.closest('ul, ol, table, [role="list"], [role="table"], [role="grid"]')
+    const lists = [...document.querySelectorAll('ul, ol, table, [role="list"], [role="table"], [role="grid"]')]
+    return {
+      name,
+      role,
+      row: row ? row.innerText.replace(/\s+/g, " ").trim().slice(0, 80) : null,
+      list: list ? lists.indexOf(list) : null,
+    }
+  })
+
+// The items of the popup a trigger opened, read without choosing one.
+const itemsOf = (page, handle) =>
+  handle.evaluate((element) => {
+    const id = element.getAttribute("aria-controls")
+    const byId = id ? document.getElementById(id) : null
+    const popups = [...document.querySelectorAll('[role="menu"], [role="listbox"], [role="dialog"]')].filter(
+      (popup) => popup.getClientRects().length > 0
+    )
+    const popup = byId ?? popups.at(-1)
+    if (!popup) {
+      return null
+    }
+    return [...popup.querySelectorAll('[role^="menuitem"], [role="option"]')]
+      .map((item) => item.textContent.replace(/\s+/g, " ").trim())
+      .filter(Boolean)
+  })
+
+// Opens each closed menu and dropdown in scope, focus matches first, the rest up
+// to `budget.left`, records its items, and closes it again without choosing.
+async function popups(page, scope, focus, budget) {
+  const triggers = scope.locator(popupTriggerSelector).filter({ visible: true })
+  const count = Math.min(await triggers.count(), 200)
+  const found = []
+  for (let index = 0; index < count; index++) {
+    const handle = await triggers.nth(index).elementHandle({ timeout })
+    const place = await placeOf(handle)
+    const text = `${place.name} ${place.row ?? ""}`.toLowerCase()
+    found.push({ handle, place, focused: focus.some((word) => text.includes(word)) })
+  }
+  found.sort((a, b) => Number(b.focused) - Number(a.focused))
+  const opened = []
+  let skipped = 0
+  for (const entry of found) {
+    if (!entry.focused && budget.left <= 0) {
+      skipped++
+      continue
+    }
+    budget.left--
+    await entry.handle.click({ timeout })
+    await settle(page)
+    const items = await itemsOf(page, entry.handle)
+    await page.keyboard.press("Escape")
+    await settle(page)
+    if ((await entry.handle.getAttribute("aria-expanded")) === "true") {
+      await page.keyboard.press("Escape")
+      await settle(page)
+    }
+    if (items) {
+      opened.push({ ...entry.place, items })
+    }
+  }
+  return { lines: popupLines(opened), skipped }
+}
+
+// One line per distinct menu: identical menus on the rows of one list are
+// listed once, with the rows whose menu differs listed after them.
+function popupLines(opened) {
+  const lines = []
+  const byList = new Map()
+  for (const entry of opened) {
+    if (entry.list == null || entry.row == null) {
+      lines.push(`${entry.role} "${entry.name}" opens: ${entry.items.join(", ")}`)
+      continue
+    }
+    byList.set(entry.list, [...(byList.get(entry.list) ?? []), entry])
+  }
+  for (const entries of byList.values()) {
+    const counts = new Map()
+    for (const entry of entries) {
+      const key = entry.items.join(", ")
+      counts.set(key, (counts.get(key) ?? 0) + 1)
+    }
+    const [common] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]
+    const same = entries.filter((entry) => entry.items.join(", ") === common)
+    if (same.length > 1) {
+      lines.push(`The ${same[0].role} on each row of the list (${same.length} rows) opens: ${common}`)
+    } else {
+      lines.push(...same.map((entry) => `${entry.role} "${entry.name}" in row "${entry.row}" opens: ${common}`))
+    }
+    for (const entry of entries.filter((other) => other.items.join(", ") !== common)) {
+      lines.push(`  except row "${entry.row}", whose ${entry.role} opens: ${entry.items.join(", ")}`)
+    }
+  }
+  return lines
+}
+
+
+async function survey(page, input, { deep = false } = {}) {
   if (await popupOpen(page)) {
     return "A popup is open. Close it, or finish what it is for, before a survey."
+  }
+  let focus = []
+  try {
+    focus = [JSON.parse(input || "{}").focus ?? []].flat().map((word) => String(word).toLowerCase())
+  } catch {
+    focus = input ? [String(input).toLowerCase()] : []
+  }
+  const budget = { left: 30 }
+  let skipped = 0
+  async function menusIn(scope) {
+    if (!deep) {
+      return []
+    }
+    const result = await popups(page, scope, focus, budget)
+    skipped += result.skipped
+    return result.lines
   }
   const out = []
   async function sections(scope) {
@@ -512,7 +642,8 @@ async function survey(page) {
       const controls = await handle.getAttribute("aria-controls")
       const panel = controls ? page.locator(`[id="${controls}"]`) : null
       if (panel && (await panel.count())) {
-        parts.push(`Section "${name}" (closed now):\n${indent(await treeOf(panel), 2)}`)
+        const menus = await menusIn(panel)
+        parts.push(`Section "${name}" (closed now):\n${indent(await treeOf(panel), 2)}`, ...menus.map((line) => indent(line, 2)))
       }
       await handle.click({ timeout })
       await settle(page)
@@ -527,6 +658,7 @@ async function survey(page) {
   const original = (await selected.count()) ? (await selected.textContent()).trim() : null
 
   out.push(`Current view${original ? ` (tab "${original}")` : ""}:`, await treeOf(page.locator("body")))
+  out.push(...(await menusIn(original ? panelOf() : page.locator("body"))))
   out.push(...(await sections(original ? panelOf() : page.locator("body"))))
   for (const name of names) {
     if (name === original) {
@@ -536,11 +668,15 @@ async function survey(page) {
     await settle(page)
     const panel = panelOf()
     out.push("", `Tab "${name}" (not selected now):`, indent(await treeOf(panel), 2))
+    out.push(...(await menusIn(panel)).map((line) => indent(line, 2)))
     out.push(...(await sections(panel)).map((part) => indent(part, 2)))
   }
   if (original) {
     await page.getByRole("tab", { name: original, exact: true }).first().click({ timeout })
     await settle(page)
+  }
+  if (skipped) {
+    out.push("", `${skipped} more menus were not opened. Survey again with focus words to open the ones you need.`)
   }
   // Element snapshots cleared the page's refs; the snapshot tool's refs work again.
   await page.locator("body").ariaSnapshot({ mode: "ai" })
@@ -549,7 +685,7 @@ async function survey(page) {
 
 // The plan variant's descriptions ask for the whole task in one call, planned
 // from the task's words, as the bridge's `act` description does.
-const planDescriptions = ({ surveyFirst }) => ({
+const planDescriptions = ({ surveyFirst, deepSurvey }) => ({
   snapshot:
     "The page's accessibility tree, with a ref like [ref=e10] on each element. batch needs no snapshot first: use this only when a batch failed and its tree is not enough, or when your task depends on what is on the page now.",
   find:
@@ -566,8 +702,9 @@ const planDescriptions = ({ surveyFirst }) => ({
     "Returns each step with its element's state after it.",
     'Example: {"steps": [{"action": "fill", "target": "Display name", "value": "Acme"}, {"action": "click", "target": "Jane Doe > Delete"}, {"action": "click", "target": "dialog > Delete"}, {"action": "check", "target": "Billing > Auto renew", "value": false}, {"action": "click", "target": "Save"}]}.',
   ].join(" "),
-  survey:
-    "Lists the whole page in one call: the current view, then every other tab and every collapsed section, each opened in turn and put back as it was. Menus and dialogs are not opened, so their items are not listed. It shows names, not refs: name targets as batch describes. Call it once, before your first batch.",
+  survey: deepSurvey
+    ? "Lists the whole page in one call: the current view, then every other tab and every collapsed section, each opened in turn and put back as it was. It also opens the menus and dropdowns there, lists their items and closes them without choosing one; identical menus on the rows of a list are listed once. It opens up to 30, those whose row or label matches a focus word first and always. Dialogs are not opened. It shows names, not refs: name targets as batch describes. Call it once, before your first batch, with focus: the names and words from your task, like the rows you will change and the items you will choose."
+    : "Lists the whole page in one call: the current view, then every other tab and every collapsed section, each opened in turn and put back as it was. Menus and dialogs are not opened, so their items are not listed. It shows names, not refs: name targets as batch describes. Call it once, before your first batch.",
 })
 
 const planTargetSchema = {
@@ -576,7 +713,7 @@ const planTargetSchema = {
   type: "string",
 }
 
-function ariaBatchTools(page, { revealHidden, plan = false, surveyFirst = false }) {
+function ariaBatchTools(page, { revealHidden, plan = false, surveyFirst = false, deepSurvey = false }) {
   const batchDescription = [
     "Runs steps on the page in order and reports each one with the element's state after it.",
     "It stops at the first step that fails and then returns the page's accessibility tree.",
@@ -593,7 +730,9 @@ function ariaBatchTools(page, { revealHidden, plan = false, surveyFirst = false 
     {
       name: "survey",
       description: "",
-      inputSchema: { type: "object", properties: {} },
+      inputSchema: deepSurvey
+        ? { type: "object", properties: { focus: { type: "array", items: { type: "string" } } } }
+        : { type: "object", properties: {} },
     },
     {
       name: "snapshot",
@@ -631,9 +770,11 @@ function ariaBatchTools(page, { revealHidden, plan = false, surveyFirst = false 
     .filter((tool) => tool.name !== "survey" || surveyFirst)
     .map((tool) => ({
     ...tool,
-    ...(plan && { description: planDescriptions({ surveyFirst })[tool.name] }),
+    ...(plan && { description: planDescriptions({ surveyFirst, deepSurvey })[tool.name] }),
     source,
-    example: surveyFirst
+    example: deepSurvey
+      ? `survey '{"focus":["Jane Doe","Delete"]}'`
+      : surveyFirst
       ? "survey"
       : plan
       ? `batch '{"steps":[{"action":"click","target":"Save"}]}'`
@@ -645,7 +786,7 @@ function ariaBatchTools(page, { revealHidden, plan = false, surveyFirst = false 
   }
   const options = { revealHidden, names: plan }
   const available = {
-    ...(surveyFirst && { survey: () => survey(page) }),
+    ...(surveyFirst && { survey: (input) => survey(page, input, { deep: deepSurvey }) }),
     snapshot: () => snapshotOf(page),
     find: (input) => find(page, input),
     batch: (input) => batch(page, input, options),
@@ -658,6 +799,7 @@ const ariaBatchVariants = {
   "aria-batch-reveal": { revealHidden: true },
   "aria-batch-plan": { revealHidden: true, plan: true },
   "aria-batch-survey": { revealHidden: true, plan: true, surveyFirst: true },
+  "aria-batch-survey-deep": { revealHidden: true, plan: true, surveyFirst: true, deepSurvey: true },
 }
 
 export { ariaBatchTools, ariaBatchVariants, prune }
