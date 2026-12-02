@@ -22,6 +22,15 @@ const frameworks = {
         ...(tools === "agent" && { bridge: "base-ui" }),
       }))
     ),
+    // Held out from the development of aria-batch's second version.
+    ...["disclosure-checkbox", "more-submenu", "visibility-combobox", "edit-dialog", "held-out-mix"].flatMap((name) =>
+      ["browser", "agent", "aria-batch"].map((tools) => ({
+        screen: `react-base-ui-${name}`,
+        tools,
+        library: `Base UI ${name}`,
+        ...(tools === "agent" && { bridge: "base-ui" }),
+      }))
+    ),
     // The same screens built with UI SDK, against UI SDK's own agent tools.
     ...["roles", "continue", "submenu", "combobox", "collapsible", "toggle-group", "popover-confirm", "paginated", "mix"].map((name) => ({
       screen: `react-ui-sdk-${name}`,

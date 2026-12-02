@@ -16,12 +16,27 @@ const screens = {
   "popover-confirm": { remove: "popover" },
   paginated: { paginate: true },
   mix: { role: "submenu", remove: "popover", sections: "collapsible", notification: "toggle", paginate: true },
+  // Held out: written before the second version of aria-batch, which was
+  // developed without them.
+  "disclosure-checkbox": { sections: "disclosure", notification: "checkbox" },
+  "more-submenu": { remove: "submenu", confirm: "Delete" },
+  "visibility-combobox": { visibility: "combobox" },
+  "edit-dialog": { role: "dialog" },
+  "held-out-mix": { role: "dialog", remove: "submenu", confirm: "Delete", sections: "disclosure", notification: "checkbox", visibility: "combobox" },
 }
 
-async function doTask(page, { role = "menu", remove = "dialog", confirm = "Remove", notification = "switch", paginate = false }) {
+const heldOut = ["disclosure-checkbox", "more-submenu", "visibility-combobox", "edit-dialog", "held-out-mix"]
+
+async function doTask(page, { role = "menu", remove = "dialog", confirm = "Remove", notification = "switch", paginate = false, visibility = "select" }) {
   await page.getByRole("textbox", { name: "Project name" }).fill("Atlas")
-  await page.getByRole("combobox", { name: "Visibility" }).click()
-  await page.getByRole("option", { name: "Internal" }).click()
+  if (visibility === "combobox") {
+    await page.getByRole("combobox", { name: "Visibility" }).fill("Inter")
+    await page.getByRole("option", { name: "Internal" }).click()
+    await page.getByRole("heading", { name: "Project settings" }).click()
+  } else {
+    await page.getByRole("combobox", { name: "Visibility" }).click()
+    await page.getByRole("option", { name: "Internal" }).click()
+  }
   await page.getByRole("tab", { name: "Members" }).click()
   const row = (name) => page.getByRole("listitem").filter({ hasText: name })
   const find = async (name) => {
@@ -30,7 +45,12 @@ async function doTask(page, { role = "menu", remove = "dialog", confirm = "Remov
     }
   }
 
-  if (role === "select") {
+  if (role === "dialog") {
+    await row("Priya Shah").getByRole("button", { name: "Edit Priya Shah" }).click()
+    await page.getByRole("dialog").getByRole("combobox", { name: "Role" }).click()
+    await page.getByRole("option", { name: "Admin" }).click()
+    await page.getByRole("dialog").getByRole("button", { name: "Done" }).click()
+  } else if (role === "select") {
     await row("Priya Shah").getByRole("combobox", { name: "Role" }).click()
     await page.getByRole("option", { name: "Admin" }).click()
   } else if (role === "combobox") {
@@ -61,6 +81,10 @@ async function doTask(page, { role = "menu", remove = "dialog", confirm = "Remov
   } else {
     if (remove === "button") {
       await row("Tom Becker").getByRole("button", { name: "Remove" }).click()
+    } else if (remove === "submenu") {
+      await row("Tom Becker").getByRole("button", { name: "Actions for Tom Becker" }).click()
+      await page.getByRole("menuitem", { name: "More" }).click()
+      await page.getByRole("menuitem", { name: "Remove member…" }).click()
     } else {
       await row("Tom Becker").getByRole("button", { name: "Actions for Tom Becker" }).click()
       await page.getByRole("menuitem", { name: "Remove" }).click()
@@ -71,7 +95,10 @@ async function doTask(page, { role = "menu", remove = "dialog", confirm = "Remov
 
   await page.getByRole("tab", { name: "Notifications" }).click()
   await page.getByRole("button", { name: "Email", exact: true }).click()
-  if (notification === "toggle") {
+  if (notification === "checkbox") {
+    await page.getByRole("checkbox", { name: "Deploy failures" }).click()
+    await page.getByRole("checkbox", { name: "Weekly digest" }).click()
+  } else if (notification === "toggle") {
     const group = page.getByRole("group", { name: "Email notifications" })
     await group.getByRole("button", { name: "Deploy failures" }).click()
     await group.getByRole("button", { name: "Weekly digest" }).click()
@@ -86,7 +113,10 @@ const app = await startApp()
 const browser = await chromium.launch()
 try {
   for (const [screen, options] of Object.entries(screens).flatMap(([name, options]) =>
-    ["react-base-ui", "react-ui-sdk"].map((library) => [`${library}-${name}`, options])
+    (heldOut.includes(name) ? ["react-base-ui"] : ["react-base-ui", "react-ui-sdk"]).map((library) => [
+      `${library}-${name}`,
+      options,
+    ])
   )) {
     const name = screen
     const page = await browser.newPage({ viewport: { width: 480, height: 900 } })
