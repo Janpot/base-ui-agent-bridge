@@ -87,6 +87,19 @@ const ariaBatchPlanSteps = [
   { action: "click", target: "Save" },
 ]
 
+// On the roles screen: the plan the aria-batch-plan arm wrote on the original
+// screen, and the call the bridge arm wrote there.
+const rolesPlanSteps = [
+  { action: "fill", target: "Project name", value: "Atlas" },
+  { action: "select", target: "Visibility", value: "Internal" },
+  { action: "select", target: "Priya Shah > Role", value: "Admin" },
+  { action: "click", target: "Tom Becker > Remove" },
+  { action: "click", target: "dialog > Confirm" },
+  { action: "check", target: "Email notifications > Deploy failures", value: true },
+  { action: "check", target: "Email notifications > Weekly digest", value: false },
+  { action: "click", target: "Save" },
+]
+
 const token = randomUUID()
 const temp = path.join(import.meta.dirname, "../results/tmp")
 mkdirSync(temp, { recursive: true })
@@ -127,7 +140,17 @@ try {
         assert.ok(screen.tools?.some((tool) => tool.name === "snapshot"), label)
       }
       assert.match(snapshot, /Project name/, label)
-      if (arm.bridge === "base-ui") {
+      const roles = arm.screen === "react-base-ui-roles"
+      if (roles && arm.bridge === "base-ui") {
+        // Informational: what the bridge does with its usual call here.
+        const result = JSON.parse(await call(screen.port, "act", [JSON.stringify(golden)]))
+        console.log(`  bridge's usual call on the roles screen: ok=${result.ok}`, JSON.stringify(result.error ?? "").slice(0, 300))
+      }
+      if (roles && arm.tools === "aria-batch-plan") {
+        const result = await call(screen.port, "batch", [JSON.stringify({ steps: rolesPlanSteps })])
+        assert.match(result, /All 8 steps done/, `${label}:\n${result}`)
+      }
+      if (arm.bridge === "base-ui" && !roles) {
         assert.ok(
           JSON.parse(snapshot).some(({ component, label }) => component === "input" && label === "Project name"),
           "The Base UI agent bridge must identify the native Project name field.",
@@ -169,7 +192,7 @@ try {
         assert.match(stopped, /2\. click menuitem "Not on the page": failed/, stopped)
         assert.match(stopped, /Steps 3 to 3 were not run\.[\s\S]*The page now:[\s\S]*Project name/, stopped)
       }
-      if (ariaBatch) {
+      if (ariaBatch && !roles) {
         const steps = { "aria-batch": ariaBatchSteps, "aria-batch-reveal": ariaBatchRevealSteps, "aria-batch-plan": ariaBatchPlanSteps }[arm.tools]
         const result = await call(screen.port, "batch", [JSON.stringify({ steps })])
         assert.match(result, new RegExp(`All ${steps.length} steps done`), `${label}:\n${result}`)
@@ -179,7 +202,7 @@ try {
       }
       const done = await call(screen.port, "done")
       assert.equal(done, "Done.", label)
-      if (arm.bridge === "base-ui" || playwrightMcp || ariaBatch) {
+      if ((arm.bridge === "base-ui" && !roles) || playwrightMcp || ariaBatch) {
         assert.equal(screen.stats.saved.length, 1, label)
         assert.ok(isCorrect(screen.stats.saved), label)
       }
