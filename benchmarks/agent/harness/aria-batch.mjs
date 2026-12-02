@@ -479,9 +479,77 @@ const targetSchema = {
   ],
 }
 
+const disclosureSelector = '[aria-expanded="false"]:not([aria-haspopup]):not([role="combobox"])'
+
+// The tree of one element without refs: refs of what survey opens would not
+// outlive its putting things back.
+const treeOf = async (locator) => prune(await locator.ariaSnapshot({ timeout }))
+
+const indent = (text, by) =>
+  text
+    .split("\n")
+    .map((line) => " ".repeat(by) + line)
+    .join("\n")
+
+// The page in one read: the current view, then each other tab and each
+// collapsed section, opened one at a time and put back. Menus and dialogs are
+// not opened.
+async function survey(page) {
+  if (await popupOpen(page)) {
+    return "A popup is open. Close it, or finish what it is for, before a survey."
+  }
+  const out = []
+  async function sections(scope) {
+    const disclosures = scope.locator(disclosureSelector).filter({ visible: true })
+    const count = Math.min(await disclosures.count(), 30)
+    const parts = []
+    for (let index = 0; index < count; index++) {
+      const disclosure = disclosures.nth(index)
+      const handle = await disclosure.elementHandle({ timeout })
+      const name = (await handle.evaluate((element) => element.textContent ?? "")).trim()
+      await handle.click({ timeout })
+      await settle(page)
+      const controls = await handle.getAttribute("aria-controls")
+      const panel = controls ? page.locator(`[id="${controls}"]`) : null
+      if (panel && (await panel.count())) {
+        parts.push(`Section "${name}" (closed now):\n${indent(await treeOf(panel), 2)}`)
+      }
+      await handle.click({ timeout })
+      await settle(page)
+    }
+    return parts
+  }
+
+  const panelOf = () => page.getByRole("tabpanel").filter({ visible: true }).first()
+  const tabs = page.getByRole("tab").filter({ visible: true })
+  const names = (await tabs.allTextContents()).map((name) => name.trim())
+  const selected = page.getByRole("tab", { selected: true }).filter({ visible: true }).first()
+  const original = (await selected.count()) ? (await selected.textContent()).trim() : null
+
+  out.push(`Current view${original ? ` (tab "${original}")` : ""}:`, await treeOf(page.locator("body")))
+  out.push(...(await sections(original ? panelOf() : page.locator("body"))))
+  for (const name of names) {
+    if (name === original) {
+      continue
+    }
+    await page.getByRole("tab", { name, exact: true }).first().click({ timeout })
+    await settle(page)
+    const panel = panelOf()
+    out.push("", `Tab "${name}" (not selected now):`, indent(await treeOf(panel), 2))
+    out.push(...(await sections(panel)).map((part) => indent(part, 2)))
+  }
+  if (original) {
+    await page.getByRole("tab", { name: original, exact: true }).first().click({ timeout })
+    await settle(page)
+  }
+  // Element snapshots cleared the page's refs; the snapshot tool's refs work again.
+  await page.locator("body").ariaSnapshot({ mode: "ai" })
+  return out.join("\n")
+}
+
 // The plan variant's descriptions ask for the whole task in one call, planned
 // from the task's words, as the bridge's `act` description does.
-const planDescriptions = {
+const planDescriptions = ({ surveyFirst }) => ({
   snapshot:
     "The page's accessibility tree, with a ref like [ref=e10] on each element. batch needs no snapshot first: use this only when a batch failed and its tree is not enough, or when your task depends on what is on the page now.",
   find:
@@ -489,14 +557,18 @@ const planDescriptions = {
   batch: [
     "Does a whole task in one call, the save included.",
     "Runs steps in order and stops at the first that fails; a step fails unless it found its element and its change took. So a save as the last step only runs when every change before it is in place: that is the check before saving, and it needs no call of its own.",
-    "Plan every step up front from the words in your task, without looking at the page first. A step whose target is not found fails and returns the page's accessibility tree, and the steps before it stay done, so a wrong guess costs one more call.",
+    surveyFirst
+      ? "Call survey once first, then plan every step up front from the names it lists. A step whose target is not found fails and returns the page's accessibility tree, and the steps before it stay done, so a wrong name costs one more call."
+      : "Plan every step up front from the words in your task, without looking at the page first. A step whose target is not found fails and returns the page's accessibility tree, and the steps before it stay done, so a wrong guess costs one more call.",
     'Name a target by its label or name, like "Project name" or "Save"; part of a name is enough. Put where it is in front, separated by " > ": a section, the text of its row, or "dialog", like "Billing > Auto renew", "Jane Doe > Delete" for the Delete item in the menu on Jane Doe\'s row, or "dialog > Confirm". When your task says where something is, put that first, since two sections can hold the same name.',
     "A target on another tab, in a closed section or in a closed menu on its row is opened for you, and what holds it is left open.",
     "Actions: click; fill (value: the text); select (value: an option's text; opens the dropdown and picks it); check (value: true or false; sets a checkbox or switch, and does nothing if it is already set); press (value: a key like Enter or Escape; target optional).",
     "Returns each step with its element's state after it.",
     'Example: {"steps": [{"action": "fill", "target": "Display name", "value": "Acme"}, {"action": "click", "target": "Jane Doe > Delete"}, {"action": "click", "target": "dialog > Delete"}, {"action": "check", "target": "Billing > Auto renew", "value": false}, {"action": "click", "target": "Save"}]}.',
   ].join(" "),
-}
+  survey:
+    "Lists the whole page in one call: the current view, then every other tab and every collapsed section, each opened in turn and put back as it was. Menus and dialogs are not opened, so their items are not listed. It shows names, not refs: name targets as batch describes. Call it once, before your first batch.",
+})
 
 const planTargetSchema = {
   description:
@@ -504,7 +576,7 @@ const planTargetSchema = {
   type: "string",
 }
 
-function ariaBatchTools(page, { revealHidden, plan = false }) {
+function ariaBatchTools(page, { revealHidden, plan = false, surveyFirst = false }) {
   const batchDescription = [
     "Runs steps on the page in order and reports each one with the element's state after it.",
     "It stops at the first step that fails and then returns the page's accessibility tree.",
@@ -518,6 +590,11 @@ function ariaBatchTools(page, { revealHidden, plan = false }) {
     .join(" ")
   const source = "browser tools on the accessibility tree"
   const described = [
+    {
+      name: "survey",
+      description: "",
+      inputSchema: { type: "object", properties: {} },
+    },
     {
       name: "snapshot",
       description: "The page's accessibility tree, with a ref like [ref=e10] on each element.",
@@ -550,11 +627,15 @@ function ariaBatchTools(page, { revealHidden, plan = false }) {
         required: ["steps"],
       },
     },
-  ].map((tool) => ({
+  ]
+    .filter((tool) => tool.name !== "survey" || surveyFirst)
+    .map((tool) => ({
     ...tool,
-    ...(plan && { description: planDescriptions[tool.name] }),
+    ...(plan && { description: planDescriptions({ surveyFirst })[tool.name] }),
     source,
-    example: plan
+    example: surveyFirst
+      ? "survey"
+      : plan
       ? `batch '{"steps":[{"action":"click","target":"Save"}]}'`
       : `batch '{"steps":[{"action":"click","target":{"role":"tab","name":"Members"}}]}'`,
   }))
@@ -564,6 +645,7 @@ function ariaBatchTools(page, { revealHidden, plan = false }) {
   }
   const options = { revealHidden, names: plan }
   const available = {
+    ...(surveyFirst && { survey: () => survey(page) }),
     snapshot: () => snapshotOf(page),
     find: (input) => find(page, input),
     batch: (input) => batch(page, input, options),
@@ -575,6 +657,7 @@ const ariaBatchVariants = {
   "aria-batch": { revealHidden: false },
   "aria-batch-reveal": { revealHidden: true },
   "aria-batch-plan": { revealHidden: true, plan: true },
+  "aria-batch-survey": { revealHidden: true, plan: true, surveyFirst: true },
 }
 
 export { ariaBatchTools, ariaBatchVariants, prune }

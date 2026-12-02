@@ -146,7 +146,19 @@ try {
         const result = JSON.parse(await call(screen.port, "act", [JSON.stringify(golden)]))
         console.log(`  bridge's usual call on the roles screen: ok=${result.ok}`, JSON.stringify(result.error ?? "").slice(0, 300))
       }
-      if (roles && arm.tools === "aria-batch-plan") {
+      if (arm.tools === "aria-batch-survey") {
+        // Survey lists what is hidden and leaves the page as it was.
+        const listed = await call(screen.port, "survey")
+        for (const text of ["Priya Shah", "Weekly digest", 'Section "Slack"']) {
+          assert.ok(listed.includes(text), `${label}: survey lacks ${text}:\n${listed}`)
+        }
+        const after = await call(screen.port, "snapshot")
+        assert.match(after, /tab "General" (?:\[active\] )?\[selected\]/, `${label}: survey moved the page:\n${after}`)
+        if (process.env.SMOKE_VERBOSE) {
+          console.log(`  survey: ${listed.length} characters\n${listed}`)
+        }
+      }
+      if (roles && arm.tools.startsWith("aria-batch-")) {
         const result = await call(screen.port, "batch", [JSON.stringify({ steps: rolesPlanSteps })])
         assert.match(result, /All 8 steps done/, `${label}:\n${result}`)
       }
@@ -193,7 +205,12 @@ try {
         assert.match(stopped, /Steps 3 to 3 were not run\.[\s\S]*The page now:[\s\S]*Project name/, stopped)
       }
       if (ariaBatch && !roles) {
-        const steps = { "aria-batch": ariaBatchSteps, "aria-batch-reveal": ariaBatchRevealSteps, "aria-batch-plan": ariaBatchPlanSteps }[arm.tools]
+        const steps = {
+          "aria-batch": ariaBatchSteps,
+          "aria-batch-reveal": ariaBatchRevealSteps,
+          "aria-batch-plan": ariaBatchPlanSteps,
+          "aria-batch-survey": ariaBatchPlanSteps,
+        }[arm.tools]
         const result = await call(screen.port, "batch", [JSON.stringify({ steps })])
         assert.match(result, new RegExp(`All ${steps.length} steps done`), `${label}:\n${result}`)
         if (process.env.SMOKE_VERBOSE) {
