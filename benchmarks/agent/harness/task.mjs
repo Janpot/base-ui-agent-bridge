@@ -37,14 +37,19 @@ ${tools
 
 Example: node ${toolPath} ${port} query '{"text":"Jane"}'`
 
-function prompt({ port, tools }) {
+// Claude Code cuts a Bash output over about 30 KB to a 2 KB preview. Real pages'
+// accessibility snapshots are larger, so site runs let either arm filter output.
+const filterRule = `
+- A tool's output longer than about 30,000 characters is cut to a short preview. To read a long output, pipe that same command through grep, head, tail or sed in the same Bash call. That is the one other use of the shell you are allowed.`
+
+function prompt({ port, tools, task: instruction = task, filters = false }) {
   return `You are an agent operating a web app that is already open in a browser. Your job is a normal user task in that app.
 
-${task}
+${instruction}
 
 Rules:
 - Your only way to see or act on the app is this command, run with Bash: node ${toolPath} ${port} <tool> [args...]
-- Do not read, search, list or change any files, do not run any other command, and do not look at source code. Only that one command, one tool per Bash call.
+- Do not read, search, list or change any files, do not run any other command, and do not look at source code. Only that one command, one tool per Bash call.${filters ? filterRule : ""}
 - Check that everything really has the right value before you save.
 - When the task is done, or you give up, run the tool \`done\` exactly once.
 - Your final message: succeeded or not, the number of tool calls you made, and anything that went wrong or was hard. Keep it under 120 words.

@@ -38,6 +38,66 @@ function agentTools(page, tools) {
   return Object.fromEntries(tools.map((tool) => [tool.name, call(tool.name)]))
 }
 
+async function serveTools({ available, onDone, record, recordDone = false, token, port = 0, stats, signal }) {
+  const started = Date.now()
+
+  async function answer(request) {
+    let body = ""
+    for await (const chunk of request) {
+      body += chunk
+    }
+    const { tool, args = [] } = JSON.parse(body || "{}")
+    signal?.throwIfAborted()
+    const at = Date.now()
+    stats.calls++
+    if (tool === "done") {
+      await onDone()
+      stats.done = true
+      const text = "Done."
+      if (recordDone) {
+        record({ at: at - started, ms: Date.now() - at, tool, args, chars: text.length, result: text })
+      }
+      return text
+    }
+    let result
+    try {
+      if (!Object.hasOwn(available, tool)) {
+        const names = [...Object.keys(available), "done"].join(", ")
+        throw new Error(`Unknown tool ${tool}. Tools: ${names}`)
+      }
+      result = await available[tool](...args)
+      signal?.throwIfAborted()
+    } catch (error) {
+      result = { error: String(error?.message ?? error).split("\n")[0] }
+    }
+    const text = typeof result === "string" ? result : JSON.stringify(result)
+    stats.chars += text.length
+    record({ at: at - started, ms: Date.now() - at, tool, args, chars: text.length, result: text })
+    return text
+  }
+
+  const server = createServer(async (request, response) => {
+    if (request.headers.authorization !== `Bearer ${token}`) {
+      response.writeHead(401).end("Unauthorized.")
+      return
+    }
+    try {
+      response.end(await answer(request))
+    } catch {
+      response.writeHead(400).end("Bad request.")
+    }
+  })
+  await new Promise((resolve, reject) => {
+    server.once("error", reject)
+    server.listen(port, "127.0.0.1", resolve)
+  })
+
+  return {
+    port: server.address().port,
+    close: () => new Promise((resolve) => server.close(resolve)),
+  }
+}
+
 /**
  * Opens one screen in its own browser and serves its tools on this machine
  * only, to requests that carry `token`, so an agent's tool call is one short
@@ -86,59 +146,22 @@ async function openScreen({
       ? await page.evaluate(() => window.__agentTools).catch(closeOnError)
       : null
   const available = described ? agentTools(page, described) : browserTools(page)
-  const started = Date.now()
   const stats = { calls: 0, chars: 0, done: false, saved: [] }
-
-  async function answer(request) {
-    let body = ""
-    for await (const chunk of request) {
-      body += chunk
-    }
-    const { tool, args = [] } = JSON.parse(body || "{}")
-    const at = Date.now()
-    stats.calls++
-    if (tool === "done") {
+  const server = await serveTools({
+    available,
+    token,
+    port,
+    stats,
+    async onDone() {
       stats.saved = await page.evaluate(() => window.__saved ?? [])
-      stats.done = true
-      return "Done."
-    }
-    let result
-    try {
-      if (!Object.hasOwn(available, tool)) {
-        const names = [...Object.keys(available), "done"].join(", ")
-        throw new Error(`Unknown tool ${tool}. Tools: ${names}`)
-      }
-      result = await available[tool](...args)
-    } catch (error) {
-      result = { error: String(error?.message ?? error).split("\n")[0] }
-    }
-    const text = typeof result === "string" ? result : JSON.stringify(result)
-    stats.chars += text.length
-    appendFileSync(
-      path.join(dir, "calls.jsonl"),
-      `${JSON.stringify({ at: at - started, ms: Date.now() - at, tool, args, chars: text.length, result: text })}\n`
-    )
-    return text
-  }
-
-  const server = createServer(async (request, response) => {
-    if (request.headers.authorization !== `Bearer ${token}`) {
-      response.writeHead(401).end("Unauthorized.")
-      return
-    }
-    try {
-      response.end(await answer(request))
-    } catch {
-      response.writeHead(400).end("Bad request.")
-    }
-  })
-  await new Promise((resolve, reject) => {
-    server.once("error", reject)
-    server.listen(port, "127.0.0.1", resolve)
+    },
+    record(call) {
+      appendFileSync(path.join(dir, "calls.jsonl"), `${JSON.stringify(call)}\n`)
+    },
   }).catch(closeOnError)
 
   return {
-    port: server.address().port,
+    port: server.port,
     stats,
     tools: described,
     async close() {
@@ -148,4 +171,4 @@ async function openScreen({
   }
 }
 
-export { openScreen }
+export { agentTools, browserTools, openScreen, serveTools }

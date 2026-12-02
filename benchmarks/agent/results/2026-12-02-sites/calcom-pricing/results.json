@@ -1,0 +1,160 @@
+{
+  "date": "2026-12-02T02:25:09.660Z",
+  "model": "sonnet",
+  "headless": true,
+  "commit": "e194fd390be50da0759e66ffada5c5361f173f07",
+  "dirty": false,
+  "sites": [
+    {
+      "id": "calcom-pricing",
+      "name": "Cal.com pricing",
+      "url": "https://cal.com/pricing",
+      "rounds": [
+        [
+          {
+            "library": "Cal.com pricing",
+            "tools": "browser",
+            "calls": 10,
+            "chars": 473726,
+            "seconds": 23.749,
+            "tokens": 66683,
+            "cost": 0.0573967,
+            "seen": 10127,
+            "correct": true,
+            "detail": "{\"yearly\":[\"false\",\"false\"],\"teams\":[\"false\"],\"advanced\":[\"false\"],\"roundRobinOpen\":[\"true\"],\"explanation\":1}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://cal.com/pricing",
+            "ariaSnapshotChars": 56142,
+            "abortedRequests": []
+          },
+          {
+            "library": "Cal.com pricing",
+            "tools": "bridge",
+            "calls": 3,
+            "chars": 11525,
+            "seconds": 13.843,
+            "tokens": 32988,
+            "cost": 0.0481583,
+            "seen": 11530,
+            "correct": true,
+            "detail": "{\"yearly\":[\"false\",\"false\"],\"teams\":[\"false\"],\"advanced\":[\"false\"],\"roundRobinOpen\":[\"true\"],\"explanation\":1}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://cal.com/pricing",
+            "bridgeSnapshotChars": 10243,
+            "abortedRequests": []
+          }
+        ],
+        [
+          {
+            "library": "Cal.com pricing",
+            "tools": "browser",
+            "calls": 9,
+            "chars": 409078,
+            "seconds": 24.252,
+            "tokens": 64192,
+            "cost": 0.0578278,
+            "seen": 13005,
+            "correct": true,
+            "detail": "{\"yearly\":[\"false\",\"false\"],\"teams\":[\"false\"],\"advanced\":[\"false\"],\"roundRobinOpen\":[\"true\"],\"explanation\":1}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://cal.com/pricing",
+            "ariaSnapshotChars": 56142,
+            "abortedRequests": []
+          },
+          {
+            "library": "Cal.com pricing",
+            "tools": "bridge",
+            "calls": 3,
+            "chars": 11548,
+            "seconds": 15.046,
+            "tokens": 43137,
+            "cost": 0.0427651,
+            "seen": 11635,
+            "correct": true,
+            "detail": "{\"yearly\":[\"false\",\"false\"],\"teams\":[\"false\"],\"advanced\":[\"false\"],\"roundRobinOpen\":[\"true\"],\"explanation\":1}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://cal.com/pricing",
+            "bridgeSnapshotChars": 10243,
+            "abortedRequests": []
+          }
+        ],
+        [
+          {
+            "library": "Cal.com pricing",
+            "tools": "browser",
+            "calls": 9,
+            "chars": 419792,
+            "seconds": 21.854,
+            "tokens": 55712,
+            "cost": 0.050067200000000006,
+            "seen": 8448,
+            "correct": true,
+            "detail": "{\"yearly\":[\"false\",\"false\"],\"teams\":[\"false\"],\"advanced\":[\"false\"],\"roundRobinOpen\":[\"true\"],\"explanation\":1}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://cal.com/pricing",
+            "ariaSnapshotChars": 56142,
+            "abortedRequests": []
+          },
+          {
+            "library": "Cal.com pricing",
+            "tools": "bridge",
+            "calls": 3,
+            "chars": 11362,
+            "seconds": 11.997,
+            "tokens": 32524,
+            "cost": 0.0478461,
+            "seen": 11367,
+            "correct": true,
+            "detail": "{\"yearly\":[\"false\",\"false\"],\"teams\":[\"false\"],\"advanced\":[\"false\"],\"roundRobinOpen\":[\"true\"],\"explanation\":1}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://cal.com/pricing",
+            "bridgeSnapshotChars": 10243,
+            "abortedRequests": []
+          }
+        ]
+      ],
+      "medians": [
+        {
+          "library": "Cal.com pricing",
+          "tools": "browser",
+          "calls": 9,
+          "chars": 419792,
+          "seconds": 23.749,
+          "tokens": 64192,
+          "cost": 0.0573967,
+          "seen": 10127,
+          "correct": "3/3"
+        },
+        {
+          "library": "Cal.com pricing",
+          "tools": "bridge",
+          "calls": 3,
+          "chars": 11525,
+          "seconds": 13.843,
+          "tokens": 32988,
+          "cost": 0.0478461,
+          "seen": 11530,
+          "correct": "3/3"
+        }
+      ]
+    }
+  ]
+}

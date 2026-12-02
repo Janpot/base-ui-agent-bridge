@@ -1,0 +1,9 @@
+{"at":2848,"ms":220,"tool":"snapshot","args":[],"chars":119598}
+{"at":5175,"ms":184,"tool":"snapshot","args":[],"chars":119598}
+{"at":7093,"ms":444,"tool":"click","args":["e117"],"chars":120182}
+{"at":10100,"ms":361,"tool":"click","args":["e3332"],"chars":24133}
+{"at":10623,"ms":219,"tool":"type","args":["e115","[redacted]"],"chars":5724}
+{"at":11038,"ms":432,"tool":"click","args":["e20"],"chars":5904}
+{"at":13521,"ms":204,"tool":"click","args":["e3355"],"chars":5713}
+{"at":15760,"ms":184,"tool":"click","args":["e30"],"chars":5713}
+{"at":17769,"ms":12,"tool":"done","args":[],"chars":5}

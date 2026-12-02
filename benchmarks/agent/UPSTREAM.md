@@ -12,14 +12,19 @@ UI SDK is copyright 2026 Vercel, Inc. and is licensed under Apache License 2.0.
   `--framework` value is `react`. The prompt uses the tool server's port.
   `results.json` records the checkout's `commit` and `dirty` status at startup
   and each run's `modelIds` from Claude Code's `modelUsage` when available.
+  The settings and public-site runs share the CLI invocation, checkout
+  metadata, measurements, and tables in `harness/runner.mjs`.
 - `harness/browser.mjs` lets the OS assign a free loopback tool port and exposes
   it to callers. It waits for the rendered Project name textbox before serving
   tools so the first snapshot can see the screen. It closes Chromium on
   startup errors. It uses `&agent=base-ui` for the Base UI agent arm and
-  includes each tool's result text in `calls.jsonl`.
+  includes each tool's result text in `calls.jsonl`. It exports the tool
+  handlers and loopback server for the public-site benchmark.
 - `src/main.ts` loads `base-ui-agent-bridge` for `agent=base-ui` and keeps the
   UI SDK bridge for the plain `agent` parameter.
-- `harness/task.mjs`, `harness/tool.mjs`, `src/settings.ts`,
+- `harness/task.mjs` accepts an optional task in the shared prompt and defaults
+  to the original settings task.
+- `harness/tool.mjs`, `src/settings.ts`,
   `src/styles.css`, `src/screens/react-base-ui.tsx`, and
   `src/screens/react-ui-sdk.tsx` carry only the provenance header.
 - `index.html` is copied verbatim.
