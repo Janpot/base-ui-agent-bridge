@@ -161,7 +161,7 @@ async function operate(site, tools, round, roundAbort) {
     })
     const started = Date.now()
     const result = signal.aborted ? {} : await runTask(claude, {
-      port: server.port, tools: described, task: site.task, token, signal, stream: true,
+      port: server.port, tools: described, task: site.task, token, signal, stream: true, filters: true,
     })
     run = { started, ended: Date.now(), result, finalUrl: page.url(), ...snapshotSize }
   } finally {

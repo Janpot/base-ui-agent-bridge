@@ -81,11 +81,11 @@ function fromStream(output) {
 
 // Each arm gets the same system prompt and only Bash, limited to the one
 // command, in an empty folder.
-export function runTask(claude, { port, tools, task, token, signal, stream }) {
+export function runTask(claude, { port, tools, task, token, signal, stream, filters }) {
   return claude(
     [
       "-p",
-      prompt({ port, tools, task }),
+      prompt({ port, tools, task, filters }),
       "--system-prompt",
       system,
       "--tools",
