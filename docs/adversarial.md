@@ -18,7 +18,7 @@ Five rounds per screen. Each cell is the median of correct runs, as tool calls /
 | `popover-confirm` | 15 / 226.9k / 37 s / 5 of 5 | 7.5 / 67.7k / 28 s / **4 of 5** | 12 / 96.4k / 32 s / 5 of 5 |
 | `paginated` | 19 / 178.1k / 42 s / 5 of 5 | 8 / 59.8k / 30 s / 5 of 5 | 12 / 80.6k / 33 s / 5 of 5 |
 | `mix` | 21 / 202.9k / 46 s / 5 of 5 | **0 of 5** | 12 / 75.6k / 31 s / 5 of 5 |
-| **Correct, all screens** | 50 of 50 | 27 of 50 | 50 of 50 |
+| **Correct, all screens** | 50 of 50 | 32 of 50 | 50 of 50 |
 
 - **Where the bridge models every part of a screen, it costs the least.** On the original screen it needs 2 calls to `aria-batch`'s 9, and on the other screens it does there, 3 to 8 to `aria-batch`'s 7 to 12. On `roles`, where the controls are the ones a model guesses, `aria-batch` needs fewer.
 - **Where it does not, it cannot do the task.** On `submenu`, `combobox` and `mix` it lists Priya Shah's row menu as holding only Remove, since a submenu trigger and a Combobox are outside its model, and in every run the agent stopped without saving. On `toggle-group` it reports toggle buttons without their pressed state; in two runs the agent could not check them and did not save. On `popover-confirm` one run saved with Tom Becker still a member: the popover had closed when the agent switched tabs.
