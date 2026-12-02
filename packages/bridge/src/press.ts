@@ -1,12 +1,12 @@
 // Adapted from UI SDK page/agent/agent.ts at b5468c6.
 import type { Dispatch } from "./dispatch"
-import { aria, buttonSelector, click, escape, frames, linkSelector, otherLinkTarget, popupSelector,
+import { aria, buttonSelector, click, escape, frames, linkSelector, otherLinkTarget, popupLink, popupSelector,
   sameDocumentFragment, task, until, visible } from "./dom"
+import type { PerformOptions } from "./drivers/driver"
 import { matchPress } from "./find"
 import * as msg from "./messages"
 import type { Entry } from "./scan"
 import { fold, same } from "./text"
-import type { AgentStep } from "./types"
 
 const groupOf = (item: HTMLElement, popup?: HTMLElement) => {
   const group = item.closest('[role=group]')
@@ -83,7 +83,7 @@ export async function setPopupOpen(ctx: Dispatch, entry: Entry, action: string, 
 // Cancels a navigation that would leave the document until the step's result window ends.
 function guardNavigation(ctx: Dispatch, message: string) {
   if (ctx.linkNavigation) {
-    if (!ctx.linkNavigation.cancelled()) ctx.linkNavigation.message = message
+    ctx.linkNavigation.message = msg.stepLeavesPage
     return true
   }
   const navigation = window.navigation
@@ -109,7 +109,8 @@ export function clickExplicit(ctx: Dispatch, entry: Entry, el: HTMLElement, name
     const leaves = msg.leavesPage(entry, name ?? (entry.reader.nameOf(el) || entry.label || ""))
     let url: URL | undefined
     if (link) {
-      if (otherLinkTarget(anchor ?? el)) msg.fail(leaves)
+      if (otherLinkTarget(anchor ?? el) || anchor && anchor !== el &&
+        (el.hasAttribute("download") || el.getAttribute("target") && otherLinkTarget(el))) msg.fail(leaves)
       const href = anchor?.getAttribute("href")
       try {
         if (href != null) url = new URL(href, el.baseURI)
@@ -127,12 +128,20 @@ export function clickExplicit(ctx: Dispatch, entry: Entry, el: HTMLElement, name
 }
 
 export async function press(ctx: Dispatch, entry: Entry, action: string, args: unknown[],
-  { scoped }: { scoped?: AgentStep } = {}) {
+  { scoped, matched, restoreLookup }: PerformOptions = {}) {
   let opened: Entry | undefined
   const what = args.length && !entry.secret ? `press "${String(args[0])}"` : "make this change"
+  const matchedLink = !!matched && popupLink(matched)
+  const match = (fresh: Entry) => {
+    if (matched) return { buttons: fresh.buttons, match: fresh.buttons.find(button => button.el === matched &&
+      popupLink(button.el) === matchedLink && (!matchedLink || !fresh.secret)) }
+    if (entry.found.kind === "link" && (fresh.found.kind !== "link" || fresh.found.anchor !== entry.found.anchor)) {
+      return { buttons: fresh.buttons }
+    }
+    return matchPress(fresh, args[0], { scoped: !!scoped })
+  }
   try {
     let current = entry
-    const match = (fresh: Entry) => matchPress(fresh, args[0], { scoped: !!scoped })
     let matching = match(current)
     const opensPopup = scoped || entry.driver.popupPress
     if (!matching.match && args.length && !entry.state.open && entry.found.trigger && opensPopup) {
@@ -270,6 +279,10 @@ export async function press(ctx: Dispatch, entry: Entry, action: string, args: u
     return radio || checkbox ? result : result()
   } catch (error) {
     if (opened) await closeOpenedPopup(ctx, opened, action, args)
+    if (restoreLookup && !ctx.pressed) {
+      const current = ctx.live(entry)
+      if (!current?.listed || !match(current).match) await restoreLookup()
+    }
     throw error
   }
 }

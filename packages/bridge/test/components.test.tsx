@@ -798,14 +798,82 @@ test("asks again if the chip removal target changes during approval", async () =
   expect(changed.mock.calls.map(([value]) => value)).toEqual([[], ["Pear"]])
 })
 
-test("a NumberField lookalike cannot adopt another field's numeric input", async () => {
-  const root = html(`<form><div><input aria-label="Seats" aria-roledescription="Number field" value="2"></div>
-    <input type="number" aria-hidden="true" tabindex="-1" name="boxes" value="8"></form>`)
+const clippedNumber = "clip-path:inset(50%);width:1px;height:1px"
+const hiddenNumber = clippedNumber + ";overflow:hidden;position:absolute"
+test.each([
+  ["unclipped", "", "8", 'id="seats"'],
+  ["clipped", clippedNumber, "8", 'id="seats"'],
+  ["matching hidden style and value", hiddenNumber, "2", ""],
+  ["different value", hiddenNumber, "8", 'id="seats"'],
+  ["different form", hiddenNumber, "2", 'id="seats" name="boxes" form="seats-form"'],
+  ["different name", hiddenNumber, "2", 'id="seats" name="seats" form="boxes-form"'],
+])("a NumberField lookalike cannot adopt another field's numeric input (%s)", async (_, style, original, attributes) => {
+  const root = html(`<form id="seats-form"><div><input aria-label="Seats" aria-roledescription="Number field" value="2" ${attributes}></div>
+    <input type="number" aria-hidden="true" tabindex="-1" name="boxes" form="boxes-form" value="${original}" style="${style}"></form>
+    <form id="boxes-form"></form>`)
   const agent = createAgent()
   expect(agent.snapshot()).not.toContainEqual(expect.objectContaining({ label: "Seats", component: "number-input" }))
   await expect(act(agent, "Seats", "setValue", 5)).resolves.toMatchObject({ ok: false })
-  expect(new FormData(get(root, "form") as HTMLFormElement).get("boxes")).toBe("8")
+  expect(new FormData(get(root, "#boxes-form") as HTMLFormElement).get("boxes")).toBe(original)
   expect((get(root, '[aria-label="Seats"]') as HTMLInputElement).value).toBe("2")
+})
+
+test("writes nested NumberFields through their own companions, including an external form", async () => {
+  const root = mount(<>
+    <form id="outer-form" />
+    <NumberField.Root defaultValue={2} name="outer" form="outer-form">
+      <NumberField.Input aria-label="Outer" />
+      <NumberField.Root defaultValue={4} name="inner"><NumberField.Input aria-label="Inner" /></NumberField.Root>
+    </NumberField.Root>
+  </>)
+  const agent = createAgent()
+  expect(agent.snapshot()).toMatchObject([
+    { label: "Outer", component: "number-input", value: 2 },
+    { label: "Inner", component: "number-input", value: 4 },
+  ])
+  await expect(act(agent, "Outer", "setValue", 5)).resolves.toMatchObject({ ok: true })
+  expect(new FormData(get(root, "#outer-form") as HTMLFormElement).get("outer")).toBe("5")
+  expect(get(root, '[aria-label="Inner"]')).toHaveProperty("value", "4")
+  await expect(act(agent, "Inner", "setValue", 7)).resolves.toMatchObject({ ok: true })
+  expect(get(root, '[aria-label="Outer"]')).toHaveProperty("value", "5")
+  expect(get(root, '[aria-label="Inner"]')).toHaveProperty("value", "7")
+})
+
+test("sets a NumberField whose format hides the number from its display", async () => {
+  const committed = vi.fn()
+  const root = mount(<NumberField.Root name="share" locale="en-US" defaultValue={0.5} format={{ style: "percent" }} onValueCommitted={committed}>
+    <NumberField.Input aria-label="Share" />
+  </NumberField.Root>)
+  const agent = createAgent()
+  expect(agent.snapshot()[0]).toMatchObject({ component: "number-input", label: "Share", value: 0.5 })
+  await expect(act(agent, "Share", "setValue", 0.25)).resolves.toMatchObject({ ok: true, values: { "c1 Share": 0.25 } })
+  expect(get(root, '[aria-label="Share"]')).toHaveProperty("value", "25%")
+  expect(committed.mock.calls.map(([value]) => value)).toEqual([0.25])
+})
+
+test("omits a NumberField with two displays owned by one root", () => {
+  mount(<NumberField.Root defaultValue={2}>
+    <NumberField.Input aria-label="One" /><NumberField.Input aria-label="Two" />
+  </NumberField.Root>)
+  expect(createAgent().snapshot()).toEqual([])
+})
+
+test.each([[5, "2"], [1000, "1.000"]])("fails a NumberField write to %s if the settled display shows %s", async (requested, shown) => {
+  const save = vi.fn()
+  const root = mount(<>
+    <NumberField.Root name="quantity" locale="en-US" defaultValue={2} onValueCommitted={() => {
+      requestAnimationFrame(() => { (get(root, '[aria-label="Quantity"]') as HTMLInputElement).value = shown })
+    }}><NumberField.Input aria-label="Quantity" /></NumberField.Root>
+    <button onClick={save}>Save</button>
+  </>)
+  const result = await createAgent().act({ steps: [
+    { ref: "Quantity", action: "setValue", args: [requested] },
+    { ref: "Save", action: "press" },
+  ] })
+  expect(get(root, '[name="quantity"]')).toHaveProperty("value", String(requested))
+  expect(get(root, '[aria-label="Quantity"]')).toHaveProperty("value", shown)
+  expect(result).toMatchObject({ ok: false, error: { step: 0 }, steps: [] })
+  expect(save).not.toHaveBeenCalled()
 })
 
 test("reads and commits a bounded NumberField and reports the clamped number", async () => {
@@ -956,14 +1024,20 @@ test("redacts numeric and chip values in reads and write errors", async () => {
   expect(JSON.stringify(results)).not.toContain(canary)
 })
 
-test("commits decimals in a NumberField with a comma decimal separator", async () => {
+test.each([
+  ["de-DE", 4.5, "4,5"],
+  ["en-US", 1542.5, "1,542.5"],
+  ["fr-FR", 1542.5, "1 542,5"],
+  ["ar-EG", 1542.5, "١٬٥٤٢٫٥"],
+])("commits a localized NumberField decimal (%s)", async (locale, amount, display) => {
   const committed = vi.fn()
-  mount(<NumberField.Root defaultValue={2} locale="de-DE" step={0.1} onValueCommitted={committed}>
+  const root = mount(<NumberField.Root locale={locale} step={0.1} onValueCommitted={committed}>
     <NumberField.Input aria-label="Quantity" />
   </NumberField.Root>)
   const agent = createAgent()
-  await expect(act(agent, "Quantity", "setValue", 4.5)).resolves.toMatchObject({ ok: true, values: { "c1 Quantity": 4.5 } })
-  expect(committed.mock.calls.map(([value]) => value)).toEqual([4.5])
+  await expect(act(agent, "Quantity", "setValue", amount)).resolves.toMatchObject({ ok: true, values: { "c1 Quantity": amount } })
+  expect(get(root, '[aria-label="Quantity"]')).toHaveProperty("value", display)
+  expect(committed.mock.calls.map(([value]) => value)).toEqual([amount])
 })
 
 test.each([false, true])("sets a single combobox whose popup-mounted input starts with a filter (opaque ID: %s)", async opaque => {
@@ -1585,6 +1659,27 @@ test.each([false, true])("lists link-backed combobox options only as items (secr
   const byText = await agent.query({ text: "Private pear" })
   if (secret) expect(byText).toEqual([])
   else expect(byText).toMatchObject([{ component: "combobox", items: [item("Private pear")] }])
+})
+
+test.each([false, true])("lists a public combobox popup footer link on its own (secret: %s)", async secret => {
+  const followed = vi.fn((event: { preventDefault(): void }) => event.preventDefault())
+  mount(<Combobox.Root defaultOpen items={["Pear"]}>
+    <Combobox.Trigger data-agent-secret={secret ? "" : undefined}>Fruit</Combobox.Trigger>
+    <Combobox.Portal><Combobox.Positioner><Combobox.Popup aria-label="Fruit">
+      <Combobox.Input aria-label="Search fruit" />
+      <Combobox.List>{(name: string) => <Combobox.Item key={name} value={name}>{name}</Combobox.Item>}</Combobox.List>
+      <a href="#manage" onClick={followed}>Manage fruits</a>
+    </Combobox.Popup></Combobox.Positioner></Combobox.Portal>
+  </Combobox.Root>)
+  await waitForPopup('[role="listbox"]')
+  const agent = createAgent()
+  const link = { component: "link", label: "Manage fruits", actions: ["press"] }
+  const snapshot = agent.snapshot()
+  expect(snapshot.some(entry => entry.component === "links" && entry.more === 1)).toBe(!secret)
+  expect(await agent.query({ kind: "link" })).toMatchObject(secret ? [] : [link])
+  expect(await agent.query({ text: "Manage fruits" })).toMatchObject(secret ? [] : [link])
+  await expect(act(agent, "Manage fruits", "press")).resolves.toMatchObject({ ok: !secret })
+  expect(followed).toHaveBeenCalledTimes(secret ? 0 : 1)
 })
 
 test("keeps a secret combobox link out of its surrounding dialog's listing", async () => {

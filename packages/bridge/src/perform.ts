@@ -3,6 +3,7 @@ import { isMultipleSelect, panelOf, panelReady, setNativeValue, shown, task, unt
 import type { Dispatch } from "./dispatch"
 import { accordionAction, actionAlias, availableAlias, fromPlace, itemMatches, itemPlace } from "./find"
 import { changePopup, clickExplicit, closeOpenedPopup } from "./press"
+import type { PerformOptions } from "./drivers/driver"
 import * as msg from "./messages"
 import { compact, fold, same, wordsMatch } from "./text"
 import type { Entry } from "./scan"
@@ -182,11 +183,11 @@ function normalizeAction(entry: Entry, step: AgentStep) {
   return { action, args }
 }
 
-export async function setFlag(ctx: Dispatch, entry: Entry, action: string, args: unknown[]) {
+export async function setFlag(ctx: Dispatch, entry: Entry, action: string, args: unknown[], { originalRef }: PerformOptions = {}) {
   const toggle = action === "press"
   const requested = args[0]
   const matchesPress = (fresh: Entry) => !args.length || args.length === 1 && typeof requested === "string" &&
-    !!fresh.label && (fold(fresh.label) === fold(requested) || !fresh.secret && wordsMatch(fresh.label, requested))
+    (requested === originalRef || !!fresh.label && fold(fresh.label) === fold(requested))
   if (toggle && !matchesPress(entry)) return msg.fail(msg.noButton(entry, requested, []))
   if (!toggle && typeof requested !== "boolean") return msg.fail(msg.boolType(entry, action, requested))
   let arg = requested === true
@@ -357,7 +358,7 @@ export function expectation(entry: Entry, arg: unknown) {
   return msg.expectMismatch(entry, entry.rowText, arg)
 }
 
-export async function perform(ctx: Dispatch, entry: Entry, step: AgentStep) {
+export async function perform(ctx: Dispatch, entry: Entry, step: AgentStep, options?: PerformOptions) {
   const { action, args } = normalizeAction(entry, step)
   if (action === "expect") {
     const mismatch = expectation(entry, args[0])
@@ -366,5 +367,5 @@ export async function perform(ctx: Dispatch, entry: Entry, step: AgentStep) {
   }
   const run = entry.actions.includes(action) ? entry.driver.actions[action] : availableAlias(entry, action)
   if (!run) return msg.fail(msg.unsupported(entry, action))
-  return run(ctx, entry, action, args)
+  return run(ctx, entry, action, args, { ...options, originalRef: step.ref })
 }

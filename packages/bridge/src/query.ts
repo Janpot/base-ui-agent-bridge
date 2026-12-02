@@ -3,6 +3,7 @@ import { walk } from "./behind"
 import { describe, linkTrailer, listings, moreOf } from "./describe"
 import { Dispatch } from "./dispatch"
 import type { Ask, Attribute } from "./dispatch"
+import { shown } from "./dom"
 import type { Settling } from "./dom"
 import { find, kindMatches } from "./find"
 import * as msg from "./messages"
@@ -60,11 +61,21 @@ export async function query(scanner: Scanner, settling: Settling, { text, within
     })
     const seen = new Map<string, Set<Element>>()
     const dropped = new Set<Element>()
-    for (const { entry, path } of walked?.captures ?? []) {
+    for (const { entry: captured, path, addedButtons } of walked?.captures ?? []) {
+      let entry = captured
       const current = byRef.get(entry.ref)
-      if (current?.listed || current?.hidden || !ofKind(entry)) continue
-      if (!named(entry)) continue
-      const section = (entry.sections.length ? entry.sections : path).join(" > ")
+      if (current?.hidden || current?.listed && !addedButtons || !ofKind(entry)) continue
+      if (addedButtons) {
+        if (current?.secret) continue
+        const { marks } = scanner
+        const buttons = entry.buttons.filter(({ el }) => !el.isConnected ||
+          !marks.hidden(el) && !marks.privateText(el) &&
+          !(current?.listed && current.buttons.some(button => button.el === el) && shown(el, { seen: true })))
+        if (!buttons.length) continue
+        entry = { ...entry, buttons }
+      }
+      if (!named(entry) && !(addedButtons && text && entry.buttons.some(button => wordsMatch(button.label, text)))) continue
+      const section = (!addedButtons && entry.sections.length ? entry.sections : path).join(" > ")
       if (!text && !kind && entry.row) {
         const rows = seen.get(section) ?? new Set<Element>()
         seen.set(section, rows)

@@ -169,6 +169,52 @@ test("keeps live and revealed controls ahead of matching links under the text qu
   ])
 })
 
+test("closed queries list buttons a closed tab adds to an already listed dialog", async () => {
+  mount(<div role="dialog" aria-label="Help"><button>Close</button>
+    <Tabs.Root defaultValue="general">
+      <Tabs.List aria-label="Topics"><Tabs.Tab value="general">General</Tabs.Tab><Tabs.Tab value="more">More</Tabs.Tab></Tabs.List>
+      <Tabs.Panel value="general">Summary</Tabs.Panel>
+      <Tabs.Panel value="more"><a href="#guide">Guide</a><button type="button">Print</button></Tabs.Panel>
+    </Tabs.Root>
+  </div>)
+  const agent = createAgent()
+  const revealed = { component: "dialog", label: "Help", section: "More", offPage: true, actions: [], buttons: ["Guide", "Print"] }
+  expect(await agent.query({ closed: true })).toContainEqual(expect.objectContaining(revealed))
+  expect(await agent.query({ text: "Guide", closed: true })).toMatchObject([revealed])
+  expect(await agent.query({ kind: "link", closed: true })).toEqual([])
+  expect(agent.snapshot()).toMatchObject([{ label: "Help", buttons: ["Close"] }, { label: "Topics", value: "General" }, { component: "closed" }])
+})
+
+test("closed queries avoid repeating popup buttons when a tab stays open", async () => {
+  const root = mount(<div role="dialog" aria-label="Help">
+    <Tabs.Root defaultValue="general" onValueChange={value => {
+      if (value === "more") get(root, "#general").setAttribute("data-agent-confirm", "Stay on More")
+    }}>
+      <Tabs.List><Tabs.Tab value="general" id="general">General</Tabs.Tab><Tabs.Tab value="more">More</Tabs.Tab></Tabs.List>
+      <Tabs.Panel value="general">Summary</Tabs.Panel>
+      <Tabs.Panel value="more"><a href="#guide">Guide</a></Tabs.Panel>
+    </Tabs.Root>
+  </div>)
+  const result = await createAgent().query({ closed: true })
+  expect(result).toContainEqual(expect.objectContaining({ label: "Help", buttons: ["Guide"] }))
+  expect(result).not.toContainEqual(expect.objectContaining({ label: "Help", offPage: true }))
+})
+
+test("closed queries omit discovered buttons if their owner becomes secret during restoration", async () => {
+  const root = mount(<div role="dialog" aria-label="Help">
+    <Tabs.Root defaultValue="general" onValueChange={value => {
+      if (value === "general") get(root, "[role=dialog]").setAttribute("data-agent-secret", "")
+    }}>
+      <Tabs.List><Tabs.Tab value="general">General</Tabs.Tab><Tabs.Tab value="more">More</Tabs.Tab></Tabs.List>
+      <Tabs.Panel value="general">Summary</Tabs.Panel>
+      <Tabs.Panel value="more"><a href="#guide">Private guide</a></Tabs.Panel>
+    </Tabs.Root>
+  </div>)
+  const result = await createAgent().query({ closed: true })
+  expect(result).toContainEqual(expect.objectContaining({ label: "Help" }))
+  expect(JSON.stringify(result)).not.toContain("Private guide")
+})
+
 test.each([{}, { closed: false }, { text: "", kind: "", within: "" }])("returns a shape error for an empty search %j", async input => {
   expect(await createAgent().query(input)).toEqual({
     error: "query takes text, within, kind or closed. snapshot lists what is on the page.",

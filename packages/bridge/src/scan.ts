@@ -148,23 +148,21 @@ export class Scanner {
       for (const el of group.buttons) claimed.add(el)
     }
     pass(button)
-    const linkOwners = new Set<Element>()
-    for (const { found: { anchor, parts, popup } } of found) {
-      if (popup) linkOwners.add(popup)
-      for (const part of parts) if (part.matches("[role=listbox]")) linkOwners.add(part)
+    const secretLinkOwners = new Set<Element>()
+    for (const { found: { anchor, parts } } of found) {
       if (parts.some(el => marks.secret(el))) this.secrets.add(anchor)
       if (this.secrets.has(anchor)) {
         for (const part of parts) {
-          linkOwners.add(part)
+          secretLinkOwners.add(part)
           for (const el of elements(part, "a[href],[role=link]")) marks.protectText(el)
         }
       }
     }
     const standalone = (el: HTMLElement) => {
-      if (claimed.has(el)) return false
-      if (linkOwners.size) {
+      if (claimed.has(el) || el.closest("[role=option]")) return false
+      if (secretLinkOwners.size) {
         for (let parent = el.parentElement; parent; parent = parent.parentElement) {
-          if (linkOwners.has(parent)) return false
+          if (secretLinkOwners.has(parent)) return false
         }
       }
       return true
