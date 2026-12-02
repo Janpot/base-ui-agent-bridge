@@ -562,11 +562,23 @@ test.each([
   expect(click).not.toHaveBeenCalled()
 })
 
+test.each([
+  ["", 'target="_blank"'], ["", "download"], ['target="_top"', 'target="_self"'], ["download", ""],
+])("checks both the matched role link and its backing anchor (%s, %s)", async (anchor, link) => {
+  const root = html(`<a href="#guide" aria-label="Guide index" ${anchor}><span role="link" ${link}>Read guide</span></a>`)
+  const clicked = vi.fn((event: Event) => event.preventDefault())
+  get(root, "[role=link]").addEventListener("click", clicked)
+  await expect(createAgent().act({ steps: [{ ref: "Read guide", action: "press" }] })).resolves.toMatchObject({
+    ok: false, error: { message: '"Read guide" leaves this page. Ask the person to open it.' },
+  })
+  expect(clicked).not.toHaveBeenCalled()
+})
+
 test("refuses an inherited base target before clicking a link", async () => {
   const base = document.createElement("base")
   base.target = "_blank"
   document.head.append(base)
-  const root = html('<a href="#guide">Read guide</a> <a href="#guide" target="_self">Open guide here</a>')
+  const root = html('<a href="#guide">Read guide</a> <a href="#guide" target="_self" aria-label="Open guide here"><span role="link">Nested guide</span></a>')
   const click = vi.fn((event: Event) => event.preventDefault())
   root.addEventListener("click", click)
   const agent = createAgent()
@@ -574,7 +586,8 @@ test("refuses an inherited base target before clicking a link", async () => {
     expect(await agent.act({ steps: [{ ref: "Read guide", action: "press" }] })).toMatchObject({ ok: false })
     expect(click).not.toHaveBeenCalled()
     expect(await agent.act({ steps: [{ ref: "Open guide here", action: "press" }] })).toMatchObject({ ok: true })
-    expect(click).toHaveBeenCalledTimes(1)
+    expect(await agent.act({ steps: [{ ref: "Nested guide", action: "press" }] })).toMatchObject({ ok: true })
+    expect(click).toHaveBeenCalledTimes(2)
   } finally {
     base.remove()
   }
@@ -741,6 +754,92 @@ test("keeps an existing popup button ahead of a same-name link", async () => {
   expect(followed).not.toHaveBeenCalled()
 })
 
+test("a section-scoped link press retains the matched link", async () => {
+  const root = html('<div role="dialog" aria-label="Settings"><section aria-label="Docs"><a href="#help">Help</a></section><section aria-label="Actions"><button>Help</button></section></div>')
+  const followed = vi.fn((event: Event) => event.preventDefault())
+  const pressed = vi.fn()
+  get(root, "a").onclick = followed
+  get(root, "button").onclick = pressed
+  const result = await createAgent().act({ steps: [{ ref: "Docs > Help", action: "press" }] })
+  expect(result.ok).toBe(true)
+  expect(followed).toHaveBeenCalledOnce()
+  expect(pressed).not.toHaveBeenCalled()
+})
+
+test.each([false, true])("a button revealed inside an open dialog beats a partial link match (tab stays open: %s)", async keepOpen => {
+  const followed = vi.fn((event: { preventDefault(): void }) => event.preventDefault())
+  const pressed = vi.fn()
+  const root = mount(<div role="dialog" aria-label="Tools"><a href="#guide" onClick={followed}>Export guide</a>
+    <Tabs.Root defaultValue="general" onValueChange={value => {
+      if (keepOpen && value === "data") get(root, "#tools-general").setAttribute("data-agent-confirm", "Stay on Data")
+    }}>
+      <Tabs.List aria-label="Topics"><Tabs.Tab value="general" id="tools-general">General</Tabs.Tab><Tabs.Tab value="data">Data</Tabs.Tab></Tabs.List>
+      <Tabs.Panel value="general">Summary</Tabs.Panel>
+      <Tabs.Panel value="data"><button onClick={pressed}>Export</button></Tabs.Panel>
+    </Tabs.Root>
+  </div>)
+  const result = await createAgent().act({ steps: [{ ref: "Export", action: "press" }] })
+  expect(result.ok).toBe(true)
+  expect(pressed).toHaveBeenCalledOnce()
+  expect(followed).not.toHaveBeenCalled()
+})
+
+test.each(["present", "missing at replay", "hidden at approval"])("replays the scoped Guide link and restores on a miss (%s)", async mode => {
+  const other = vi.fn((event: { preventDefault(): void }) => event.preventDefault())
+  const followed = vi.fn((event: { preventDefault(): void }) => event.preventDefault())
+  const allow = vi.fn()
+  function Help() {
+    const [tab, setTab] = useState("general")
+    return <div role="dialog" aria-label="Help"><a href="#main" onClick={other}>Guide</a>
+      <Tabs.Root value={tab} onValueChange={setTab}>
+        <Tabs.List aria-label="Topics"><Tabs.Tab value="general">General</Tabs.Tab><Tabs.Tab value="more">More</Tabs.Tab></Tabs.List>
+        <Tabs.Panel value="general">Summary</Tabs.Panel>
+        <Tabs.Panel value="more">{mode !== "missing at replay" || allow.mock.calls.length < 2
+          ? <a href="#other" onClick={followed}>Guide</a> : "Unavailable"}</Tabs.Panel>
+      </Tabs.Root>
+    </div>
+  }
+  const root = mount(<Help />)
+  const result = await createAgent({ allow: step => {
+    allow()
+    if (mode === "hidden at approval" && step.action === "press") get(root, 'a[href="#other"]').setAttribute("data-agent-hidden", "")
+    return true
+  } }).act({ steps: [{ ref: "More > Guide", action: "press" }] })
+  const present = mode === "present"
+  expect(result.ok).toBe(present)
+  expect(get(root, '[role=tab][aria-selected=true]').textContent).toBe(present ? "More" : "General")
+  expect(followed).toHaveBeenCalledTimes(present ? 1 : 0)
+  expect(other).not.toHaveBeenCalled()
+})
+
+test("refuses a matched scoped link removed while waiting for approval", async () => {
+  const root = html('<div role="dialog" aria-label="Settings"><section aria-label="Docs"><a href="#help">Help</a></section><button>Help</button></div>')
+  const pressed = vi.fn()
+  get(root, "button").onclick = pressed
+  const allow = () => {
+    const link = root.querySelector("a")
+    link?.replaceWith(link.cloneNode(true))
+    return true
+  }
+  const result = await createAgent({ allow }).act({ steps: [{ ref: "Docs > Help", action: "press" }] })
+  expect(result.ok).toBe(false)
+  expect(pressed).not.toHaveBeenCalled()
+})
+
+test("refuses a standalone link that becomes a button while waiting for approval", async () => {
+  const root = html('<a href="#help">Help</a>')
+  const link = get(root, "a")
+  const clicked = vi.fn((event: Event) => event.preventDefault())
+  link.onclick = clicked
+  const allow = () => {
+    link.setAttribute("role", "button")
+    return true
+  }
+  const result = await createAgent({ allow }).act({ steps: [{ ref: "Help", action: "press" }] })
+  expect(result.ok).toBe(false)
+  expect(clicked).not.toHaveBeenCalled()
+})
+
 test("presses a link named exactly ahead of a popup button that only contains the words", async () => {
   const root = html('<div role="dialog" aria-label="Help"><button>Read guide</button> <a href="#guide">Guide</a></div>')
   const pressed = vi.fn()
@@ -850,7 +949,9 @@ test("guards the link trigger while opening a NavigationMenu to press a content 
   </NavigationMenu.Root>)
   const { result, cancelled } = await leaving(() =>
     createAgent().act({ steps: [{ ref: "Site navigation", action: "press", args: ["Pricing"] }] }))
-  expect(result).toMatchObject({ ok: false, error: { message: '"Rankings" leaves this page. Ask the person to open it.' } })
+  expect(result).toMatchObject({
+    ok: false, error: { message: '"Rankings" leaves this page. Ask the person to open it. Part of this step already ran and was left in place.' },
+  })
   expect(cancelled).toEqual([true])
 })
 
@@ -859,12 +960,60 @@ test.each([
   { ref: "Account", action: "setOpen", args: [true] },
   { ref: "Account > Sign out", action: "press" },
 ])("guards a popup trigger rendered as a link for $action on $ref", async step => {
+  const signedOut = vi.fn()
   mount(<Menu.Root><Menu.Trigger nativeButton={false} render={<a href="/bridge-link-canary" />}>Account</Menu.Trigger>
-    <Menu.Portal><Menu.Positioner><Menu.Popup><Menu.Item>Sign out</Menu.Item></Menu.Popup></Menu.Positioner></Menu.Portal>
+    <Menu.Portal><Menu.Positioner><Menu.Popup><Menu.Item onClick={signedOut}>Sign out</Menu.Item></Menu.Popup></Menu.Positioner></Menu.Portal>
   </Menu.Root>)
   const { result, cancelled } = await leaving(() => createAgent().act({ steps: [step] }))
-  expect(result).toMatchObject({ ok: false, error: { message: '"Account" leaves this page. Ask the person to open it.' } })
+  const partial = step.action === "press" ? " Part of this step already ran and was left in place." : ""
+  expect(result).toMatchObject({ ok: false, steps: [], error: { message: '"Account" leaves this page. Ask the person to open it.' + partial } })
   expect(cancelled).toEqual([true])
+  expect(signedOut).not.toHaveBeenCalled()
+})
+
+test("stops a menu item press after the opener's navigation is cancelled", async () => {
+  const root = html('<a role="button" href="#account" aria-haspopup="menu" aria-expanded="false" aria-controls="account">Account</a><div role="menu" id="account" hidden><button role="menuitem">Archive</button></div>')
+  const archive = vi.fn()
+  const opener = get(root, "a")
+  const menu = get(root, "[role=menu]")
+  opener.onclick = event => {
+    event.preventDefault()
+    opener.setAttribute("aria-expanded", "true")
+    menu.hidden = false
+    location.assign("/bridge-link-canary")
+  }
+  get(menu, "button").onclick = archive
+  const { result, cancelled } = await leaving(() =>
+    createAgent().act({ steps: [{ ref: "Account", action: "press", args: ["Archive"] }] }))
+  expect(cancelled).toEqual([true])
+  expect(archive).not.toHaveBeenCalled()
+  expect(menu.hidden).toBe(false)
+  expect(result).toMatchObject({
+    ok: false, steps: [], error: { message: '"Account" leaves this page. Ask the person to open it. Part of this step already ran and was left in place.' },
+  })
+})
+
+test("stops an accordion list write after the first item's navigation is cancelled", async () => {
+  const second = vi.fn()
+  mount(<Accordion.Root multiple aria-label="Settings">
+    <Accordion.Item value="first">
+      <Accordion.Header><a href="/bridge-link-canary"><Accordion.Trigger>First</Accordion.Trigger></a></Accordion.Header>
+      <Accordion.Panel>First panel</Accordion.Panel>
+    </Accordion.Item>
+    <Accordion.Item value="second">
+      <Accordion.Header><Accordion.Trigger onClick={second}>Second</Accordion.Trigger></Accordion.Header>
+      <Accordion.Panel>Second panel</Accordion.Panel>
+    </Accordion.Item>
+  </Accordion.Root>)
+  const agent = createAgent()
+  const { result, cancelled } = await leaving(() =>
+    agent.act({ steps: [{ ref: "Settings", action: "setValue", args: [["First", "Second"]] }] }))
+  expect(cancelled).toEqual([true])
+  expect(second).not.toHaveBeenCalled()
+  expect(agent.snapshot()[0].value).toEqual(["First"])
+  expect(result).toMatchObject({
+    ok: false, steps: [], error: { message: '"First" leaves this page. Ask the person to open it. Part of this step already ran and was left in place.' },
+  })
 })
 
 test("guards a link used as a Select option", async () => {
@@ -876,7 +1025,9 @@ test("guards a link used as a Select option", async () => {
   </Select.Root>)
   const { result, cancelled } = await leaving(() =>
     createAgent().act({ steps: [{ ref: "Fruit", action: "setValue", args: ["Pear"] }] }))
-  expect(result).toMatchObject({ ok: false, error: { message: '"Pear" leaves this page. Ask the person to open it.' } })
+  expect(result).toMatchObject({
+    ok: false, error: { message: '"Pear" leaves this page. Ask the person to open it. Part of this step already ran and was left in place.' },
+  })
   expect(cancelled).toEqual([true])
 })
 
@@ -919,6 +1070,34 @@ test("reuses and removes the guard when opening two linked accordion items", asy
     add.mockRestore()
     remove.mockRestore()
   }
+})
+
+test("reports delayed navigation at step level after two guarded clicks", async () => {
+  let secondClicked = () => {}
+  const secondClick = new Promise<void>(resolve => { secondClicked = resolve })
+  mount(<Accordion.Root multiple aria-label="Settings">
+    <Accordion.Item value="first">
+      <Accordion.Header><a href="#first"><Accordion.Trigger onClick={async event => {
+        event.preventDefault()
+        await secondClick
+        location.assign("/bridge-link-canary")
+      }}>First</Accordion.Trigger></a></Accordion.Header>
+      <Accordion.Panel>First panel</Accordion.Panel>
+    </Accordion.Item>
+    <Accordion.Item value="second">
+      <Accordion.Header><a href="#second"><Accordion.Trigger onClick={event => {
+        event.preventDefault()
+        secondClicked()
+      }}>Second</Accordion.Trigger></a></Accordion.Header>
+      <Accordion.Panel>Second panel</Accordion.Panel>
+    </Accordion.Item>
+  </Accordion.Root>)
+  const { result, cancelled } = await leaving(() =>
+    createAgent().act({ steps: [{ ref: "Settings", action: "setValue", args: [["First", "Second"]] }] }))
+  expect(cancelled).toEqual([true])
+  expect(result).toMatchObject({ ok: false, steps: [], error: {
+    message: "This step tried to leave the page. Ask the person to open the destination. Part of this step already ran and was left in place.",
+  } })
 })
 
 test.each(["/bridge-link-canary", "#billing"])("walks a link-backed tab only for a same-document fragment (%s)", async href => {

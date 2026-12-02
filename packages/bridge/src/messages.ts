@@ -120,6 +120,9 @@ export const noButton = (entry: Entry, arg: unknown, buttons: string[]) =>
 export const pressed = (ref: string, label: string, opened: boolean, closed: boolean) =>
   `Pressed "${label}"${opened ? `, after opening ${ref}` : ""}.${closed ? ` ${ref} is closed now.` : ""}` // 3311–3349
 export const leavesPage = (entry: Entry, label: string) => `"${privateArg(entry, label)}" leaves this page. Ask the person to open it.`
+export const numberDisplay = (entry: Entry) => `The visible value in ${nameOf(entry)} didn't show the requested number.`
+export const stepLeavesPage = "This step tried to leave the page. Ask the person to open the destination."
+export const partialNavigation = " Part of this step already ran and was left in place."
 export const cancelled = (ref: string, action: string) => `${action} on ${ref} was cancelled.` // 3442
 export const changing = (ref: string) => `${ref} kept changing while it was being approved.` // 3071
 export const needsPerson = (step: AgentAction, what: string) => `Needs a person: "${step.confirm}". Ask them to ${what} themselves.` // 2433

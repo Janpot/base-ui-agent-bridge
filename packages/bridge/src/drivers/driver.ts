@@ -23,7 +23,8 @@ export interface Item {
   disabled: boolean
 }
 
-export type Perform = (ctx: Dispatch, entry: Entry, action: string, args: unknown[], options?: { scoped?: AgentStep }) =>
+export type PerformOptions = { scoped?: AgentStep; originalRef?: string; matched?: HTMLElement; restoreLookup?: () => Promise<void> }
+export type Perform = (ctx: Dispatch, entry: Entry, action: string, args: unknown[], options?: PerformOptions) =>
   Promise<string | (() => string) | void>
 
 export interface ItemPanels {

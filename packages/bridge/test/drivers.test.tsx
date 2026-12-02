@@ -84,6 +84,18 @@ test("pressing a collapsible with its own label toggles it", async () => {
   expect(toggled.mock.calls.map(([open]) => open)).toEqual([true, false])
 })
 
+test("refuses partial press text on an open collapsible", async () => {
+  const toggled = vi.fn(), pressed = vi.fn()
+  mount(<Collapsible.Root defaultOpen onOpenChange={toggled}>
+    <Collapsible.Trigger>Advanced settings</Collapsible.Trigger>
+    <Collapsible.Panel><button onClick={pressed}>Settings</button></Collapsible.Panel>
+  </Collapsible.Root>)
+  const result = await act("Advanced settings", "press", "Settings")
+  expect(result.error?.message).toContain('No button "Settings"')
+  expect(toggled).not.toHaveBeenCalled()
+  expect(pressed).not.toHaveBeenCalled()
+})
+
 test("reads and changes Base UI checkbox, switch, radio, tabs, accordion and collapsible", async () => {
   const calls = vi.fn(capture)
   mount(<>

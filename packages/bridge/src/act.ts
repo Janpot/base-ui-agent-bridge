@@ -23,7 +23,7 @@ async function leftPage(ctx: Dispatch) {
   const guard = ctx.linkNavigation
   if (!guard) return
   await (guard.window ??= afterPress().then(() => ctx.settling.quiet()))
-  if (guard.cancelled()) return guard.message
+  if (guard.cancelled()) return guard.message + (guard.partial || ctx.explicitDispatches > 1 ? msg.partialNavigation : "")
 }
 const keys = ["value", "checked", "open", "row"] as const
 const indexed = (entries: Entry[]) => new Map(entries.map(entry => [entry.ref, entry]))
@@ -35,7 +35,9 @@ function capture(entries: Entry[], map: Map<string, Entry>) {
 }
 
 async function resolveTarget(ctx: Dispatch, step: AgentStep, prior: Map<string, Entry>,
-  firstFound: Map<string, Entry>, visited: Map<string, Entry>) {
+  firstFound: Map<string, Entry>, visited: Map<string, Entry>): Promise<{
+    entry: Entry; step: AgentStep; button?: string; el?: HTMLElement; restoreLookup?: () => Promise<void>; skipped?: string
+  }> {
   await ctx.settling.quiet()
   const action = actionAlias(step.action)
   const text = typeof step.args?.[0] === "string" ? step.args[0] : undefined
@@ -83,7 +85,8 @@ async function resolveTarget(ctx: Dispatch, step: AgentStep, prior: Map<string, 
     return (unmatchedAlias ? undefined : current) ?? find(ctx.scanner.scan(), step.ref, action, { text, near: true }) ?? current
   })
   if (looked.entry) {
-    return { entry: looked.entry, button: looked.button, step, skipped: msg.walkSkipNote(looked.skips) }
+    const { entry, button, el, restoreLookup, skips } = looked
+    return { entry, button, el, restoreLookup, step, skipped: msg.walkSkipNote(skips) }
   }
 
   const message = scope ? msg.missingIn(scope.name, scope.place) :
@@ -152,8 +155,9 @@ export async function act(scanner: Scanner, settling: Settling, input: ActInput,
       target = resolved.entry
       skipped = resolved.skipped ?? ""
       const performed = resolved.button
-        ? await target.driver.actions.press(ctx, target, "press", [resolved.button], { scoped: resolved.step })
-        : await perform(ctx, target, resolved.step)
+        ? await target.driver.actions.press(ctx, target, "press", [resolved.button],
+          { scoped: resolved.step, matched: resolved.el, restoreLookup: resolved.restoreLookup })
+        : await perform(ctx, target, resolved.step, { restoreLookup: resolved.restoreLookup })
       // Verify again after a settle even if the driver already settled before its initial read.
       if (ctx.postcondition) {
         settling.touch()

@@ -61,8 +61,9 @@ type Verification = {
 
 export class Dispatch {
   dispatched = false
+  explicitDispatches = 0
   pressed = false
-  linkNavigation?: { cancelled(): boolean; dispose(): void; message: string; window?: Promise<void> }
+  linkNavigation?: { cancelled(): boolean; dispose(): void; message: string; partial?: boolean; window?: Promise<void> }
   postcondition?: () => void | Promise<void>
   writtenValue?: WrittenValue
   settledBeforeVerification = false
@@ -135,6 +136,10 @@ export class Dispatch {
     let changes = 0
     let rechecking = false
     for (;;) {
+      if (this.linkNavigation?.cancelled()) {
+        this.linkNavigation.partial = true
+        return failOrSkip(this.linkNavigation.message)
+      }
       if (this.signal?.aborted && !preapproved) msg.fail(msg.cancelled(ref, action))
       if (mode === "explicit" && !this.pressed && !this.settledBeforeVerification) {
         this.checkEarlier?.(this.scanner.scan(), this.dispatched ? ref : undefined)
@@ -207,6 +212,7 @@ export class Dispatch {
       }
       this.attribute(step, () => op.run(op.target))
       this.dispatched = true
+      if (mode === "explicit") this.explicitDispatches++
       return "done"
     }
   }
