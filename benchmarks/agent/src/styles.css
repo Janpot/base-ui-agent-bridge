@@ -155,3 +155,69 @@ input,
   background: #111;
   text-align: center;
 }
+.label {
+  font-weight: 600;
+}
+.hint {
+  color: #555;
+  font-size: 13px;
+}
+.link {
+  font: inherit;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #1a4fd6;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.radio,
+.checkbox {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid #555;
+  background: #fff;
+  box-sizing: border-box;
+}
+.radio {
+  border-radius: 50%;
+}
+.checkbox {
+  border-radius: 3px;
+  font-size: 12px;
+  line-height: 1;
+}
+.radio-indicator {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #111;
+}
+.table {
+  border-collapse: collapse;
+}
+.table th,
+.table td {
+  padding: 4px 8px;
+  text-align: start;
+  border-bottom: 1px solid #eee;
+}
+.layout {
+  display: flex;
+  gap: 24px;
+}
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nav a[aria-current="page"] {
+  font-weight: 600;
+}
