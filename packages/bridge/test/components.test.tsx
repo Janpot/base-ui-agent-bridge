@@ -1,3 +1,4 @@
+import { Accordion } from "@base-ui/react/accordion"
 import { Autocomplete } from "@base-ui/react/autocomplete"
 import { Combobox } from "@base-ui/react/combobox"
 import { NumberField } from "@base-ui/react/number-field"
@@ -341,53 +342,80 @@ test("lists Menubar triggers as menus and presses a command", async () => {
   expect(opened.mock.calls.map(([state]) => state)).toEqual([true, false, true, false])
 })
 
-test("lists a NavigationMenu and opens a closed item to press its link", async () => {
+test("lists a NavigationMenu and explicitly opens an item to press its link in one call", async () => {
   const changed = vi.fn()
   mount(components.navigationMenu(changed))
   const agent = createAgent()
   const items = [item("Documentation"), item("Products")]
   const entry = { ref: "c1", component: "navigation-menu", label: "Site navigation", value: null, open: false,
     items, actions: ["setValue", "close", "press", "setOpen"] }
-  expect(agent.snapshot()).toEqual([entry, outline("Documentation", "Products")])
+  expect(agent.snapshot()).toEqual([entry])
   await expect(act(agent, "Site navigation", "setValue", "Documentation")).resolves.toMatchObject({ ok: true })
   await waitForPopup("#nav-content")
   expect(agent.snapshot()).toEqual([
     { ...entry, value: "Documentation", open: true, buttons: ["API reference"] },
-    input("Search docs", "", "c2"), outline("Products"),
+    input("Search docs", "", "c2"),
   ])
   await expect(act(agent, "Site navigation", "close")).resolves.toMatchObject({ ok: true })
   await waitForClose("#nav-content")
   changed.mockClear()
   const before = location.href
   try {
-    await expect(act(agent, "API reference", "press")).resolves.toMatchObject({ ok: true })
+    await expect(act(agent, "API reference", "press")).resolves.toMatchObject({
+      ok: false,
+      error: { message: expect.stringContaining("It may be behind one of these, which a step can open first: Site navigation (c1): Documentation, Products.") },
+    })
+    expect(changed).not.toHaveBeenCalled()
+    expect(location.href).toBe(before)
+    await expect(agent.act({ steps: [
+      { ref: "Documentation", action: "press" },
+      { ref: "API reference", action: "press" },
+    ] })).resolves.toMatchObject({ ok: true, steps: [{ step: 0 }, { step: 1 }] })
     expect(location.hash).toBe("#reference")
-    expect(changed.mock.calls.map(([value]) => value)).toEqual(["docs", null, "products", null, "docs"])
+    expect(changed.mock.calls.map(([value]) => value)).toEqual(["docs"])
     expect(live("#nav-content")).toBeDefined()
   } finally {
     history.replaceState(null, "", before)
   }
 })
 
-test("restores a NavigationMenu on a miss and preserves edited input when skipping another item", async () => {
+test("leaves a closed NavigationMenu untouched after a miss or closed query", async () => {
   const changed = vi.fn()
   mount(components.navigationMenu(changed))
   const agent = createAgent()
-  await expect(act(agent, "Missing section", "press")).resolves.toMatchObject({ ok: false })
-  expect(changed.mock.calls.map(([value]) => value)).toEqual(["docs", null, "products", null])
+  await expect(act(agent, "Missing section", "setChecked", true)).resolves.toMatchObject({ ok: false })
+  expect(agent.snapshot()[0]).toMatchObject({ component: "navigation-menu", value: null, open: false })
+  expect(changed).not.toHaveBeenCalled()
+  await expect(agent.query({ kind: "link", closed: true })).resolves.toEqual([])
+  expect(agent.snapshot()[0]).toMatchObject({ component: "navigation-menu", value: null, open: false })
+  expect(changed).not.toHaveBeenCalled()
+
+  mount(<Accordion.Root><Accordion.Item>
+    <Accordion.Header><Accordion.Trigger>Support</Accordion.Trigger></Accordion.Header>
+    <Accordion.Panel><button>Contact us</button></Accordion.Panel>
+  </Accordion.Item></Accordion.Root>)
+  const result = await act(agent, "API reference", "press")
+  expect(result.ok).toBe(false)
+  expect(result.error?.message).toContain("Site navigation (c1): Documentation, Products.")
+  expect(result.error?.message).toContain("Behind what is closed: Support: Contact us.")
+  expect(changed).not.toHaveBeenCalled()
+})
+
+test("keeps the open NavigationMenu item and its edited input during lookup", async () => {
+  const changed = vi.fn()
+  mount(components.navigationMenu(changed))
+  const agent = createAgent()
   await expect(act(agent, "Documentation", "press")).resolves.toMatchObject({ ok: true })
   await waitForPopup("#nav-content")
   changed.mockClear()
-  const links = await agent.query({ kind: "link", closed: true })
-  expect({ links, changes: changed.mock.calls.map(([value]) => value) }).toEqual({
-    links: [], changes: ["products", null, "docs"],
-  })
+  await expect(agent.query({ kind: "link", closed: true })).resolves.toEqual([])
+  expect(changed).not.toHaveBeenCalled()
   const field = get(document, "#nav-content input") as HTMLInputElement
   field.value = "draft"
-  changed.mockClear()
   await expect(act(agent, "Product guide", "press")).resolves.toMatchObject({
-    ok: false, error: { message: expect.stringContaining("Documentation has unsaved input") },
+    ok: false, error: { message: expect.stringContaining("Site navigation (c1): Products.") },
   })
+  expect(agent.snapshot()[0]).toMatchObject({ value: "Documentation", open: true, buttons: ["API reference"] })
   expect(field.value).toBe("draft")
   expect(changed).not.toHaveBeenCalled()
 })
@@ -398,8 +426,9 @@ test("keeps a NavigationMenu closed while another popup is open", async () => {
   html('<div role="menu" aria-label="Open actions"><button role="menuitem">Done</button></div>')
   const agent = createAgent()
   await expect(act(agent, "API reference", "press")).resolves.toMatchObject({
-    ok: false, error: { message: expect.stringContaining("Not searched while Open actions is open: Documentation") },
+    ok: false, error: { message: expect.stringContaining("Site navigation (c1): Documentation, Products.") },
   })
+  expect(agent.snapshot()[0]).toMatchObject({ component: "navigation-menu", open: false })
   expect(changed).not.toHaveBeenCalled()
 })
 
