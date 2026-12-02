@@ -24,6 +24,9 @@ const frameworks = {
     { screen: "react-base-ui-roles", tools: "aria-batch-survey", library: "Base UI roles" },
     { screen: "react-base-ui-roles", tools: "aria-batch-survey-deep", library: "Base UI roles" },
     { screen: "react-base-ui-roles", tools: "aria-batch-survey-focus", library: "Base UI roles" },
+    // The original screen whose dialog says Continue instead of Remove.
+    { screen: "react-base-ui-continue", tools: "agent", library: "Base UI continue", bridge: "base-ui" },
+    { screen: "react-base-ui-continue", tools: "aria-batch-survey-focus", library: "Base UI continue" },
   ],
 }
 

@@ -141,6 +141,19 @@ try {
       }
       assert.match(snapshot, /Project name/, label)
       const roles = arm.screen === "react-base-ui-roles"
+      const continued = arm.screen === "react-base-ui-continue"
+      if (continued && arm.bridge === "base-ui") {
+        // Informational: what the bridge does with its usual call here.
+        const result = JSON.parse(await call(screen.port, "act", [JSON.stringify(golden)]))
+        console.log(`  bridge's usual call on the continue screen: ok=${result.ok}`, JSON.stringify(result.error ?? "").slice(0, 300))
+      }
+      if (continued && arm.tools.startsWith("aria-batch-")) {
+        const steps = ariaBatchPlanSteps.map((step) =>
+          step.target === "dialog > Remove" ? { ...step, target: "dialog > Continue" } : step
+        )
+        const result = await call(screen.port, "batch", [JSON.stringify({ steps })])
+        assert.match(result, /All 8 steps done/, `${label}:\n${result}`)
+      }
       if (roles && arm.bridge === "base-ui") {
         // Informational: what the bridge does with its usual call here.
         const result = JSON.parse(await call(screen.port, "act", [JSON.stringify(golden)]))
@@ -180,7 +193,7 @@ try {
         const result = await call(screen.port, "batch", [JSON.stringify({ steps: rolesPlanSteps })])
         assert.match(result, /All 8 steps done/, `${label}:\n${result}`)
       }
-      if (arm.bridge === "base-ui" && !roles) {
+      if (arm.bridge === "base-ui" && !roles && !continued) {
         assert.ok(
           JSON.parse(snapshot).some(({ component, label }) => component === "input" && label === "Project name"),
           "The Base UI agent bridge must identify the native Project name field.",
@@ -222,7 +235,7 @@ try {
         assert.match(stopped, /2\. click menuitem "Not on the page": failed/, stopped)
         assert.match(stopped, /Steps 3 to 3 were not run\.[\s\S]*The page now:[\s\S]*Project name/, stopped)
       }
-      if (ariaBatch && !roles) {
+      if (ariaBatch && !roles && !continued) {
         const steps = {
           "aria-batch": ariaBatchSteps,
           "aria-batch-reveal": ariaBatchRevealSteps,
@@ -239,7 +252,7 @@ try {
       }
       const done = await call(screen.port, "done")
       assert.equal(done, "Done.", label)
-      if ((arm.bridge === "base-ui" && !roles) || playwrightMcp || ariaBatch) {
+      if ((arm.bridge === "base-ui" && !roles && !continued) || playwrightMcp || ariaBatch) {
         assert.equal(screen.stats.saved.length, 1, label)
         assert.ok(isCorrect(screen.stats.saved), label)
       }

@@ -71,6 +71,8 @@ async function operate(arm, round, app) {
     tools: arm.tools,
     ...measureRun({ stats: screen.stats, started, result }),
     correct: screen.stats.done && isCorrect(screen.stats.saved),
+    // What an incorrect run saved, so a failure can be explained afterwards.
+    ...(!(screen.stats.done && isCorrect(screen.stats.saved)) && { saved: screen.stats.saved }),
     message: result.result ?? "",
     ...(result.modelUsage != null && { modelIds: Object.keys(result.modelUsage) }),
   }
