@@ -53,19 +53,43 @@ async function selectValue(ctx: Dispatch, entry: Entry, args: unknown[]) {
     await quiet()
     const read = () => live(ctx, entry, true)
     const after = read()
-    if (after?.state.open) {
-      await verify(ctx, entry, action, false, true, () => read()?.items?.find(each => each.el === option.el)?.selected)
+    const matchesDisplay = (value: unknown) => typeof value === "string" && fold(value) === fold(option.label)
+    const alreadyMatched = matchesDisplay(display)
+    if (!after?.state.open && !alreadyMatched && matchesDisplay(after?.state.value)) {
+      ctx.postcondition = await verify(ctx, entry, action, display, option.label, () => read()?.state.value,
+        false, undefined, matchesDisplay)
       return
     }
-    if (fold(String(after?.state.value)) === fold(option.label)) return
     // A standard-looking display that stays unchanged is indistinguishable from a veto.
     const unchanged = selected && fold(selected.label) === fold(String(display)) && same(display, after?.state.value)
-    if (!unchanged && after?.found.anchor === current.found.anchor) {
-      opened = await changePopup(ctx, entry, action, args, true)
-      const reopened = live(ctx, entry)
-      if (reopened?.items?.some(each => each.selected && fold(each.label) === fold(option.label))) return
+    if (after && (after.state.open || (!unchanged && (alreadyMatched || after.found.anchor === current.found.anchor)))) {
+      if (!after.state.open) opened = await changePopup(ctx, after, action, args, true)
+      const optionState = () => {
+        const items = read()?.items
+        const original = items?.find(each => each.el === option.el)
+        if (original) return original.selected
+        const matches = items?.filter(each => each.value === option.value && each.label === option.label)
+        return matches?.length === 1 ? matches[0].selected : undefined
+      }
+      const check = await verify(ctx, after, action, false, true, optionState)
+      // Keep the list available for the settled read, then clean up openings made by this step.
+      let verificationPopup = opened
+      opened = undefined
+      ctx.postcondition = async () => {
+        try {
+          const now = read()
+          if (now?.state.open === false && !now.secret) {
+            verificationPopup = await changePopup(ctx, now, action, args, true)
+          }
+          check()
+        } finally {
+          if (verificationPopup) await changePopup(ctx, verificationPopup, action, args, false, "cleanup")
+        }
+      }
+      return
     }
-    await verify(ctx, entry, action, display, option.label, () => read()?.state.value)
+    if (alreadyMatched) msg.fail(msg.noTake(entry, action, after?.state.value))
+    ctx.postcondition = await verify(ctx, entry, action, display, option.label, () => read()?.state.value)
   } finally {
     if (opened) await changePopup(ctx, opened, action, args, false, "cleanup")
   }
@@ -127,7 +151,7 @@ async function setFlag(ctx: Dispatch, entry: Entry, action: "setOpen" | "setChec
   })
   if (status !== "done") return
   if (key === "open") await quiet()
-  await verify(ctx, entry, action, entry.state[key], arg, check, false, key === "open" ? () => {
+  ctx.postcondition = await verify(ctx, entry, action, entry.state[key], arg, check, false, key === "open" ? () => {
     const fresh = live(ctx, entry, true)
     return !fresh || panelReady(fresh.found.anchor, arg, oldPanel)
   } : undefined)
@@ -137,12 +161,18 @@ async function setText(ctx: Dispatch, entry: Entry, action: string, args: unknow
   const arg = args[0]
   if (action !== "clear" && typeof arg !== "string" && typeof arg !== "number") return msg.fail(msg.textType(entry, arg))
   const value = action === "clear" ? "" : String(arg)
+  let secret = entry.secret
   const status = await ctx.run(entry, action, args, fresh => {
     const field = fresh.found.anchor as HTMLInputElement | HTMLTextAreaElement
     if (field.maxLength >= 0 && value.length > field.maxLength) msg.fail(msg.maxLength(fresh, field.maxLength, value.length))
-    return { target: field, satisfied: !fresh.secret && field.value === value, run: el => setNativeValue(el, value) }
+    return { target: field, satisfied: !fresh.secret && field.value === value, run(el) {
+      secret ||= fresh.secret
+      setNativeValue(el, value)
+    } }
   })
-  if (status === "done" && !entry.secret) await verify(ctx, entry, action, entry.state.value, value, () => live(ctx, entry)?.state.value)
+  if (status === "done" && !secret) {
+    ctx.postcondition = await verify(ctx, entry, action, entry.state.value, value, () => live(ctx, entry)?.state.value)
+  }
 }
 
 async function setItem(ctx: Dispatch, entry: Entry, action: string, args: unknown[]) {
@@ -182,9 +212,7 @@ async function setItem(ctx: Dispatch, entry: Entry, action: string, args: unknow
   })
   if (status !== "done") return
   if (isHolder) await quiet()
-  let took = false
-  await until(() => {
-    if (ctx.signal?.aborted) return true
+  const check = () => {
     const current = live(ctx, entry, followRemount)
     let member = current?.items?.find(each => each.el === item.el)
     if (!member && followRemount && !item.el.isConnected) {
@@ -194,17 +222,24 @@ async function setItem(ctx: Dispatch, entry: Entry, action: string, args: unknow
           ? each.el.value === previous.value : each.value === item.value))
       if (matches?.length === 1) member = matches[0]
     }
-    took = !!member && (entry.driver === accordion
-      ? member.el.getAttribute("aria-expanded") === String(want) : member.selected === want)
-    return took && !!member && (!isHolder || panelReady(member.el, want, priorPanel))
+    return member && (entry.driver === accordion
+      ? member.el.getAttribute("aria-expanded") === String(want) : member.selected === want) ? member.el : undefined
+  }
+  const took = await until(() => {
+    if (ctx.signal?.aborted) return true
+    const member = check()
+    return !!member && (!isHolder || panelReady(member, want, priorPanel))
   })
   if (ctx.signal?.aborted) msg.fail(msg.cancelled(entry.ref, action))
-  if (!took) {
+  const verifyMember = () => {
+    if (check()) return
     const current = live(ctx, entry, followRemount)
     const now = current?.state.value
     const subject = current?.secret ? current : entry
     msg.fail(same(entry.state.value, now) ? msg.noTake(subject, action, now) : msg.wrongTake(subject, action, now, arg))
   }
+  if (!took) verifyMember()
+  ctx.postcondition = verifyMember
 }
 
 
@@ -214,10 +249,13 @@ export async function perform(ctx: Dispatch, entry: Entry, step: AgentStep) {
   if (action === "expect") {
     if (entry.secret) return msg.fail(msg.forbiddenCheck(entry))
     const held = entry.state.checked ?? entry.state.value
-    const label = entry.items?.find(each => each.selected)?.label
-    if ((held !== undefined && sameValue(held, arg)) || (label !== undefined && sameValue(label, arg)) ||
-      (typeof arg === "string" && wordsMatch(`${entry.label ?? ""} ${entry.rowText ?? ""}`, arg))) return
-    return msg.fail(msg.expectMismatch(entry, entry.rowText ?? held, arg))
+    if (held !== undefined) {
+      const label = entry.items?.find(each => each.selected)?.label
+      if (sameValue(held, arg) || (label !== undefined && sameValue(label, arg))) return
+      return msg.fail(msg.expectMismatch(entry, held, arg))
+    }
+    if (typeof arg === "string" && wordsMatch(`${entry.label ?? ""} ${entry.rowText ?? ""}`, arg)) return
+    return msg.fail(msg.expectMismatch(entry, entry.rowText, arg))
   }
   if (!entry.actions.includes(action)) return msg.fail(msg.unsupported(entry, action))
   if (action === "press") return press(ctx, entry, args)
