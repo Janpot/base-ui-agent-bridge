@@ -6,7 +6,8 @@ import { popupSelector } from "./drivers/button"
 import { matchPress } from "./find"
 import * as msg from "./messages"
 import type { Entry } from "./scan"
-import { same } from "./text"
+import { fold, same } from "./text"
+import type { AgentStep } from "./types"
 
 const groupOf = (item: HTMLElement, popup?: HTMLElement) => {
   const group = item.closest('[role=group]')
@@ -68,41 +69,58 @@ export async function changePopup(ctx: Dispatch, entry: Entry, action: string, a
   return opened
 }
 
-export async function press(ctx: Dispatch, entry: Entry, args: unknown[]) {
+export async function press(ctx: Dispatch, entry: Entry, args: unknown[], scoped?: AgentStep) {
   let opened: Entry | undefined
   const what = args.length && !entry.secret ? `press "${String(args[0])}"` : "make this change"
   try {
     let current = entry
-    let matching = matchPress(current, args[0])
-    const opensPopup = entry.found.kind === "menu" || entry.found.kind === "dialog"
+    const match = (fresh: Entry) => matchPress(fresh, args[0], !!scoped)
+    let matching = match(current)
+    const opensPopup = scoped || entry.found.kind === "menu" || entry.found.kind === "dialog"
     if (!matching.match && args.length && !entry.state.open && entry.found.trigger && opensPopup) {
       opened = await changePopup(ctx, entry, "press", args, true, "explicit", what)
     }
     for (let tries = 0; tries < 60 && !matching.match && (opened || performance.now() < ctx.deadline); tries++) {
       current = live(ctx, entry) ?? msg.fail(msg.unavailable(entry.ref))
-      matching = matchPress(current, args[0])
+      matching = match(current)
       if (!matching.match) await frames()
     }
-    let button = matching.match ?? msg.fail(msg.noButton(current, args[0], matching.buttons.map(each => each.label)))
+    const missing = (fresh: Entry, arg: unknown, buttons: Entry["buttons"]) =>
+      scoped?.action === "setValue" ? msg.noItem(fresh, arg, buttons) : msg.noButton(fresh, arg, buttons.map(each => each.label))
+    let button = matching.match ?? msg.fail(missing(current, args[0], matching.buttons))
     let wasChecked = false
     let role: string | null = null
     let group: Element | null = null
     let groupIndex = -1
     let groupName = ""
     let itemIndex = -1
+    let buttonArgs = args
+    const asked = scoped?.args?.[0]
+    const checked = scoped?.action === "setChecked" && typeof asked === "boolean" ? asked : undefined
     const status = await ctx.run(entry, "press", args, fresh => {
-      const item = matchPress(fresh, args[0]).match
+      const { match: item, buttons } = match(fresh)
       if (!item) return
+      if (scoped?.action === "setValue" && asked !== undefined && (typeof asked !== "string" || fold(asked) !== fold(item.label))) {
+        msg.fail(msg.noItem(fresh, asked, buttons))
+      }
       const chosen = item.el
+      const radio = chosen.matches("[role=menuitemradio]")
+      const checkbox = chosen.matches("[role=menuitemcheckbox]")
+      if (scoped && (scoped.action === "setValue" && !radio ||
+          scoped.action === "setChecked" && !(checkbox || (radio && checked === true)))) {
+        msg.fail(msg.unsupported(fresh, scoped.action))
+      }
       const popup = fresh.found.popup
       const chosenGroup = groupOf(chosen, popup)
-      const displaced = chosen.matches('[role=menuitemradio]') ? fresh.allButtons.filter(el =>
+      const displaced = radio ? fresh.allButtons.filter(el =>
         el !== chosen && groupOf(el, popup) === chosenGroup &&
         el.matches('[role=menuitemradio][aria-checked=true]')) : []
+      const actual = scoped ? [item.label] : args
       return {
-        target: chosen, chosen: [chosen], displaced,
+        target: chosen, args: actual, chosen: [chosen], displaced,
         run(el) {
           button = item
+          buttonArgs = actual
           wasChecked = aria(el, "aria-checked")
           role = el.getAttribute("role")
           if (popup && (role === "menuitemradio" || role === "menuitemcheckbox")) {
@@ -114,7 +132,8 @@ export async function press(ctx: Dispatch, entry: Entry, args: unknown[]) {
           ctx.pressed = true
           click(el)
         },
-        satisfied: chosen.matches('[role=menuitemradio][aria-checked=true]'),
+        satisfied: (radio || (checkbox && checked !== undefined)) &&
+          chosen.getAttribute("aria-checked") === String(radio || checked),
         disabledMessage: msg.disabled(fresh, fresh.secret ? undefined : item.label),
       }
     }, "explicit", what)
@@ -124,7 +143,7 @@ export async function press(ctx: Dispatch, entry: Entry, args: unknown[]) {
     }
     const radio = role === "menuitemradio"
     const checkbox = role === "menuitemcheckbox"
-    const desired = radio || !wasChecked
+    const desired = checked ?? (radio || !wasChecked)
     const result = () => {
       const after = live(ctx, entry)
       const label = entry.secret || current.secret || after?.secret ? "[redacted]" : button.label
@@ -159,7 +178,7 @@ export async function press(ctx: Dispatch, entry: Entry, args: unknown[]) {
         const owner = live(ctx, entry)
         if (owner?.state.open === false && !owner.secret) {
           beforeReopen = evidence(owner)
-          reopened = await changePopup(ctx, entry, "press", args, true, "verification", what)
+          reopened = await changePopup(ctx, entry, "press", buttonArgs, true, "verification", what)
         }
       }
       const close = (popup: Entry) => changePopup(ctx, popup, "press", args, false, "cleanup")

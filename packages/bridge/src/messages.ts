@@ -61,7 +61,7 @@ export function malformed(input: unknown) {
     }
     if (
       (/^set[A-Z]/.test(action) || action === "expect") &&
-      args?.[0] === undefined
+      args?.[0] === undefined && !(action === "setValue" && ref.includes(">"))
     ) {
       return fail(
         index,
@@ -103,14 +103,15 @@ export const boolType = (entry: Entry, action: string, arg: unknown) =>
 export const onlyItem = (entry: Entry, action: string) => `${action} on ${nameOf(entry)} takes one item, not a list.` // 2520, 2667
 export const itemRequired = (entry: Entry, action: string) =>
   `${action} on ${nameOf(entry)} takes one of its items${entry.secret ? "" : `: ${entry.items?.map(item => item.label).join(", ") || "none"}`}.` // 2514
-export const noItem = (entry: Entry, arg: unknown) =>
+export const noItem = (entry: Entry, arg: unknown, items: readonly { label: string }[] | undefined = entry.items) =>
   entry.secret ? `No matching item in ${nameOf(entry)}.` :
-    `No item "${String(arg)}" in ${nameOf(entry)}. Its items: ${entry.items?.slice(0, 20).map(item => item.label).join(", ") || "none"}${(entry.items?.length ?? 0) > 20 ? ", …" : ""}.` // 2784
+    `No item "${String(arg)}" in ${nameOf(entry)}. Its items: ${items?.slice(0, 20).map(item => item.label).join(", ") || "none"}${(items?.length ?? 0) > 20 ? ", …" : ""}.` // 2784
+export const itemLocation = (entry: Entry) => ` It is in ${nameOf(entry)}.`
 export const ambiguousItem = (entry: Entry, arg: unknown, matches: string[]) =>
   `"${String(privateArg(entry, arg))}" names ${matches.length} items in ${nameOf(entry)}${entry.secret ? "" : `: ${matches.join(", ")}`}. Use a value.` // 2764
 export const itemDisabled = (entry: Entry, label: string) => `"${privateArg(entry, label)}" in ${nameOf(entry)} is disabled now.` // 2996
-export const ambiguousButton = (entry: Entry, label: string, count: number) =>
-  `"${privateArg(entry, label)}" names ${count} buttons in ${entry.ref}. Use the whole text of one.` // 1663
+export const ambiguousButton = (entry: Entry, label: string, count: number, labels?: string[]) =>
+  `"${privateArg(entry, label)}" names ${count} buttons in ${entry.ref}${labels && !entry.secret ? `: ${labels.join(", ")}` : ""}. Use the whole text of one.` // 1663
 export const noButton = (entry: Entry, arg: unknown, buttons: string[]) =>
   entry.secret ? `No matching button in ${entry.ref}.` :
     `No button "${String(arg)}" in ${entry.ref}. Buttons: ${buttons.join(", ") || "none"}.` // 1707

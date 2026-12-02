@@ -22,11 +22,11 @@ test.each([
     "Save (c1) is null, not true."],
   ["item list", '<select aria-label="Plan"><option>Basic</option></select>', "Plan", "setValue", [["Basic"]],
     "setValue on Plan (c1) takes one item, not a list."],
-  ["accordion item required", '<div aria-label="Sections"><div data-index="0"><button data-index="0" aria-expanded="false">Notes</button></div></div>',
-    "Sections", "open", [], "open on Sections (c1) takes one of its items: Notes."],
-  ["accordion item required without labels", '<div><div data-index="0"><button data-index="0" aria-expanded="false"></button></div></div>',
-    "accordion", "open", [], "open on accordion (c1) takes one of its items: none."],
-  ["private accordion item required", '<div aria-label="Sections" data-agent-secret><div data-index="0"><button data-index="0" aria-expanded="false">CANARY-ITEM</button></div></div>',
+  ["accordion item required", '<div aria-label="Sections"><div data-index="0"><button data-index="0" aria-expanded="false">Notes</button></div>' +
+    '<div data-index="1"><button data-index="1" aria-expanded="false">Details</button></div></div>',
+    "Sections", "open", [], "open on Sections (c1) takes one of its items: Notes, Details."],
+  ["private accordion item required", '<div aria-label="Sections" data-agent-secret><div data-index="0"><button data-index="0" aria-expanded="false">CANARY-ITEM</button></div>' +
+    '<div data-index="1"><button data-index="1" aria-expanded="false">CANARY-OTHER</button></div></div>',
     "Sections", "close", [], "close on Sections (c1) takes one of its items."],
   ["no available item", '<select aria-label="Plan"></select>', "Plan", "setValue", ["Missing"],
     'No item "Missing" in Plan (c1). Its items: none.'],
@@ -58,6 +58,22 @@ test.each([
   const root = html(markup)
   expect((await run(ref, action, ...args)).error).toEqual({ step: 0, message })
   root.querySelector('[role="dialog"]')?.remove()
+})
+
+test("a missing item names one other listed owner and keeps the remaining-step instruction", async () => {
+  const root = html('<select aria-label="Plan"><option>Basic</option></select>' +
+    '<select aria-label="Billing"><option>Annual</option></select>' +
+    '<select aria-label="Private CANARY-OWNER" data-agent-secret><option>Annual</option></select><button>Save</button>')
+  const agent = createAgent()
+  const steps = [{ ref: "Plan", action: "setValue", args: ["Annual"] }, { ref: "Save", action: "press" }]
+  const miss = 'No item "Annual" in Plan (c1). Its items: Basic.'
+  const retry = " Send it again with the step after it, 2 steps in one call."
+  expect((await agent.act({ steps })).error?.message).toBe(miss + " It is in Billing (c2)." + retry)
+  root.insertAdjacentHTML("beforeend", '<select aria-label="Reports"><option>Annual</option></select>')
+  expect((await agent.act({ steps })).error?.message).toBe(miss + retry)
+  get(root, '[aria-label="Billing"]').remove()
+  get(root, '[aria-label="Reports"]').remove()
+  expect((await agent.act({ steps })).error?.message).toBe(miss + retry)
 })
 
 test.each([20, 21, 22])("lists at most 20 items in an error for %s choices", async count => {
@@ -134,6 +150,7 @@ test.each([
   ["aria-labelledby", '<span id="save-label">Save</span><button data-agent-hidden aria-labelledby="save-label">Submit</button>'],
   ["a wrapping label", '<label>Save<input data-agent-hidden></label>'],
   ["title", '<input data-agent-hidden title="Save">'],
+  ["placeholder", '<input data-agent-hidden placeholder="Save">'],
 ] as const)("recognizes a hidden control by %s", async (_, markup) => {
   html(markup)
   expect((await run("Save", "press")).error).toEqual({ step: 0, message: '"Save" isn\'t available to agents here. Ask the person.' })

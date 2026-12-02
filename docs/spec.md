@@ -89,7 +89,7 @@ Only sentences that would be false for this bridge change:
 | `registerTools` | same | §9 |
 | Marks and redaction | same rules | They also apply through portal owners (§4.7). |
 | Result shapes | same | `values` holds no fields remembered from earlier calls. |
-| Resolution, press ladder, `Place > Name`, open-owner fallback | same order | §6.2–6.3 |
+| Resolution, press ladder, `Place > Name`, open-owner fallback | same lookup methods | The lookup tiers and fallback rules in §6.2–6.4 are specific to this bridge. |
 | Looking behind closed tabs and accordion items | same traversal with guards | The holders are tabs and accordions, and the walk respects open popups and edited fields (§7). |
 | Validation, stop at first failure without rollback, "didn't take" after about 1 s | same | §6.1, §6.5 |
 | Error wording | mostly the same | Secret errors omit private text (§6.7). |
@@ -164,7 +164,7 @@ The action and walk modules plan operations from fresh entries. Each operation s
 
 ### 4.4 Naming
 
-`nameOf(el)` ports UI SDK's mark-aware name (`marks.ts:87–140`) **(verified)** over the standard order: `aria-labelledby` targets, `aria-label`, native `labels`, fieldset legend, content (for button, tab, menuitem*, option, heading and link), then `title`. A source that sits inside a `[data-agent-secret]` region not containing `el`, or inside `[data-agent-hidden]`, contributes nothing. Marked descendants of a source are skipped.
+`nameOf(el)` ports UI SDK's mark-aware name (`marks.ts:87–140`) **(verified)** over the standard order: `aria-labelledby` targets, `aria-label`, native `labels`, fieldset legend, content (for button, tab, menuitem*, option, heading and link), then `title`. A public input or textarea can use its `placeholder` after these sources. A secret field uses only the preceding sources. A source that sits inside a `[data-agent-secret]` region not containing `el`, or inside `[data-agent-hidden]`, contributes nothing. Marked descendants of a source are skipped.
 
 **One text reader.** Every text output goes through `textOf`: names, rows, sections, dialog `text`, error and description text, and button text. `textOf` skips these subtrees:
 
@@ -291,7 +291,7 @@ The whole call is validated before anything runs, using UI SDK's checks and mess
 - Each step is an object with a non-blank string `ref` and a non-empty string `action`.
 - `args`, when present, is an array.
 - A step has no keys other than `ref`, `action` and `args`. An extra key gets the hint `A value goes in "args"…`.
-- `/^set[A-Z]/` actions and `expect` have a first argument.
+- `/^set[A-Z]/` actions and `expect` have a first argument. A scoped `setValue` may omit it when naming a menu radio item.
 
 `quoted` renders JSON, cut at 60 characters with `…`. Argument types are checked when the step runs.
 
@@ -302,22 +302,22 @@ Each step resolves its target in this order. The order ports `agent.ts:1227–13
 0. **Quiet.** Wait for `quiet()` (§6.5).
 1. **Live tiers** (only when `ref` has no `>`). Scan, then try in order:
    - an exact live ref;
-   - a folded exact label, or the contiguous whole words of `label + " " + row`;
-   - a folded exact label of one of the component's `items`;
+   - a folded exact label from a source other than a placeholder;
+   - the contiguous whole words of `label + " " + row`, using only the row when the label comes from a placeholder;
+   - a folded exact label of one of the component's public `items`;
    - the folded kind, or a kind ending in `-{ref}`.
 
-   Break ties within a tier with these rules, in order:
-   1. keep the candidates that take the action;
+   Use the first tier with candidates. Break ties within that tier with these rules, in order:
+   1. keep the candidates whose own actions include the action. If none do, keep candidates that take it through an alias, when there are any;
    2. keep the one open popup, if all candidate labels match exactly or none do;
    3. take an own button that is the sole trigger of the other candidates;
    4. take the one exact label whose row every other candidate shares;
    5. for a press with text, take the own button whose text contains the words.
 
-   If a tie remains, fail with `"{ref}" names {n} components: …`.
+   If a tie remains, fail with `"{ref}" names {n} components: …`. For a standalone button named without its ref, a text `setValue` alias requires matching press text to end the lookup.
 2. **`Place > Name`, live** (only when `ref` has `>`). Try these in order:
    1. A component whose label folds equal to the whole string. Nothing else is tried here: no whole words, no rows, no items, no kind. A row that happens to contain the words cannot capture a scoped step (`agent.ts:2160–2178`) **(verified)**.
-   2. The live tiers for `Name`, restricted to components whose sections together contain every word of `Place`.
-   3. The live tiers for `Name`, restricted to the inside of one component matched by `Place`'s label words or kind.
+   2. The live tiers for `Name`, restricted to components in a matching section or tab. `Place` can name one section, give a `>` path, or combine complete labels of enclosing sections.
 3. **Whitespace split, live** (only when `ref` has no `>`). Try each split into `Place Name` where `Name` is an exact label inside a matching live section.
 4. **Late arrival.** If the immediately preceding step of this call pressed a button or menu item, the step has a deadline of 500 ms after that press step ended. The bridge retries the following checks every frame pair until that deadline.
    - steps 1–3;
@@ -330,7 +330,14 @@ Each step resolves its target in this order. The order ports `agent.ts:1227–13
    App timers can fire after `quiet()` returns. In the original probe, a dialog opened from a 150 ms timer after the settle (`docs/research/probe-round-2.md` C4, `probes/overlays/quiet.test.tsx:112`). A component first seen during the retry has its name and state recorded at that moment, and it joins the step's `gone` baseline (§6.6).
 5. **Open-owner fallback.** For `press` with no args: the exact-text button inside the unique innermost open popup that passes the hit test without scrolling. Naming the owner and passing the button text lets dispatch scroll after approval.
 6. **Look behind** (§7). Its match test is steps 1–3, applied to what each place reveals, so `>` refs stay literal-or-scoped there as well.
-7. **Miss.** The error lists labels, places and cover as in `agent.ts:1324–1369`. A guessed name also gets the outline (§7).
+7. **Fallback lookup.** After look-behind, try the following rules. Each requires a unique match. `expect` skips these rules.
+   - A public text field can match by its placeholder.
+   - A public item can match when its label contains the ref or argument as contiguous whole words and no exact item matches. This lookup order applies when the item match determines which component to use. Multiple matches in one component are an item ambiguity (§6.4).
+   - When the ref names a tab or accordion item and the holder has no exact item for the argument, look inside the named panel for a unique public component that accepts the action and has the requested item. Prefer an exact item inside the panel, then a whole-word item on the holder, then a whole-word item inside the panel. Use the look-behind guards to enter the panel and include any safety skips in a miss. Restore a panel entered for this lookup if the lookup misses or is ambiguous.
+   - For `Place > Name`, search sections and tabs before popup owners. When a unique closed menu or dialog owner matches `Place`, use the press ladder on its buttons. A menu can also supply `Name` for `setChecked` or `setValue`. Prefer an exact owner or trigger label over whole words, and ask before opening the popup (§6.3).
+
+   After the section and tab search, a scoped ref can also use the live tiers for `Name` inside one component matched by `Place`, including an open popup owner. For `expect`, match that component by exact label or kind.
+8. **Miss.** The error lists labels, places and cover as in `agent.ts:1324–1369`. A guessed name also gets the outline (§7).
 
 ### 6.3 Press matching
 
@@ -340,7 +347,8 @@ This ports `agent.ts:1621–1735` **(verified)**.
 - **With text:** search `buttons(found)` plus the own button, in three tiers: folded exact text; contiguous whole words; then a button of at least two words whose first word matches and whose remaining words appear in order in the request. Two matches in the same tier fail with `"{text}" names {n} buttons in {ref}. Use the whole text of one.`
 - **Order:** an open owner's buttons are matched first, retrying until the late-arrival deadline (§6.2). Only a closed owner is opened: ask, click its trigger, then rematch every frame pair until the open wait ends. If nothing matches, clean up (§5) and fail with `No button "{text}" in {ref}. Buttons: {list|none}.`
 - **Disabled match:** clean up, then fail with `"{button}" in {ref} is disabled now.`
-- **Aliases:** `click` means `press`. `setValue(text)` on a press-only component means a press. A tab or accordion item named by its label with no args, or with `press`, becomes `setValue` or `open` on its holder (`docs/research/ui-sdk-bridge.md` §4).
+- **Aliases:** `click` means `press`. `setValue(text)` on a press-only component means a press. A tab or accordion item named by its label with no args, or with `press`, becomes `setValue` or `open` on its holder (`docs/research/ui-sdk-bridge.md` §4). On an accordion, `setValue` accepts a single item or a list and issues an `open` for each requested item that is closed. The bridge issues no closes and verifies that the requested items are open. In a single-open accordion, the page itself can close an item when another opens.
+- **Scoped popup buttons:** Use the same press ladder on the owner's buttons only. A secret owner's buttons require exact matching in this scope. For ambiguous public matches, the error also names the matching buttons. `setChecked(bool)` on a named menu checkbox satisfies the request if it already has that checked state and otherwise presses it. `setChecked(true)` and `setValue` select a named menu radio item by the same rule. In a scoped `setValue`, the name after `>` identifies the item. The argument may be omitted or must fold equal to that item’s label. A mismatch fails with the no-item error and the menu’s items. A popup opened for a satisfied or failed request is cleaned up. A successful press may leave the popup open if the button keeps it open.
 - **Result:** `Pressed "{text}"`, plus `, after opening {ref}` if the press opened it, plus `. {ref} is closed now.` if the component ended closed or gone, otherwise `.` (`agent.ts:3311–3349`) **(verified)**.
 
 ### 6.4 Set, check and other actions
@@ -348,9 +356,9 @@ This ports `agent.ts:1621–1735` **(verified)**.
 | Action | Accepts | Errors (UI SDK templates) |
 |---|---|---|
 | `setValue` on input or textarea | A string, or a number stored as text, up to `maxLength` | `setValue on {name} takes text, not {json}.` / `…takes at most {n} characters, not {m}.` |
-| `setValue` on select, radio or tabs | An exact item value, or a unique folded exact label. A list is refused. | `"{arg}" names {n} items in {name}: …` / `No item "{arg}" in {name}. Its items: {first 20}.` / `"{label}" in {name} is disabled now.` |
+| `setValue` on select, radio or tabs | An exact item value, a unique folded exact label, or a unique label containing the argument as contiguous whole words, in that order. Secret items require an exact value or label. When the argument would change which component is chosen, the exact lookups in §6.2 run first. A list is refused. | `"{arg}" names {n} items in {name}: …` / `No item "{arg}" in {name}. Its items: {first 20}.` / `"{label}" in {name} is disabled now.` |
 | `setChecked`, `setOpen` | `true` or `false` | `{action} on {name} takes true or false, not {json}.` |
-| `open`, `close`, `toggle` on an accordion | One item label | `{action} on {name} takes one of its items: {labels}.` / `…takes one item, not a list.` |
+| `open`, `close`, `toggle` on an accordion | One item, matched as for `setValue` above. An argument-free call on the holder uses its sole item when it has exactly one. | `{action} on {name} takes one of its items: {labels}.` / `…takes one item, not a list.` |
 | `clear` | nothing | — |
 | `expect` | The value, the checked state, or the row text it must have now | `{name} is {now}, not {asked}.` / `{name} is private, so expect can't check it.` |
 
@@ -369,7 +377,7 @@ This ports `agent.ts:1621–1735` **(verified)**.
 
   The original two-pair settle probe took 3 frame pairs for the alert to mount, 3 for it to leave, 2 when idle, and 12 for a 300 ms styled exit (`probes/overlays/quiet.test.tsx:61,112,153`, `docs/research/probe-round-2.md` C1–C6).
 - **Verify.** When `run` returns `expect`, poll `read` every frame pair for up to 30 pairs (`patience`, `agent.ts:173`). A controlled parent can accept within that window. Verified changes, including explicit popup `setOpen` dispatches, settle for at least two frame pairs and cross a task boundary before checking the postcondition again. A later step starts after another task boundary. Select choices, tab and accordion changes, collapsible changes, and menu radio or checkbox presses also allow at least two frame pairs in their initial settle. If the value is unchanged or has returned to its prior state, fail with `{action} on {name} didn't take: it is still {json}.` If it changed to something else, fail with `…took {now}, not {asked}. It is {now} now.`
-- **Recheck earlier values.** Before running each step and after the final settle, use the current scan to check the values written since the last dispatched press or, until the first press, since the start of the call. Check the text of non-secret inputs and textareas, checkbox and switch state, radio group values, native Select choices, and Base UI Select choices whose trigger text identifies the option. Skip secret controls, controls no longer listed, and Select choices that need the list reopened to verify. Tab selection, accordion and collapsible state, popup open state, and menu item state are outside this check. A later action on the same control supersedes the earlier one. `expect` leaves the earlier check in place. If another control changes a tracked value, the earlier step fails. For example, unchecking one item may clear an earlier request to check “Select all.” Check tracked values before dispatching a press. After a button or menu item press dispatches, stop tracking the earlier writes. Selecting a tab, opening an accordion, and using `setOpen` keep those checks in place. The check adds no wait or dispatch.
+- **Recheck earlier values.** Before running each step and after the final settle, use the current scan to check the values written since the last dispatched press or, until the first press, since the start of the call. Check the text of non-secret inputs and textareas, checkbox and switch state, radio group values, native Select choices, and Base UI Select choices whose trigger text identifies the option. Skip secret controls, controls no longer listed, and Select choices that need the list reopened to verify. Tab selection, accordion and collapsible state, popup open state, and menu item state are outside this check. A later action on the same control supersedes the earlier one. `expect` leaves the earlier check in place. If another control changes a tracked value, the earlier step fails. For example, unchecking one item may clear an earlier request to check “Select all.” Check tracked values before dispatching a press. Stop tracking the earlier writes after a button or menu item click dispatched for a `press` or `click` step. Setting a menu item via `setChecked` or `setValue` keeps those checks in place and still starts the late-arrival window when it dispatches a press. The check adds no wait or dispatch.
 - **Linked panels.** The control's state in §5 decides the result. Within the verification window, wait for a panel linked by `aria-controls` or reverse `aria-labelledby` to be shown on open, or detached or hidden on close. When there is no link or the window ends, the requested control state is enough.
 - **Remounts.** Select and holder verification may read the replacement of a disconnected control when it reclaims the original ref.
 - **Presses.** A press with no state uses `quiet()` to settle the step. Menu radio and checkbox readback uses the pressed node while it remains in the menu. A remounted replacement must have a unique exact label and role in the same group and position. A checkbox item that does not invert fails with `press on {name} changed nothing: it is still {json}.`
@@ -395,6 +403,8 @@ This follows `agent.ts:1398–1616` and `3421–3499` **(verified)**.
 ### 6.7 Error templates
 
 Errors in `messages.ts` follow UI SDK templates. Secret errors omit or replace private text. `{name}` stands for `{label ?? component} ({ref})`. A failed hit test covered by a native modal or an active backdrop uses `{name} is behind {cover}, which is open. Finish that or close it first.` Here `{cover}` names the listed modal or the popup in the backdrop's portal, or reads `what is open` when there is none (`agent.ts:2382`).
+
+A missing public item adds ` It is in {name}.` when its argument exactly matches an item of one other listed public component. The remaining-step instruction follows as usual.
 
 A lost change uses `The change to {name} didn't last: it is {now} now.` If later steps ran, add `Step {n} already ran and was left in place.` or `Steps {first}–{last} already ran and were left in place.` These step numbers are one-based. If steps remain, add `{count} {step|steps} didn't run.` The message is under 300 characters.
 
@@ -660,6 +670,9 @@ docs/spec.md, docs/benchmark.md, docs/research/, probes/
   - Custom `render` props or wrappers that drop those links break grouping.
   - Ambiguous portal ownership makes its contents off-limits.
 - **Secret field after a remount.** A secret field never takes back an old ref. If the tab or section that holds it is already open when a step replays its route, and its panel remounted after the walk found it, the step fails with the miss error although the field is on the page. Sending the step again succeeds.
+- **Accordion lists.** `setValue` opens items one by one. A single-open accordion may close an earlier item as the next opens. The step then fails and reports what is open.
+- **Item visibility.** Whole-word uniqueness covers items rendered in the DOM. An unmounted option in a virtualized list or a closed Base UI Select cannot count against it.
+- **Tab press text.** A `press` with text on a tab list selects the unique tab whose label contains the requested words after exact item matching.
 - **Deferred components and features:** §11.
 
 **Owner questions** are listed with their defaults in `questions.md`. Q2 uses the default of running unmarked steps without an `allow` callback (§8). Q3 is decided (§2.3). Q4 uses the edited-field guard in §7.
@@ -692,7 +705,7 @@ Later refs are numbered by first sighting. Tests normalise refs to labels. Every
    - **Walk** from `c1`. There are no additive places.
      1. **Members.**
         - Enter: ask `setValue ["Members"]`, which also approves its inverse. `before` is General; click; `after` is Members, and it holds.
-        - Read: this lists menus `c5`–`c28`. Tier 2 matches `c20`: label "Actions for Priya Shah", row "Priya Shah Member".
+        - Read: this lists menus `c5`–`c28`. The whole-word label and row tier matches `c20`: label "Actions for Priya Shah", row "Priya Shah Member".
         - Restore: `c1` still reads Members, the General tab has no mark, and both resolve uniquely, so click General. `c2` and `c3` reclaim their refs.
      2. **Notifications.**
         - Enter (after Notifications): this lists the accordion `c29`.
@@ -706,12 +719,12 @@ Later refs are numbered by first sighting. Tests normalise refs to labels. Every
    - Tab clicks in this step: Members, General, Notifications, General, Members.
 
 4. **`Tom Becker` press ["Remove"].**
-   - Resolve: live tier 2 finds `c24`.
+   - Resolve: the live whole-word label and row tier finds `c24`.
    - Open, match "Remove" exactly, and click. The menu closes, and the app sets `removing`.
 
 5. **`dialog` press ["Remove"].**
    - The alert `c35` "Remove Tom Becker?" mounts with its Remove button. This took 3 frame pairs in the original settle probe. The alert has no trigger.
-   - Resolve: tier 4 matches the kind `alert-dialog` by its suffix `-dialog`. Its open buttons match "Remove" exactly.
+   - Resolve: the kind tier matches `alert-dialog` by its suffix `-dialog`. Its open buttons match "Remove" exactly.
    - The hit test passes on Remove. Click it.
    - **Variant (f):** the button match retries until the late-arrival deadline, and the late alert joins the `gone` baseline.
 
@@ -818,3 +831,11 @@ There is no `open` key, because nothing a step acted on is still open. No entry 
 - **§§4.7 and 5, native Select.** Resolve options through listed values and labels, then write the chosen option's DOM value.
 - **§5, collapsible verification.** The disappearance of a trigger with no prior linked panel confirms close.
 - **§§2.2, 6.5, 7 and 15, value checks and look-behind.** A dispatched press ends rechecks of earlier writes, Select cleanup uses evidence from the verified choice, and the walk guards edited text input.
+- **§§2.3, 6.2 and 6.4, item words.** Match a unique public item by contiguous whole words after exact matching.
+- **§6.2, action tie-break.** Prefer a control that takes the action directly.
+- **§4.4, text field names.** Use the placeholder after the title.
+- **§§6.3–6.4, accordion actions.** Infer a sole item and accept `setValue` as a series of opens.
+- **§§6.2–6.3, scoped popups.** Resolve named buttons in menu and dialog owners, including stateful menu item aliases.
+- **§6.2, nested items.** Look for an item inside the named tab or accordion panel when its holder does not have the argument.
+- **§6.7, missing items.** Name the single other listed public component with an exact match.
+- **§§2.3, 4.4, 6.1–6.5 and 15, resolution order.** Keep whole-word component matching in the live tiers, defer the new fallback rules until after look-behind, preserve earlier writes through menu setters, and report safety skips for a named panel.

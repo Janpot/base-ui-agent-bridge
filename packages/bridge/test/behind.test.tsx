@@ -16,6 +16,162 @@ import { Country } from "./fixtures/popups"
 
 vi.mock("react-dom/client", { spy: true })
 
+function installers(label: string, item = "Homebrew", secret = false) {
+  return <Tabs.Root defaultValue="intro">
+    <Tabs.List aria-label={label} data-agent-secret={secret ? "" : undefined}>
+      <Tabs.Tab value="intro">Intro</Tabs.Tab><Tabs.Tab value="target">{item}</Tabs.Tab>
+    </Tabs.List>
+    <Tabs.Panel value="intro">Getting started</Tabs.Panel><Tabs.Panel value="target">Instructions</Tabs.Panel>
+  </Tabs.Root>
+}
+
+test.each(["open tab", "closed tab", "closed accordion"] as const)("resolves an item within an explicitly named %s", async place => {
+  mount(<>
+    {place === "closed accordion" ? <Accordion.Root aria-label="Platforms">
+      <Accordion.Item value="terminal"><Accordion.Header><Accordion.Trigger>Terminal</Accordion.Trigger></Accordion.Header>
+        <Accordion.Panel>{installers("Install methods")}</Accordion.Panel>
+      </Accordion.Item>
+    </Accordion.Root> : <Tabs.Root defaultValue={place === "open tab" ? "terminal" : "web"}>
+      <Tabs.List aria-label="Platforms"><Tabs.Tab value="web">Web</Tabs.Tab><Tabs.Tab value="terminal">Terminal</Tabs.Tab></Tabs.List>
+      <Tabs.Panel value="web">{installers("Other methods")}</Tabs.Panel>
+      <Tabs.Panel value="terminal">{installers("Install methods")}</Tabs.Panel>
+    </Tabs.Root>}
+  </>)
+  const allow = vi.fn(() => true)
+  const agent = createAgent({ allow })
+  expect((await agent.act({ steps: [{ ref: "Terminal", action: "setValue", args: ["Homebrew"] }] })).steps[0]?.changes)
+    .toContainEqual({ component: "tabs", label: "Install methods", key: "value", value: "Homebrew" })
+  const nested = agent.snapshot().find(entry => entry.label === "Install methods")!
+  expect(allow).toHaveBeenLastCalledWith({
+    ref: nested.ref, component: "tabs", label: "Install methods", action: "setValue", args: ["Homebrew"],
+  }, expect.anything())
+  expect(agent.snapshot()[0].value).toEqual(place === "closed accordion" ? ["Terminal"] : "Terminal")
+})
+
+test("a named place with two matching components names both and restores the previous tab", async () => {
+  mount(<Tabs.Root defaultValue="web">
+    <Tabs.List aria-label="Platforms"><Tabs.Tab value="web">Web</Tabs.Tab><Tabs.Tab value="terminal">Terminal</Tabs.Tab></Tabs.List>
+    <Tabs.Panel value="web">Web instructions</Tabs.Panel>
+    <Tabs.Panel value="terminal">{installers("Install")}{installers("Update")}</Tabs.Panel>
+  </Tabs.Root>)
+  const allow = vi.fn<Allow>(() => true)
+  const agent = createAgent({ allow })
+  const result = await agent.act({ steps: [{ ref: "Terminal", action: "setValue", args: ["Homebrew"] }] })
+  expect(result.error?.message).toContain('"Homebrew" names 2 components: c2 Terminal > Install, c3 Terminal > Update.')
+  expect(agent.snapshot()[0].value).toBe("Web")
+  expect(allow.mock.calls.map(([step]) => step)).toMatchObject([
+    { label: "Platforms", args: ["Terminal"] },
+    { label: "Install", args: ["Homebrew"] },
+    { label: "Update", args: ["Homebrew"] },
+  ])
+})
+
+test.each(["missing", "ambiguous in one component", "denied", "disabled"] as const)(
+  "keeps the previous tab when a named place lookup is %s", async reason => {
+    mount(<Tabs.Root defaultValue="web">
+      <Tabs.List aria-label="Platforms">
+        <Tabs.Tab value="web">Web</Tabs.Tab><Tabs.Tab value="terminal" disabled={reason === "disabled"}>Terminal</Tabs.Tab>
+      </Tabs.List>
+      <Tabs.Panel value="web">Web instructions</Tabs.Panel>
+      <Tabs.Panel value="terminal">
+        {reason === "ambiguous in one component" ? <select aria-label="Install">
+          <option value="mac">Homebrew for Mac</option><option value="linux">Homebrew for Linux</option>
+        </select> : installers("Install", reason === "missing" ? "Package manager" : "Homebrew")}
+      </Tabs.Panel>
+    </Tabs.Root>)
+    const allow = vi.fn(() => reason !== "denied")
+    const agent = createAgent({ allow })
+    const result = await agent.act({ steps: [{ ref: "Terminal", action: "setValue", args: ["Homebrew"] }] })
+    expect(result.error?.message).toContain(reason === "ambiguous in one component"
+      ? "Homebrew for Mac, Homebrew for Linux" : 'No item "Homebrew" in Platforms')
+    expect(agent.snapshot()[0].value).toBe("Web")
+    expect(allow).toHaveBeenCalledTimes(reason === "disabled" ? 0 : reason === "missing" ? 2 : 1)
+  },
+)
+
+test("restores both searched tabs when the named place label identifies two items", async () => {
+  mount(<Tabs.Root defaultValue="web">
+    <Tabs.List aria-label="Platforms">
+      <Tabs.Tab value="web">Web</Tabs.Tab><Tabs.Tab value="mac">Terminal</Tabs.Tab><Tabs.Tab value="linux">Términal</Tabs.Tab>
+    </Tabs.List>
+    <Tabs.Panel value="web">Web instructions</Tabs.Panel>
+    <Tabs.Panel value="mac">{installers("Install for Mac")}</Tabs.Panel>
+    <Tabs.Panel value="linux">{installers("Install for Linux")}</Tabs.Panel>
+  </Tabs.Root>)
+  const allow = vi.fn<Allow>(() => true)
+  const agent = createAgent({ allow })
+  const result = await agent.act({ steps: [{ ref: "Terminal", action: "setValue", args: ["Homebrew"] }] })
+  expect(result.error?.message).toContain('"Terminal" names 2 items in Platforms (c1): Terminal, Términal.')
+  expect(agent.snapshot()[0].value).toBe("Web")
+  expect(allow.mock.calls.map(([step]) => step)).toMatchObject([
+    { label: "Platforms", args: ["Terminal"] },
+    { label: "Install for Mac", args: ["Homebrew"] },
+    { label: "Platforms", args: ["Términal"] },
+    { label: "Install for Linux", args: ["Homebrew"] },
+  ])
+})
+
+test("a named tab with no panel leaves the original item error", async () => {
+  mount(<Tabs.Root defaultValue="terminal">
+    <Tabs.List aria-label="Platforms"><Tabs.Tab value="terminal">Terminal</Tabs.Tab></Tabs.List>
+  </Tabs.Root>)
+  const result = await createAgent().act({ steps: [{ ref: "Terminal", action: "setValue", args: ["Homebrew"] }] })
+  expect(result.error?.message).toContain('No item "Homebrew" in Platforms')
+})
+
+test("a scoped popup can be found inside a closed tab", async () => {
+  const clicked = vi.fn()
+  mount(<Tabs.Root defaultValue="web">
+    <Tabs.List aria-label="Platforms"><Tabs.Tab value="web">Web</Tabs.Tab><Tabs.Tab value="terminal">Terminal</Tabs.Tab></Tabs.List>
+    <Tabs.Panel value="web">Web instructions</Tabs.Panel>
+    <Tabs.Panel value="terminal"><Menu.Root>
+      <Menu.Trigger>Options</Menu.Trigger>
+      <Menu.Portal><Menu.Positioner><Menu.Popup><Menu.Item onClick={clicked}>Install</Menu.Item></Menu.Popup></Menu.Positioner></Menu.Portal>
+    </Menu.Root></Tabs.Panel>
+  </Tabs.Root>)
+  const agent = createAgent()
+  const result = await agent.act({ steps: [{ ref: "Options > Install", action: "press" }] })
+  expect(result.error).toBeUndefined()
+  expect(clicked).toHaveBeenCalledTimes(1)
+  expect(agent.snapshot()[0].value).toBe("Terminal")
+})
+
+test("a named place ignores secret nested items and an outer item keeps precedence", async () => {
+  mount(<Tabs.Root defaultValue="terminal">
+    <Tabs.List aria-label="Platforms"><Tabs.Tab value="terminal">Terminal</Tabs.Tab><Tabs.Tab value="direct">Direct</Tabs.Tab></Tabs.List>
+    <Tabs.Panel value="terminal">
+      {installers("Install", "Direct")}{installers("Private methods", "CANARY-ITEM", true)}
+    </Tabs.Panel>
+    <Tabs.Panel value="direct">Direct instructions</Tabs.Panel>
+  </Tabs.Root>)
+  const allow = vi.fn(() => true)
+  const agent = createAgent({ allow })
+  const install = (item: string) => agent.act({ steps: [{ ref: "Terminal", action: "setValue", args: [item] }] })
+  const miss = await install("CANARY")
+  expect(miss.error?.message).toContain('No item "CANARY" in Platforms')
+  expect(JSON.stringify(miss)).not.toContain("CANARY-ITEM")
+  expect(allow.mock.calls).toEqual([
+    [expect.objectContaining({ label: "Platforms", args: ["Direct"] }), expect.anything()],
+    [expect.objectContaining({ label: "Install", args: ["Direct"] }), expect.anything()],
+  ])
+  expect(agent.snapshot()[0].value).toBe("Terminal")
+  expect((await install("Direct")).ok).toBe(true)
+  expect(agent.snapshot()[0].value).toBe("Direct")
+  expect(allow).toHaveBeenCalledWith(expect.objectContaining({ label: "Platforms", args: ["Direct"] }), expect.anything())
+})
+
+test("a secret outer item does not resolve a named place", async () => {
+  mount(<Tabs.Root defaultValue="web">
+    <Tabs.List aria-label="Platforms" data-agent-secret=""><Tabs.Tab value="web">Web</Tabs.Tab><Tabs.Tab value="terminal">CANARY-ITEM</Tabs.Tab></Tabs.List>
+    <Tabs.Panel value="web">Web instructions</Tabs.Panel><Tabs.Panel value="terminal">{installers("Install")}</Tabs.Panel>
+  </Tabs.Root>)
+  const allow = vi.fn(() => true)
+  const agent = createAgent({ allow })
+  const result = await agent.act({ steps: [{ ref: "CANARY", action: "setValue", args: ["Homebrew"] }] })
+  expect(result.ok).toBe(false)
+  expect(JSON.stringify(result)).not.toContain("CANARY-ITEM")
+  expect(allow).not.toHaveBeenCalled()
+})
 
 
 test("queries closed benchmark sections in walk order and restores General refs", async () => {
@@ -1006,4 +1162,183 @@ test("reports the full paths and a leaf-label example when nested routes match",
     message: '"Save" is in 2 closed sections: Billing > Invoices, Delivery > Address. Put the one you mean first, like "Invoices > Save".',
   })
   expect(get(root, "[aria-selected=true]").textContent).toBe("General")
+})
+
+
+test("an exact field behind a partial accordion item wins", async () => {
+  mount(<Accordion.Root aria-label="Settings">
+    <Section name="Email settings"><input aria-label="Email" /></Section>
+  </Accordion.Root>)
+  const result = await createAgent().act({ steps: [{ ref: "Email", action: "setValue", args: ["test@example.com"] }] })
+  expect(result.steps[0]?.changes).toContainEqual({ component: "input", label: "Email", key: "value", value: "test@example.com" })
+})
+
+test("an exact field behind another tab beats a nested whole-word argument", async () => {
+  mount(<Tabs.Root defaultValue="terminal">
+    <Tabs.List aria-label="Platforms"><Tabs.Tab value="terminal">Terminal</Tabs.Tab><Tabs.Tab value="other">Other</Tabs.Tab></Tabs.List>
+    <Tabs.Panel value="terminal">{installers("Install", "Homebrew for Mac")}</Tabs.Panel>
+    <Tabs.Panel value="other"><input aria-label="Terminal" /></Tabs.Panel>
+  </Tabs.Root>)
+  const result = await createAgent().act({ steps: [{ ref: "Terminal", action: "setValue", args: ["Homebrew"] }] })
+  expect(result.steps[0]?.changes).toContainEqual({ component: "input", label: "Terminal", key: "value", value: "Homebrew" })
+})
+
+test("an exact field behind a tab beats a field named by its placeholder", async () => {
+  const root = mount(<>
+    <input placeholder="Email" />
+    <Tabs.Root defaultValue="profile">
+      <Tabs.List><Tabs.Tab value="profile">Profile</Tabs.Tab><Tabs.Tab value="notifications">Notifications</Tabs.Tab></Tabs.List>
+      <Tabs.Panel value="profile">Profile panel</Tabs.Panel>
+      <Tabs.Panel value="notifications"><input aria-label="Email" /></Tabs.Panel>
+    </Tabs.Root>
+  </>)
+  const result = await createAgent().act({ steps: [{ ref: "Email", action: "setValue", args: ["work@example.com"] }] })
+  expect(result.steps[0]?.changes).toContainEqual({ component: "input", label: "Email", key: "value", value: "work@example.com" })
+  expect((get(root, "input[placeholder]") as HTMLInputElement).value).toBe("")
+})
+
+test("a closed tab supplies the scoped switch before a popup can match its item", async () => {
+  const menuChanged = vi.fn()
+  const menuOpened = vi.fn()
+  mount(<>
+    <Menu.Root onOpenChange={menuOpened}>
+      <Menu.Trigger>Notifications</Menu.Trigger>
+      <Menu.Portal><Menu.Positioner><Menu.Popup>
+        <Menu.CheckboxItem onCheckedChange={menuChanged}>Email digest</Menu.CheckboxItem>
+      </Menu.Popup></Menu.Positioner></Menu.Portal>
+    </Menu.Root>
+    <Tabs.Root defaultValue="profile">
+      <Tabs.List><Tabs.Tab value="profile">Profile</Tabs.Tab><Tabs.Tab value="notifications">Notifications</Tabs.Tab></Tabs.List>
+      <Tabs.Panel value="profile">Profile panel</Tabs.Panel>
+      <Tabs.Panel value="notifications"><input type="checkbox" role="switch" aria-label="Email" /></Tabs.Panel>
+    </Tabs.Root>
+  </>)
+  const result = await createAgent().act({ steps: [{ ref: "Notifications > Email", action: "setChecked", args: [true] }] })
+  expect(result.steps[0]?.changes).toContainEqual({ component: "switch", label: "Email", key: "checked", value: true })
+  expect(menuOpened).not.toHaveBeenCalled()
+  expect(menuChanged).not.toHaveBeenCalled()
+})
+
+test("a named tab lookup reports that an edited panel blocked entry", async () => {
+  const root = mount(<Tabs.Root defaultValue="web">
+    <Tabs.List aria-label="Platforms"><Tabs.Tab value="web">Web</Tabs.Tab><Tabs.Tab value="terminal">Terminal</Tabs.Tab></Tabs.List>
+    <Tabs.Panel value="web"><input aria-label="Draft" /></Tabs.Panel>
+    <Tabs.Panel value="terminal">{installers("Install methods")}</Tabs.Panel>
+  </Tabs.Root>)
+  const draft = get(root, "input") as HTMLInputElement
+  draft.value = "draft"
+  const result = await createAgent().act({ steps: [{ ref: "Terminal", action: "setValue", args: ["Homebrew"] }] })
+  expect(result.error?.message).toContain("Not searched: Terminal, because Web has unsaved input.")
+  expect(get(root, "[aria-selected=true]").textContent).toBe("Web")
+})
+
+
+test("an exact field inside the named tab beats the nested item shortcut", async () => {
+  mount(<Tabs.Root defaultValue="web">
+    <Tabs.List aria-label="Platforms"><Tabs.Tab value="web">Web</Tabs.Tab><Tabs.Tab value="terminal">Terminal</Tabs.Tab></Tabs.List>
+    <Tabs.Panel value="web">Web instructions</Tabs.Panel>
+    <Tabs.Panel value="terminal"><input aria-label="Terminal" />{installers("Install", "Homebrew for Mac")}</Tabs.Panel>
+  </Tabs.Root>)
+  const result = await createAgent().act({ steps: [{ ref: "Terminal", action: "setValue", args: ["Homebrew"] }] })
+  expect(result.steps[0]?.changes).toContainEqual({ component: "input", label: "Terminal", key: "value", value: "Homebrew" })
+})
+
+
+test("a scoped popup with an exact owner behind a tab beats a partial live owner", async () => {
+  const exact = vi.fn()
+  const partial = vi.fn()
+  const menu = (label: string, clicked: () => void) => <Menu.Root modal={false}>
+    <Menu.Trigger>{label}</Menu.Trigger>
+    <Menu.Portal><Menu.Positioner><Menu.Popup><Menu.Item onClick={clicked}>Run</Menu.Item></Menu.Popup></Menu.Positioner></Menu.Portal>
+  </Menu.Root>
+  mount(<>
+    {menu("Other options", partial)}
+    <Tabs.Root defaultValue="web">
+      <Tabs.List><Tabs.Tab value="web">Web</Tabs.Tab><Tabs.Tab value="terminal">Terminal</Tabs.Tab></Tabs.List>
+      <Tabs.Panel value="web">Web instructions</Tabs.Panel>
+      <Tabs.Panel value="terminal">{menu("Options", exact)}</Tabs.Panel>
+    </Tabs.Root>
+  </>)
+  const result = await createAgent().act({ steps: [{ ref: "Options > Run", action: "press" }] })
+  expect(result.error).toBeUndefined()
+  expect(exact).toHaveBeenCalledOnce()
+  expect(partial).not.toHaveBeenCalled()
+})
+
+test("an exact input in a closed section beats one inside a live popup owner", async () => {
+  const root = mount(<>
+    <dialog open aria-label="Notifications" style={{ position: "fixed", left: "auto", right: 0, top: 200 }}><input aria-label="Email" defaultValue="popup" /></dialog>
+    <Tabs.Root defaultValue="web">
+      <Tabs.List><Tabs.Tab value="web">Web</Tabs.Tab><Tabs.Tab value="notifications">Notifications</Tabs.Tab></Tabs.List>
+      <Tabs.Panel value="web">Web instructions</Tabs.Panel>
+      <Tabs.Panel value="notifications"><input aria-label="Email" defaultValue="panel" /></Tabs.Panel>
+    </Tabs.Root>
+  </>)
+  const result = await createAgent().act({ steps: [{ ref: "Notifications > Email", action: "setValue", args: ["updated"] }] })
+  expect(result.error).toBeUndefined()
+  expect(root.querySelector<HTMLInputElement>("[role=tabpanel] input")?.value).toBe("updated")
+  expect(root.querySelector<HTMLInputElement>("dialog input")?.value).toBe("popup")
+})
+
+
+test.each(["setValue", "press", "missing", "disabled", "denied"] as const)(
+  "a whole-word named panel resolves the nested item for %s or restores the tab",
+  async mode => {
+    const update = vi.fn()
+    mount(<Tabs.Root defaultValue="web">
+      <Tabs.List aria-label="Platforms">
+        <Tabs.Tab value="web">Web</Tabs.Tab><Tabs.Tab value="terminal" disabled={mode === "disabled"}>Terminal tools</Tabs.Tab>
+      </Tabs.List>
+      <Tabs.Panel value="web">Web instructions</Tabs.Panel>
+      <Tabs.Panel value="terminal">
+        {mode === "setValue" ? <Accordion.Root aria-label="Install methods" onValueChange={update}>
+          <Section name="Homebrew">Instructions</Section>
+        </Accordion.Root> : installers("Install methods", mode === "missing" ? "Package manager" : "Homebrew")}
+      </Tabs.Panel>
+    </Tabs.Root>)
+    const agent = createAgent({ allow: () => mode !== "denied" })
+    const result = await agent.act({ steps: [{ ref: "Terminal", action: mode === "press" ? "press" : "setValue", args: ["Homebrew"] }] })
+    if (mode === "missing" || mode === "disabled" || mode === "denied") {
+      expect(result.error?.message).toContain('No item "Homebrew"')
+      expect(agent.snapshot()[0].value).toBe("Web")
+    } else {
+      expect(result.error).toBeUndefined()
+      expect(result.steps[0]?.changes).toContainEqual({ component: mode === "setValue" ? "accordion" : "tabs",
+        label: "Install methods", key: "value", value: mode === "setValue" ? ["Homebrew"] : "Homebrew" })
+      expect(agent.snapshot()[0].value).toBe("Terminal tools")
+      if (mode === "setValue") expect(update.mock.calls.map(([value]) => value)).toEqual([["Homebrew"], [], ["Homebrew"]])
+    }
+  },
+)
+
+test("a named tab lookup reports that an open menu blocked entry", async () => {
+  mount(<>
+    <Tabs.Root defaultValue="web">
+      <Tabs.List aria-label="Platforms"><Tabs.Tab value="web">Web</Tabs.Tab><Tabs.Tab value="terminal">Terminal</Tabs.Tab></Tabs.List>
+      <Tabs.Panel value="web">Web instructions</Tabs.Panel>
+      <Tabs.Panel value="terminal">{installers("Install methods")}</Tabs.Panel>
+    </Tabs.Root>
+    <Menu.Root defaultOpen modal={false}>
+      <Menu.Trigger>Options</Menu.Trigger>
+      <Menu.Portal><Menu.Positioner><Menu.Popup><Menu.Item>Run</Menu.Item></Menu.Popup></Menu.Positioner></Menu.Portal>
+    </Menu.Root>
+  </>)
+  const agent = createAgent()
+  const result = await agent.act({ steps: [{ ref: "Terminal", action: "setValue", args: ["Homebrew"] }] })
+  expect(result.error?.message).toContain("Not searched while Options is open: Terminal.")
+  expect(agent.snapshot()[0].value).toBe("Web")
+})
+
+
+test("a whole-word item inside a closed route resolves its nested item after exact lookup", async () => {
+  mount(<Tabs.Root defaultValue="general">
+    <Tabs.List><Tabs.Tab value="general">General</Tabs.Tab><Tabs.Tab value="tools">Tools</Tabs.Tab></Tabs.List>
+    <Tabs.Panel value="general">General panel</Tabs.Panel>
+    <Tabs.Panel value="tools"><Accordion.Root aria-label="Platforms">
+      <Section name="Terminal tools">{installers("Install methods")}</Section>
+    </Accordion.Root></Tabs.Panel>
+  </Tabs.Root>)
+  const result = await createAgent().act({ steps: [{ ref: "Terminal", action: "setValue", args: ["Homebrew"] }] })
+  expect(result.error).toBeUndefined()
+  expect(result.steps[0]?.changes).toContainEqual({ component: "tabs", label: "Install methods", key: "value", value: "Homebrew" })
 })

@@ -16,6 +16,7 @@ import { isMultiple, select } from "./drivers/select"
 import { tabs } from "./drivers/tabs"
 import { text } from "./drivers/text"
 import { toggle } from "./drivers/toggle"
+import { compact } from "./text"
 import type { State } from "./types"
 
 const controls = [select, tabs, accordion, radio, nativeRadio, toggle, nativeToggle, nativeSelect, text, collapsible, menu, dialog]
@@ -24,6 +25,7 @@ export interface Entry {
   driver: Driver
   ref: string
   label?: string
+  placeholderName?: string
   row?: Element
   rowText?: string
   sections: string[]
@@ -112,19 +114,22 @@ export class Scanner {
       const choices = allItems?.filter(each => !marks.hidden(each.el) && (secret || !marks.privateText(each.el)))
       const row = rowOf(group, reader)
       // An unnamed secret Select trigger can contain the selected item's label.
-      const label = (group.named && reader.nameOf(group.named, !(secret && driver === select))) || undefined
+      const name = group.named && reader.nameOf(group.named, !(secret && driver === select))
+      const placeholderName = !name && !secret && driver === text
+        ? compact(group.anchor.getAttribute("placeholder") ?? "").slice(0, 80) || undefined : undefined
+      const label = name || placeholderName
       const redactText = secret && group.parts.some(el => el.hasAttribute("aria-describedby") || el.hasAttribute("aria-errormessage"))
       const restrictedSelect = driver === select && isMultiple(group.popup)
-      let text: string[] = []
-      if (!hidden) text = redactText ? ["[redacted]"] : driver.text?.(group, reader) ?? []
+      let help: string[] = []
+      if (!hidden) help = redactText ? ["[redacted]"] : driver.text?.(group, reader) ?? []
       let actions: readonly string[] = []
       if (!disabled) actions = restrictedSelect ? ["setOpen"] : driver.actions
       const entry: Entry = {
-        found: group, driver, ref: this.refs.get(group.anchor) ?? "", label,
+        found: group, driver, ref: this.refs.get(group.anchor) ?? "", label, placeholderName,
         row: row.row, rowText: row.text, sections: sectionsOf(group, reader), state: driver.read(group, reader),
         items: choices, allItems, allButtons: buttons, buttons: buttons.filter(el => !marks.hidden(el) && !marks.privateText(el))
           .map(el => ({ el, label: reader.textOf(el) || reader.nameOf(el) })).filter(each => each.label),
-        text, actions, gates, confirm: marks.confirm([group.anchor]),
+        text: help, actions, gates, confirm: marks.confirm([group.anchor]),
         disabled, covered: !!cover && !group.parts.some(part => cover.contains(part)) && !group.parts.includes(marks.owner(cover)!),
         hidden, listed, secret, reader,
       }

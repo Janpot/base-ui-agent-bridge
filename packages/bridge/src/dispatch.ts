@@ -9,6 +9,7 @@ import type { AgentAction } from "./types"
 
 export interface Operation {
   target: HTMLElement
+  args?: unknown[]
   chosen?: Element[]
   displaced?: Element[]
   affected?: Element[]
@@ -104,7 +105,8 @@ export class Dispatch {
       const confirm = marks.confirm(affected)
       const chosen = op.chosen ?? []
       const displaced = op.displaced ?? []
-      const key: Approval = { ref, anchor: current.found.anchor, target: op.target, action, confirm, args, chosen, displaced }
+      const actual = op.args ?? args
+      const key: Approval = { ref, anchor: current.found.anchor, target: op.target, action, confirm, args: actual, chosen, displaced }
       const known = (approved && sameApproval(approved, key)) ||
         (mode === "explicit" && this.approvals.some(each => sameApproval(each, key))) ||
         (op.verificationReopen && this.approvedReopen && sameApproval(this.approvedReopen, key))
@@ -112,12 +114,12 @@ export class Dispatch {
       if (confirm && (mode === "inverse" || (mode === "cleanup" && confirm !== entry.confirm))) return "skipped"
       const step: AgentAction = {
         ref, component: current.found.kind, ...(current.label && { label: current.label }), action,
-        args: [...args], ...(confirm && { confirm }),
+        args: [...actual], ...(confirm && { confirm }),
       }
       if (!preapproved && !known) {
         if (approved && skip) return "skipped"
         if (changes++ === 3) msg.fail(msg.changing(ref))
-        approved = { ...key, args: [...args] }
+        approved = { ...key, args: [...actual] }
         if (this.ask) {
           if (mode === "speculative" && confirm) return "skipped"
           try {

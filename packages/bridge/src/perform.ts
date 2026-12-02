@@ -5,19 +5,21 @@ import type { Dispatch } from "./dispatch"
 import { accordion } from "./drivers/accordion"
 import { isMultiple, select, selectInput } from "./drivers/select"
 import { tabs } from "./drivers/tabs"
-import { actionAlias, holder } from "./find"
+import { accordionAction, actionAlias, fromPlace, holder, itemMatches, itemPlace } from "./find"
 import { changePopup, press } from "./press"
 import * as msg from "./messages"
-import { fold, same, wordsMatch } from "./text"
+import { compact, fold, same, wordsMatch } from "./text"
 import type { Entry } from "./scan"
 import type { AgentStep } from "./types"
 
-function itemOf(entry: Entry, arg: unknown) {
-  const values = entry.items?.filter(each => each.value === arg) ?? []
-  const labels = entry.items?.filter(each => typeof arg === "string" && fold(each.label) === fold(arg)) ?? []
-  const candidates = values.length ? values : labels
-  if (candidates.length > 1) return msg.fail(msg.ambiguousItem(entry, arg, candidates.map(item => item.value)))
-  return candidates[0] ?? msg.fail(msg.noItem(entry, arg))
+function itemOf(ctx: Dispatch, entry: Entry, arg: unknown) {
+  const exact = itemMatches(entry, arg, false)
+  const candidates = exact.length ? exact : itemMatches(entry, arg)
+  if (candidates.length > 1) msg.fail(msg.ambiguousItem(entry, arg, candidates.map(item => exact.length ? item.value : item.label)))
+  if (candidates.length) return { item: candidates[0], exact: !!exact.length }
+  const elsewhere = entry.secret ? [] : ctx.scanner.scan().filter(other =>
+    other.ref !== entry.ref && other.listed && !other.secret && itemMatches(other, arg, false).length > 0)
+  return msg.fail(msg.noItem(entry, arg) + (elsewhere.length === 1 ? msg.itemLocation(elsewhere[0]) : ""))
 }
 
 async function selectValue(ctx: Dispatch, entry: Entry, args: unknown[]) {
@@ -30,7 +32,7 @@ async function selectValue(ctx: Dispatch, entry: Entry, args: unknown[]) {
     if (isMultiple(current.found.popup ?? current.found.anchor)) {
       msg.fail(msg.unsupported(entry, action, ["setOpen"]))
     }
-    let option = itemOf(current, args[0])
+    let { item: option } = itemOf(ctx, current, args[0])
     const rememberDisplay = (source: Entry, label: string, value = source.state.value) => {
       if (typeof value === "string" && fold(value) === fold(label) &&
         source.items?.filter(each => fold(each.label) === fold(label)).length === 1) {
@@ -45,16 +47,19 @@ async function selectValue(ctx: Dispatch, entry: Entry, args: unknown[]) {
     let selected = current.items?.find(each => each.selected)
     let display = current.state.value
     let textBeforeChoice: string | null = null
+    let choiceArgs = args
     const status = await ctx.run(entry, action, args, fresh => {
-      const choice = itemOf(fresh, args[0])
+      const { item: choice, exact } = itemOf(ctx, fresh, args[0])
+      const actual = exact ? args : [choice.value, ...args.slice(1)]
       if (choice.selected) rememberDisplay(fresh, choice.label)
       return {
-        target: choice.el, chosen: [choice.el], displaced: (fresh.allItems ?? []).filter(each => each.selected).map(each => each.el),
+        target: choice.el, args: actual, chosen: [choice.el], displaced: (fresh.allItems ?? []).filter(each => each.selected).map(each => each.el),
         satisfied: choice.selected,
         disabledMessage: msg.itemDisabled(fresh, choice.label),
         run(el) {
           choices = fresh
           option = choice
+          choiceArgs = actual
           selected = fresh.items?.find(each => each.selected)
           display = fresh.state.value
           textBeforeChoice = fresh.found.anchor.textContent
@@ -81,7 +86,7 @@ async function selectValue(ctx: Dispatch, entry: Entry, args: unknown[]) {
       let beforeReopen: { text: string | null; input: string | undefined } | undefined
       const reopen = (closed: Entry) => {
         beforeReopen = { text: closed.found.anchor.textContent, input: inputValue(closed) }
-        return changePopup(ctx, closed, action, args, true, "verification")
+        return changePopup(ctx, closed, action, choiceArgs, true, "verification")
       }
       if (!after.state.open) opened = await reopen(after)
       const optionState = () => {
@@ -152,9 +157,12 @@ function normalizeAction(entry: Entry, step: AgentStep) {
   const valueAsPress = typeof args[0] === "string" &&
     !entry.driver.actions.includes(step.action) && entry.driver.actions.includes("press")
   let action = actionAlias(step.action, valueAsPress)
-  if (holder(entry) && (action === "press" || (entry.driver === accordion && !args.length))) {
-    const label = args[0] ?? step.ref.split(">").at(-1)?.trim()
-    if (entry.items?.some(each => typeof label === "string" && fold(label) === fold(each.label))) {
+  if (holder(entry) && (action === "press" || (entry.driver === accordion && accordionAction(action) && !args.length))) {
+    const ref = compact(step.ref)
+    const label = args[0] ?? (fromPlace(ref)?.name ?? ref)
+    const matches = args.length ? itemMatches(entry, label) : itemMatches(entry, label, false)
+    const named = matches.length > 0 || (!args.length && itemPlace(entry, ref).length > 0)
+    if (named) {
       if (action === "press") action = entry.driver === tabs ? "setValue" : "open"
       args = [label]
     }
@@ -223,14 +231,18 @@ async function setText(ctx: Dispatch, entry: Entry, action: string, args: unknow
 async function setItem(ctx: Dispatch, entry: Entry, action: string, args: unknown[]) {
   const arg = args[0]
   if (Array.isArray(arg)) return msg.fail(msg.onlyItem(entry, action))
-  if (entry.driver === accordion && arg === undefined) return msg.fail(msg.itemRequired(entry, action))
+  const resolve = (current: Entry) => {
+    if (current.driver !== accordion || arg !== undefined) return itemOf(ctx, current, arg)
+    if (current.items?.length === 1) return { item: current.items[0], exact: false }
+    return msg.fail(msg.itemRequired(current, action))
+  }
   const isHolder = holder(entry)
   const followRemount = isHolder || entry.found.anchor instanceof HTMLSelectElement
-  let item = itemOf(entry, arg)
+  let { item } = resolve(entry)
   let want = action === "toggle" ? !item.selected : action !== "close"
   let priorPanel: HTMLElement | undefined
   const status = await ctx.run(entry, action, args, fresh => {
-    const choice = itemOf(fresh, arg)
+    const { item: choice, exact } = resolve(fresh)
     const nativeOption = choice.el instanceof HTMLOptionElement ? choice.el : undefined
     if (nativeOption) {
       const matches = fresh.allItems?.filter(each => (each.el as HTMLOptionElement).value === nativeOption.value) ?? []
@@ -243,6 +255,7 @@ async function setItem(ctx: Dispatch, entry: Entry, action: string, args: unknow
     const displaced = (fresh.allItems ?? []).filter(each => each.selected && (fresh.driver === accordion || each.el !== choice.el))
     return {
       target: nativeOption ? fresh.found.anchor : choice.el,
+      args: exact ? args : [choice.value, ...args.slice(1)],
       chosen: [choice.el],
       displaced: displaced.map(each => each.el),
       affected: [choice.el, ...displaced.map(each => each.el)],
@@ -290,6 +303,23 @@ async function setItem(ctx: Dispatch, entry: Entry, action: string, args: unknow
   ctx.postcondition = verifyMember
 }
 
+async function openItems(ctx: Dispatch, entry: Entry, args: unknown[]) {
+  const labels: unknown[] = Array.isArray(args[0]) ? args[0] : [args[0]]
+  for (const label of labels) itemOf(ctx, entry, label)
+  const checks: NonNullable<Dispatch["postcondition"]>[] = []
+  for (const label of labels) {
+    ctx.postcondition = undefined
+    await setItem(ctx, live(ctx, entry) ?? msg.fail(msg.unavailable(entry.ref)), "open", [label])
+    if (ctx.postcondition) checks.push(ctx.postcondition)
+  }
+  ctx.postcondition = () => {
+    for (const check of checks) check()
+    const current = live(ctx, entry) ?? msg.fail(msg.unavailable(entry.ref))
+    for (const label of labels) {
+      if (!itemOf(ctx, current, label).item.selected) msg.fail(msg.wrongTake(current, "setValue", current.state.value, labels))
+    }
+  }
+}
 
 export function expectation(entry: Entry, arg: unknown) {
   if (entry.secret) return msg.forbiddenCheck(entry)
@@ -310,6 +340,7 @@ export async function perform(ctx: Dispatch, entry: Entry, step: AgentStep) {
     if (mismatch) msg.fail(mismatch)
     return
   }
+  if (action === "setValue" && entry.driver === accordion && entry.actions.includes("open")) return openItems(ctx, entry, args)
   if (!entry.actions.includes(action)) return msg.fail(msg.unsupported(entry, action))
   if (action === "press") return press(ctx, entry, args)
   if (action === "setValue" && entry.driver === select) return selectValue(ctx, entry, args)

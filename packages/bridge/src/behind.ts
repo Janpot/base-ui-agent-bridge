@@ -1,7 +1,7 @@
 // Adapted from UI SDK page/agent/agent.ts at b5468c6.
 import type { Dispatch } from "./dispatch"
 import { click, elements, frame, frames, panelOf, panelReady, shown, task, until } from "./dom"
-import { actionAlias, find, fromPlace, holder } from "./find"
+import { accordionAction, actionAlias, find, findInOwner, fromPlace, holder, itemMatches, itemPlace, scopedPopup, unique } from "./find"
 import { byLinks, portalOf } from "./marks"
 import * as msg from "./messages"
 import type { Entry } from "./scan"
@@ -139,7 +139,7 @@ async function enter(ctx: Dispatch, place: Place, skips: Skips, scope?: string) 
     } else await frame()
   }
   const ready = !!after.length && item.getAttribute(stateAttr) === "true"
-  if (status === "satisfied") return { ready, alreadySelected: true, restore: async () => {} }
+  if (status === "satisfied") return { ready, item, alreadySelected: true, restore: async () => {} }
   if (!after.length) return
   const displaced = before.filter(el => !after.includes(el))
   const restore = async () => {
@@ -175,13 +175,67 @@ async function enter(ctx: Dispatch, place: Place, skips: Skips, scope?: string) 
     }
     await frame()
   }
-  return { ready, alreadySelected: false, restore }
+  return { ready, item, alreadySelected: false, restore }
 }
 
-export async function walk(ctx: Dispatch, match?: (entries: Entry[]) => Entry | undefined, scope?: string) {
+export function itemPanel(entry: Entry, step: AgentStep) {
+  const action = actionAlias(step.action)
+  const arg = step.args?.[0]
+  if (typeof arg !== "string" || (action !== "setValue" && !accordionAction(action) && action !== "press") ||
+      itemMatches(entry, arg, false).length) return []
+  return itemPlace(entry, step.ref)
+}
+
+function inPanel(entries: Entry[], item: HTMLElement) {
+  const panel = panelOf(item)
+  return panel ? entries.filter(entry => [...entry.reader.marks.chain(entry.found.anchor)].includes(panel)) : []
+}
+
+function nestedItem(entries: Entry[], entry: Entry, step: AgentStep) {
+  const action = actionAlias(step.action)
+  const arg = step.args?.[0]
+  const candidates = entries.filter(other => !other.secret && (other.actions.includes(action) ||
+    (action === "setValue" && other.found.kind === "accordion" && other.actions.includes("open")) ||
+    (action === "press" && holder(other) && other.actions.length)))
+  const exact = candidates.filter(other => itemMatches(other, arg, false).length)
+  const winner = unique(exact.length || itemMatches(entry, arg).length
+    ? exact : candidates.filter(other => itemMatches(other, arg).length), String(arg))
+  if (winner) {
+    const matches = itemMatches(winner, arg)
+    if (matches.length > 1) msg.fail(msg.ambiguousItem(winner, arg, matches.map(item => item.label)))
+    return winner
+  }
+}
+
+async function insideItem(ctx: Dispatch, entry: Entry, step: AgentStep, seen: (entries: Entry[]) => void, skips: Skips) {
+  const named = itemPanel(entry, step)
+  if (named.length > 1) msg.fail(msg.ambiguousItem(entry, step.ref, named.map(item => item.label)))
+  if (!named.length) return
+  const item = named[0]
+  if (item.selected) return nestedItem(inPanel(listed(ctx), item.el), entry, step)
+  const destination = places([entry]).find(place => place.el === item.el)
+  if (!destination) return
+  const entered = await enter(ctx, destination, skips)
+  let committed = false
+  try {
+    if (!entered?.ready) return
+    const entries = inPanel(listed(ctx), entered.item)
+    seen(entries)
+    const winner = nestedItem(entries, entry, step)
+    committed = !!winner
+    return winner
+  } finally {
+    if (!committed) await entered?.restore()
+  }
+}
+
+type Route = { route: Place[]; revealed: Entry[] }
+
+export async function walk(ctx: Dispatch, match?: (entries: Entry[], item: HTMLElement) => Entry | undefined, scope?: string) {
   const captures = new Map<string, Capture>()
   const outline: { path: string; labels: string[] }[] = []
-  const routes: { route: Place[]; revealed: Set<string> }[] = []
+  const routes: Route[] = []
+  const visited: Route[] = []
   const skips: Skips = new Map()
   let budget = 24
   async function visit(route: Place[], known: Set<string>) {
@@ -204,8 +258,12 @@ export async function walk(ctx: Dispatch, match?: (entries: Entry[]) => Entry | 
           const labels = revealed.flatMap(entry => entry.label ?? [])
           if (labels.length) outline.push({ path: path.join(" > "), labels })
           for (const entry of revealed) if (!captures.has(entry.ref)) captures.set(entry.ref, { entry, path })
-          if (match?.(revealed)) routes.push({ route: next, revealed: new Set(revealed.map(entry => entry.ref)) })
-          else await visit(next, new Set([...known, ...previous]))
+          const found = { route: next, revealed }
+          if (match?.(revealed, entered.item)) routes.push(found)
+          else {
+            if (match) visited.push(found)
+            await visit(next, new Set([...known, ...previous]))
+          }
         } finally {
           await entered.restore()
         }
@@ -214,47 +272,96 @@ export async function walk(ctx: Dispatch, match?: (entries: Entry[]) => Entry | 
     }
   }
   await visit([], new Set())
-  return { captures: [...captures.values()], outline, routes, skips }
+  return { captures: [...captures.values()], outline, routes, visited, skips }
 }
 
-export async function search(ctx: Dispatch, step: AgentStep, seen: (entries: Entry[]) => void) {
+export async function search(ctx: Dispatch, step: AgentStep, seen: (entries: Entry[]) => void,
+  namedOwner: Entry | undefined, liveFallback: () => Entry | undefined) {
   const action = actionAlias(step.action)
   const text = typeof step.args?.[0] === "string" ? step.args[0] : undefined
-  const match = (entries: Entry[]) => find(entries, step.ref, action, text)
-  const scope = fromPlace(step.ref)
-  const result = await walk(ctx, match, scope?.place)
+  const exact = (entries: Entry[]) => {
+    const entry = find(entries, step.ref, action, text)
+    if (entry && !itemPanel(entry, step).length) return entry
+  }
+  const near = (entries: Entry[]) => find(entries, step.ref, action, text, true)
+  const scope = fromPlace(compact(step.ref))
+  const named = namedOwner && itemPanel(namedOwner, step)
+  const destination = named?.length === 1 && !named[0].selected ? named[0].el : undefined
+  let panelEntries: Entry[] = []
+  const result = await walk(ctx, (entries, item) => {
+    if (item === destination) panelEntries = inPanel(entries, item)
+    return exact(entries)
+  }, scope?.place)
+  const { skips } = result
   seen(result.captures.map(({ entry }) => entry))
   if (ctx.signal?.aborted) msg.fail(msg.cancelled(step.ref, action))
-  if (result.routes.length > 1) msg.fail(msg.ambiguousPlaces(scope?.name ?? step.ref, result.routes.map(({ route }) => route.map(each => each.label))) +
-    msg.walkSkipNote(result.skips))
-  const winner = result.routes[0]
-  if (winner) {
+
+  const replay = async (routes: Route[], match: (entries: Entry[], item: HTMLElement) => { entry: Entry; button?: string } | undefined) => {
+    if (routes.length > 1) msg.fail(msg.ambiguousPlaces(scope?.name ?? step.ref, routes.map(({ route }) => route.map(each => each.label))) +
+      msg.walkSkipNote(skips))
+    const winner = routes[0]
+    if (!winner) return
     const restores: (() => Promise<void>)[] = []
     let committed = false
     try {
       let entries: Entry[] = []
       let revealed: Entry[] = []
+      let item: HTMLElement | undefined
       for (const place of winner.route) {
         const before = new Set(listed(ctx).map(entry => entry.ref))
-        const entered = await enter(ctx, place, result.skips, scope?.place)
+        const entered = await enter(ctx, place, skips, scope?.place)
         if (entered) restores.push(entered.restore)
         if (!entered?.ready) {
-          revealed = []
+          item = undefined
           break
         }
         // A skipped restore can leave the route open, so reuse its original reveal set in that case.
+        item = entered.item
         entries = listed(ctx)
-        revealed = entries.filter(entry => entered.alreadySelected ? winner.revealed.has(entry.ref) : !before.has(entry.ref))
+        revealed = entries.filter(entry => entered.alreadySelected
+          ? winner.revealed.some(original => original.ref === entry.ref) : !before.has(entry.ref))
       }
-      const current = match(revealed)
+      const current = item && match(revealed, item)
       if (current) {
         ctx.checkEarlier?.(entries)
         committed = true
-        return { entry: current }
+        return current
       }
     } finally {
       if (!committed) for (const restore of restores.reverse()) await restore()
     }
   }
-  return { outline: msg.outline(result.outline), skipped: msg.walkSkipNote(result.skips) }
+
+  const component = (entry?: Entry) => entry && { entry }
+  let match = await replay(result.routes, entries => component(exact(entries)))
+  if (!match && action !== "expect") {
+    const live = liveFallback()
+    if (live) {
+      if (destination && live.ref === namedOwner?.ref) {
+        const route = result.visited.find(each => each.route.at(-1)?.el === destination)
+        if (route && nestedItem(panelEntries, live, step)) {
+          match = await replay([route], (entries, item) => component(nestedItem(inPanel(entries, item), live, step)))
+        }
+      } else {
+        match = component(await insideItem(ctx, live, step, seen, skips))
+      }
+      match ??= { entry: live }
+    }
+    if (!match) {
+      const fallback = (entries: Entry[]) => find(entries, step.ref, action, text) ?? near(entries)
+      const behind = await replay(result.visited.filter(({ revealed }) => fallback(revealed)),
+        entries => component(fallback(entries)))
+      if (behind) match = { entry: await insideItem(ctx, behind.entry, step, seen, skips) ?? behind.entry }
+    }
+  }
+  if (!match && scope) {
+    const owners = (entries: Entry[], near: boolean) => component(findInOwner(entries, scope, action, text, near)) ??
+      (action === "expect" ? undefined : scopedPopup(entries, step, near))
+    for (const near of action === "expect" ? [false] : [false, true]) {
+      const matchOwner = (entries: Entry[]) => owners(entries, near)
+      match = matchOwner(listed(ctx)) ?? await replay(result.visited.filter(({ revealed }) => matchOwner(revealed)), matchOwner)
+      if (match) break
+    }
+  }
+  return { ...match, outline: msg.outline(result.outline), skips }
 }

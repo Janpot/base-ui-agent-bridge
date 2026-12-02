@@ -1,6 +1,6 @@
 // Adapted from UI SDK page/agent/agent.ts at b5468c6.
 import { act } from "./act"
-import { places, search } from "./behind"
+import { places } from "./behind"
 import { closedOf, listings, moreOf } from "./describe"
 import { Settling } from "./dom"
 import { cancelled, malformed } from "./messages"
@@ -47,7 +47,7 @@ export function createAgent(options: { allow?: Allow; timeout?: number } = {}): 
   }
   const runAct = (input: ActInput, allow?: Allow, signal?: AbortSignal) =>
     enqueue(() => settling.observe(() =>
-      act(scanner, settling, input, signal, asking([options.allow, allow], timeout, signal), asAgent, search)),
+      act(scanner, settling, input, signal, asking([options.allow, allow], timeout, signal), asAgent)),
       signal, () => {
         const error = malformed(input) ?? { step: 0, message: cancelled(input.steps[0].ref, input.steps[0].action) }
         return { ok: false, error, steps: [], appeared: [], values: {} }
