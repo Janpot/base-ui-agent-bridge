@@ -1,0 +1,206 @@
+{
+  "date": "2026-12-02T02:03:34.137Z",
+  "model": "sonnet",
+  "headless": true,
+  "commit": "515865cb781f85bcc43052156472bd7106378737",
+  "dirty": false,
+  "sites": [
+    {
+      "id": "cloudflare-status",
+      "name": "Cloudflare Status, Locations",
+      "url": "https://www.cloudflarestatus.com/locations",
+      "rounds": [
+        [
+          {
+            "library": "Cloudflare Status, Locations",
+            "tools": "browser",
+            "calls": 9,
+            "chars": 520522,
+            "seconds": 23.673,
+            "tokens": 60097,
+            "cost": 0.050533,
+            "seen": 11037,
+            "correct": true,
+            "detail": "region=\"Europe\", search=\"Prague\", query region=\"Europe\", query search=\"Prague\", time zone=\"UTC\", theme=\"Theme: light. Activate to switch to dark.\", Prague visible=true",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://www.cloudflarestatus.com/locations?region=Europe&search=Prague",
+            "ariaSnapshotChars": 119616,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "event-ingest.cloudflarestatus.com"
+              }
+            ]
+          },
+          {
+            "library": "Cloudflare Status, Locations",
+            "tools": "bridge",
+            "calls": 6,
+            "chars": 40628,
+            "seconds": 28.433,
+            "tokens": 43143,
+            "cost": 0.041668699999999996,
+            "seen": 4716,
+            "correct": true,
+            "detail": "region=\"Europe\", search=\"Prague\", query region=\"Europe\", query search=\"Prague\", time zone=\"UTC\", theme=\"Theme: light. Activate to switch to dark.\", Prague visible=true",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://www.cloudflarestatus.com/locations?region=Europe&search=Prague",
+            "bridgeSnapshotChars": 10946,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "event-ingest.cloudflarestatus.com"
+              },
+              {
+                "method": "POST",
+                "host": "event-ingest.cloudflarestatus.com"
+              },
+              {
+                "method": "POST",
+                "host": "event-ingest.cloudflarestatus.com"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "library": "Cloudflare Status, Locations",
+            "tools": "browser",
+            "calls": 9,
+            "chars": 520522,
+            "seconds": 21.66,
+            "tokens": 59020,
+            "cost": 0.04930929999999999,
+            "seen": 10737,
+            "correct": true,
+            "detail": "region=\"Europe\", search=\"Prague\", query region=\"Europe\", query search=\"Prague\", time zone=\"UTC\", theme=\"Theme: light. Activate to switch to dark.\", Prague visible=true",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://www.cloudflarestatus.com/locations?region=Europe&search=Prague",
+            "ariaSnapshotChars": 119616,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "event-ingest.cloudflarestatus.com"
+              }
+            ]
+          },
+          {
+            "library": "Cloudflare Status, Locations",
+            "tools": "bridge",
+            "calls": 5,
+            "chars": 2168,
+            "seconds": 14.872,
+            "tokens": 27392,
+            "cost": 0.028445399999999996,
+            "seen": 2173,
+            "correct": true,
+            "detail": "region=\"Europe\", search=\"Prague\", query region=\"Europe\", query search=\"Prague\", time zone=\"UTC\", theme=\"Theme: light. Activate to switch to dark.\", Prague visible=true",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://www.cloudflarestatus.com/locations?search=Prague&region=Europe",
+            "bridgeSnapshotChars": 10946,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "event-ingest.cloudflarestatus.com"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "library": "Cloudflare Status, Locations",
+            "tools": "browser",
+            "calls": 8,
+            "chars": 628657,
+            "seconds": 20.181,
+            "tokens": 53645,
+            "cost": 0.044763300000000006,
+            "seen": 13724,
+            "correct": true,
+            "detail": "region=\"Europe\", search=\"Prague\", query region=\"Europe\", query search=\"Prague\", time zone=\"UTC\", theme=\"Theme: light. Activate to switch to dark.\", Prague visible=true",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://www.cloudflarestatus.com/locations?region=Europe&search=Prague",
+            "ariaSnapshotChars": 119616,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "event-ingest.cloudflarestatus.com"
+              }
+            ]
+          },
+          {
+            "library": "Cloudflare Status, Locations",
+            "tools": "bridge",
+            "calls": 5,
+            "chars": 40521,
+            "seconds": 25.01,
+            "tokens": 35899,
+            "cost": 0.0392071,
+            "seen": 4609,
+            "correct": true,
+            "detail": "region=\"Europe\", search=\"Prague\", query region=\"Europe\", query search=\"Prague\", time zone=\"UTC\", theme=\"Theme: light. Activate to switch to dark.\", Prague visible=true",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://www.cloudflarestatus.com/locations?region=Europe&search=Prague",
+            "bridgeSnapshotChars": 10946,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "event-ingest.cloudflarestatus.com"
+              },
+              {
+                "method": "POST",
+                "host": "event-ingest.cloudflarestatus.com"
+              },
+              {
+                "method": "POST",
+                "host": "event-ingest.cloudflarestatus.com"
+              }
+            ]
+          }
+        ]
+      ],
+      "medians": [
+        {
+          "library": "Cloudflare Status, Locations",
+          "tools": "browser",
+          "calls": 9,
+          "chars": 520522,
+          "seconds": 21.66,
+          "tokens": 59020,
+          "cost": 0.04930929999999999,
+          "seen": 11037,
+          "correct": "3/3"
+        },
+        {
+          "library": "Cloudflare Status, Locations",
+          "tools": "bridge",
+          "calls": 5,
+          "chars": 40521,
+          "seconds": 25.01,
+          "tokens": 35899,
+          "cost": 0.0392071,
+          "seen": 4609,
+          "correct": "3/3"
+        }
+      ]
+    }
+  ]
+}

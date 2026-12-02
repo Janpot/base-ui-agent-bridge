@@ -43,6 +43,19 @@ On [UI SDK's agent benchmark](benchmarks/agent), one settings-screen task, media
 
 The bridge was developed against this screen, so this shows it handles this task as UI SDK's bridge does, not that it generalises. The [report](docs/benchmark.md) has every round, every attempt, the method and the caveats.
 
+### On real sites
+
+The same comparison on ten public pages that use Base UI in production (Cloudflare, Intercom, Cal.com, OpenRouter, Zed, shadcn/ui, and docs hosted by Mintlify), with the bridge injected into the page:
+
+| | Browser tools | Bridge |
+| --- | --- | --- |
+| Runs correct | 30 of 30 | 28 of 30 |
+| Tool calls | 90 | 52 |
+| Tokens | 676.0k | 419.9k |
+| Time | 222 s | 229 s |
+
+The gain is real and much smaller than on the settings screen: 38% fewer tokens, the same time, and two failed runs. On two of the ten pages the bridge used more tokens than browser tools. The [real-site report](docs/benchmark-sites.md) has every page, the method, and what the bridge could not do on these pages.
+
 ## Use the bridge
 
 `packages/bridge` exports `base-ui-agent-bridge`, a dependency-free TypeScript library that reads the DOM and drives controls with scripted events.
@@ -70,3 +83,4 @@ const unregister = registerTools(agent, {
 | [`probes`](probes) | Real-browser tests that back the research. They test Base UI, not the bridge. |
 | [`benchmarks/agent`](benchmarks/agent) | A port of UI SDK's agent benchmark: one settings-screen task, measured with browser tools and with agent tools. Raw results are in `results/`. |
 | [`docs/benchmark.md`](docs/benchmark.md) | The benchmark report. |
+| [`docs/benchmark-sites.md`](docs/benchmark-sites.md) | The same comparison on ten real sites that use Base UI. |

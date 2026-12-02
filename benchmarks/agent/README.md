@@ -47,6 +47,11 @@ From `benchmarks/agent`, with Claude Code, Bun, and Playwright Chromium installe
 node sites/bench.mjs sites/example-base-ui-docs.mjs --runs 1 --headless
 ```
 
+Both arms may pipe the tool's output through `grep`, `head`, `tail` or `sed`:
+Claude Code cuts an output over about 30 KB to a 2 KB preview, and a real page's
+accessibility snapshot is larger. The table shows the text the tools returned
+and the text the model saw.
+
 Pass more module paths to run sites in sequence. The defaults are one round
 and `sonnet`. Use `--out <dir>` to choose an output directory.
 

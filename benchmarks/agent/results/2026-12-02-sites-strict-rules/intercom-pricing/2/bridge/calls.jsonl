@@ -1,0 +1,5 @@
+{"at":3335,"ms":9560,"tool":"act","args":["[redacted]"],"chars":519}
+{"at":14836,"ms":9076,"tool":"query","args":["[redacted]"],"chars":2}
+{"at":24061,"ms":19,"tool":"snapshot","args":[],"chars":6141}
+{"at":26667,"ms":1870,"tool":"act","args":["[redacted]"],"chars":3957}
+{"at":30794,"ms":22,"tool":"done","args":[],"chars":5}

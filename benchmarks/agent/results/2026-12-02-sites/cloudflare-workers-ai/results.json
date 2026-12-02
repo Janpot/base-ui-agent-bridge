@@ -1,0 +1,238 @@
+{
+  "date": "2026-12-02T02:20:15.708Z",
+  "model": "sonnet",
+  "headless": true,
+  "commit": "e194fd390be50da0759e66ffada5c5361f173f07",
+  "dirty": false,
+  "sites": [
+    {
+      "id": "cloudflare-workers-ai",
+      "name": "Cloudflare Workers AI model catalog",
+      "url": "https://developers.cloudflare.com/workers-ai/models/",
+      "rounds": [
+        [
+          {
+            "library": "Cloudflare Workers AI model catalog",
+            "tools": "browser",
+            "calls": 8,
+            "chars": 692304,
+            "seconds": 16.31,
+            "tokens": 41771,
+            "cost": 0.04133380000000001,
+            "seen": 9749,
+            "correct": true,
+            "detail": "sort=\"Oldest first\", search=\"whisper\", selected=[\"whisper\",\"whisper-large-v3-turbo\"]",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://developers.cloudflare.com/workers-ai/models/?search=whisper&sort=oldest",
+            "ariaSnapshotChars": 146645,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "developers.cloudflare.com"
+              },
+              {
+                "method": "POST",
+                "host": "privacyportal.onetrust.com"
+              },
+              {
+                "method": "POST",
+                "host": "developers.cloudflare.com"
+              },
+              {
+                "method": "POST",
+                "host": "developers.cloudflare.com"
+              }
+            ]
+          },
+          {
+            "library": "Cloudflare Workers AI model catalog",
+            "tools": "bridge",
+            "calls": 4,
+            "chars": 6275,
+            "seconds": 13.257,
+            "tokens": 29289,
+            "cost": 0.0320938,
+            "seen": 4823,
+            "correct": true,
+            "detail": "sort=\"Oldest first\", search=\"whisper\", selected=[\"whisper\",\"whisper-large-v3-turbo\"]",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://developers.cloudflare.com/workers-ai/models/?search=whisper&sort=oldest",
+            "bridgeSnapshotChars": 11236,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "developers.cloudflare.com"
+              },
+              {
+                "method": "POST",
+                "host": "privacyportal.onetrust.com"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "library": "Cloudflare Workers AI model catalog",
+            "tools": "browser",
+            "calls": 8,
+            "chars": 692304,
+            "seconds": 20.761,
+            "tokens": 52776,
+            "cost": 0.047928700000000005,
+            "seen": 11165,
+            "correct": true,
+            "detail": "sort=\"Oldest first\", search=\"whisper\", selected=[\"whisper\",\"whisper-large-v3-turbo\"]",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://developers.cloudflare.com/workers-ai/models/?search=whisper&sort=oldest",
+            "ariaSnapshotChars": 146645,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "developers.cloudflare.com"
+              },
+              {
+                "method": "POST",
+                "host": "privacyportal.onetrust.com"
+              },
+              {
+                "method": "POST",
+                "host": "developers.cloudflare.com"
+              },
+              {
+                "method": "POST",
+                "host": "developers.cloudflare.com"
+              }
+            ]
+          },
+          {
+            "library": "Cloudflare Workers AI model catalog",
+            "tools": "bridge",
+            "calls": 4,
+            "chars": 6275,
+            "seconds": 13.091,
+            "tokens": 30809,
+            "cost": 0.039816000000000004,
+            "seen": 6280,
+            "correct": true,
+            "detail": "sort=\"Oldest first\", search=\"whisper\", selected=[\"whisper\",\"whisper-large-v3-turbo\"]",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://developers.cloudflare.com/workers-ai/models/?search=whisper&sort=oldest",
+            "bridgeSnapshotChars": 11236,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "developers.cloudflare.com"
+              },
+              {
+                "method": "POST",
+                "host": "privacyportal.onetrust.com"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "library": "Cloudflare Workers AI model catalog",
+            "tools": "browser",
+            "calls": 8,
+            "chars": 692304,
+            "seconds": 20.014,
+            "tokens": 51976,
+            "cost": 0.046977200000000004,
+            "seen": 11001,
+            "correct": true,
+            "detail": "sort=\"Oldest first\", search=\"whisper\", selected=[\"whisper\",\"whisper-large-v3-turbo\"]",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://developers.cloudflare.com/workers-ai/models/?search=whisper&sort=oldest",
+            "ariaSnapshotChars": 146645,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "developers.cloudflare.com"
+              },
+              {
+                "method": "POST",
+                "host": "privacyportal.onetrust.com"
+              },
+              {
+                "method": "POST",
+                "host": "developers.cloudflare.com"
+              },
+              {
+                "method": "POST",
+                "host": "developers.cloudflare.com"
+              }
+            ]
+          },
+          {
+            "library": "Cloudflare Workers AI model catalog",
+            "tools": "bridge",
+            "calls": 3,
+            "chars": 1818,
+            "seconds": 10.796,
+            "tokens": 21064,
+            "cost": 0.0247371,
+            "seen": 1823,
+            "correct": true,
+            "detail": "sort=\"Oldest first\", search=\"whisper\", selected=[\"whisper\",\"whisper-large-v3-turbo\"]",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://developers.cloudflare.com/workers-ai/models/?search=whisper&sort=oldest",
+            "bridgeSnapshotChars": 11236,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "developers.cloudflare.com"
+              },
+              {
+                "method": "POST",
+                "host": "privacyportal.onetrust.com"
+              }
+            ]
+          }
+        ]
+      ],
+      "medians": [
+        {
+          "library": "Cloudflare Workers AI model catalog",
+          "tools": "browser",
+          "calls": 8,
+          "chars": 692304,
+          "seconds": 20.014,
+          "tokens": 51976,
+          "cost": 0.046977200000000004,
+          "seen": 11001,
+          "correct": "3/3"
+        },
+        {
+          "library": "Cloudflare Workers AI model catalog",
+          "tools": "bridge",
+          "calls": 4,
+          "chars": 6275,
+          "seconds": 13.091,
+          "tokens": 29289,
+          "cost": 0.0320938,
+          "seen": 4823,
+          "correct": "3/3"
+        }
+      ]
+    }
+  ]
+}

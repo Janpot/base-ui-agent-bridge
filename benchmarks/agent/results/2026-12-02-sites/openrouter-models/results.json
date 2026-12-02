@@ -1,0 +1,594 @@
+{
+  "date": "2026-12-02T02:29:29.935Z",
+  "model": "sonnet",
+  "headless": true,
+  "commit": "e194fd390be50da0759e66ffada5c5361f173f07",
+  "dirty": false,
+  "sites": [
+    {
+      "id": "openrouter-models",
+      "name": "OpenRouter Models",
+      "url": "https://openrouter.ai/models",
+      "rounds": [
+        [
+          {
+            "library": "OpenRouter Models",
+            "tools": "browser",
+            "calls": 12,
+            "chars": 356752,
+            "seconds": 22.468,
+            "tokens": 52899,
+            "cost": 0.05153260000000001,
+            "seen": 10580,
+            "correct": true,
+            "detail": "{\"imageChecked\":\"true\",\"providersExpanded\":\"true\",\"sort\":\"Pricing: Low to High\",\"search\":\"vision\"}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://openrouter.ai/models?q=vision&input_modalities=image&order=pricing-low-to-high",
+            "ariaSnapshotChars": 53949,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "region1.google-analytics.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "openrouter.ai"
+              },
+              {
+                "method": "POST",
+                "host": "openrouter.ai"
+              },
+              {
+                "method": "POST",
+                "host": "1-edx4px47slj2krwknsos7fpzrm-j6kro6grn4fnj6tx6bix5krzwm-mp.client.protect.clerk.com"
+              },
+              {
+                "method": "POST",
+                "host": "openrouter.ai"
+              },
+              {
+                "method": "POST",
+                "host": "openrouter.ai"
+              },
+              {
+                "method": "POST",
+                "host": "region1.google-analytics.com"
+              },
+              {
+                "method": "POST",
+                "host": "openrouter.ai"
+              },
+              {
+                "method": "POST",
+                "host": "openrouter.ai"
+              },
+              {
+                "method": "POST",
+                "host": "region1.google-analytics.com"
+              }
+            ]
+          },
+          {
+            "library": "OpenRouter Models",
+            "tools": "bridge",
+            "calls": 5,
+            "chars": 20440,
+            "seconds": 17.17,
+            "tokens": 35027,
+            "cost": 0.0390729,
+            "seen": 9385,
+            "correct": false,
+            "detail": "{\"imageChecked\":\"true\",\"providersExpanded\":\"false\",\"sort\":\"Pricing: Low to High\",\"search\":\"vision\"}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://openrouter.ai/models?q=vision&input_modalities=image&order=pricing-low-to-high",
+            "bridgeSnapshotChars": 16060,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "region1.google-analytics.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "openrouter.ai"
+              },
+              {
+                "method": "POST",
+                "host": "openrouter.ai"
+              },
+              {
+                "method": "POST",
+                "host": "1-n3yix724zeu6zu3ynt4xtso5ia-3ha76gcmdyc6uvhchgjg4mbbfu-mp.client.protect.clerk.com"
+              },
+              {
+                "method": "POST",
+                "host": "region1.google-analytics.com"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "library": "OpenRouter Models",
+            "tools": "browser",
+            "calls": 8,
+            "chars": 205381,
+            "seconds": 21.178,
+            "tokens": 56971,
+            "cost": 0.052901,
+            "seen": 13060,
+            "correct": true,
+            "detail": "{\"imageChecked\":\"true\",\"providersExpanded\":\"true\",\"sort\":\"Pricing: Low to High\",\"search\":\"vision\"}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://openrouter.ai/models?q=vision&input_modalities=image&order=pricing-low-to-high",
+            "ariaSnapshotChars": 53949,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "region1.google-analytics.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "openrouter.ai"
+              },
+              {
+                "method": "POST",
+                "host": "openrouter.ai"
+              },
+              {
+                "method": "POST",
+                "host": "1-rnuzixbzf4nwjucd5zfwmgatii-25h2wc7x2fs5r27fhjj6mha6ju-mp.client.protect.clerk.com"
+              },
+              {
+                "method": "POST",
+                "host": "openrouter.ai"
+              },
+              {
+                "method": "POST",
+                "host": "openrouter.ai"
+              },
+              {
+                "method": "POST",
+                "host": "region1.google-analytics.com"
+              },
+              {
+                "method": "POST",
+                "host": "region1.google-analytics.com"
+              }
+            ]
+          },
+          {
+            "library": "OpenRouter Models",
+            "tools": "bridge",
+            "calls": 6,
+            "chars": 23538,
+            "seconds": 41.874,
+            "tokens": 44897,
+            "cost": 0.0531242,
+            "seen": 9775,
+            "correct": true,
+            "detail": "{\"imageChecked\":\"true\",\"providersExpanded\":\"true\",\"sort\":\"Pricing: Low to High\",\"search\":\"vision\"}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://openrouter.ai/models?q=vision&input_modalities=image&order=pricing-low-to-high",
+            "bridgeSnapshotChars": 16060,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "region1.google-analytics.com"
+              },
+              {
+                "method": "POST",
+                "host": "openrouter.ai"
+              },
+              {
+                "method": "POST",
+                "host": "openrouter.ai"
+              },
+              {
+                "method": "POST",
+                "host": "1-e5thuv42ag5qgfhisfdzxzvudm-34zvn5u7pdwmlq33cke3lh5j54-mp.client.protect.clerk.com"
+              },
+              {
+                "method": "POST",
+                "host": "region1.google-analytics.com"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "library": "OpenRouter Models",
+            "tools": "browser",
+            "calls": 10,
+            "chars": 243351,
+            "seconds": 25.309,
+            "tokens": 70830,
+            "cost": 0.0577634,
+            "seen": 12465,
+            "correct": true,
+            "detail": "{\"imageChecked\":\"true\",\"providersExpanded\":\"true\",\"sort\":\"Pricing: Low to High\",\"search\":\"vision\"}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://openrouter.ai/models?q=vision&input_modalities=image&order=pricing-low-to-high",
+            "ariaSnapshotChars": 53951,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "region1.google-analytics.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "openrouter.ai"
+              },
+              {
+                "method": "POST",
+                "host": "openrouter.ai"
+              },
+              {
+                "method": "POST",
+                "host": "1-wtklqcljyk2bmuoouu4c7fefvy-clmkua3ikgrmdk32clqz2dzeka-mp.client.protect.clerk.com"
+              },
+              {
+                "method": "POST",
+                "host": "region1.google-analytics.com"
+              },
+              {
+                "method": "POST",
+                "host": "openrouter.ai"
+              },
+              {
+                "method": "POST",
+                "host": "openrouter.ai"
+              },
+              {
+                "method": "POST",
+                "host": "region1.google-analytics.com"
+              }
+            ]
+          },
+          {
+            "library": "OpenRouter Models",
+            "tools": "bridge",
+            "calls": 9,
+            "chars": 6067,
+            "seconds": 20.028,
+            "tokens": 44509,
+            "cost": 0.0372849,
+            "seen": 4770,
+            "correct": true,
+            "detail": "{\"imageChecked\":\"true\",\"providersExpanded\":\"true\",\"sort\":\"Pricing: Low to High\",\"search\":\"vision\"}",
+            "modelIds": [
+              "claude-sonnet-5-5"
+            ],
+            "usageReported": true,
+            "finalUrl": "https://openrouter.ai/models?q=vision&input_modalities=image&order=pricing-low-to-high",
+            "bridgeSnapshotChars": 16060,
+            "abortedRequests": [
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "region1.google-analytics.com"
+              },
+              {
+                "method": "POST",
+                "host": "browser-intake-us5-datadoghq.com"
+              },
+              {
+                "method": "POST",
+                "host": "openrouter.ai"
+              },
+              {
+                "method": "POST",
+                "host": "openrouter.ai"
+              },
+              {
+                "method": "POST",
+                "host": "1-qhgfei7nsecpsqurmofjixmkvy-33vnmiszjrpct6bqli3dh5jndq-mp.client.protect.clerk.com"
+              },
+              {
+                "method": "POST",
+                "host": "region1.google-analytics.com"
+              }
+            ]
+          }
+        ]
+      ],
+      "medians": [
+        {
+          "library": "OpenRouter Models",
+          "tools": "browser",
+          "calls": 10,
+          "chars": 243351,
+          "seconds": 22.468,
+          "tokens": 56971,
+          "cost": 0.052901,
+          "seen": 12465,
+          "correct": "3/3"
+        },
+        {
+          "library": "OpenRouter Models",
+          "tools": "bridge",
+          "calls": 6,
+          "chars": 20440,
+          "seconds": 20.028,
+          "tokens": 44509,
+          "cost": 0.0390729,
+          "seen": 9385,
+          "correct": "2/3"
+        }
+      ]
+    }
+  ]
+}
