@@ -111,6 +111,31 @@ test("asks again when a new anchor reclaims the approved field's ref", async () 
   expect(replacement.value).toBe("After")
 })
 
+test("asks again before closing a replacement dialog with the same trigger", async () => {
+  const root = html('<button aria-haspopup="dialog" aria-controls="details">Open details</button><dialog id="details" aria-label="Details">Content</dialog>')
+  const original = root.querySelector("dialog")!
+  const replacement = original.cloneNode(true) as HTMLDialogElement
+  const cancelled = vi.fn()
+  original.addEventListener("cancel", cancelled)
+  replacement.addEventListener("cancel", cancelled)
+  original.show()
+  const allow = vi.fn<Allow>(async () => {
+    if (!original.isConnected) return false
+    original.close()
+    original.replaceWith(replacement)
+    replacement.show()
+    return true
+  })
+  const agent = createAgent({ allow })
+  const [{ ref }] = agent.snapshot()
+  const result = await agent.act({ steps: [{ ref, action: "setOpen", args: [false] }] })
+  expect(allow).toHaveBeenCalledTimes(2)
+  expect(allow.mock.calls[0][0]).toEqual(allow.mock.calls[1][0])
+  expect(result.error?.message).toContain("refused setOpen")
+  expect(cancelled).not.toHaveBeenCalled()
+  expect(replacement.open).toBe(true)
+})
+
 test("keeps verification on the dispatched field when a later remount reclaims its ref", async () => {
   const root = html('<input aria-label="Name" value="Before">')
   const original = get(root, "input") as HTMLInputElement

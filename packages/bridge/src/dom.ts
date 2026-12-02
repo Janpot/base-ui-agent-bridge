@@ -105,15 +105,18 @@ export function reach(target: HTMLElement, scroll = true) {
     return [[.5, .5], [.2, .2], [.8, .2], [.2, .8], [.8, .8]].some(([x, y]) => {
       const at = doc.elementFromPoint(box.left + x * box.width, box.top + y * box.height)
       if (!at) return false
+      const modal = at.closest("dialog:modal")
+      if (modal && !modal.contains(target)) {
+        cover = modal
+        return false
+      }
       if (target.contains(at)) return true
       const label = at.closest("label")
       const interactive = at.closest('a[href],button,input,select,textarea,[role=button],[tabindex]')
       if (label instanceof HTMLLabelElement && labels.includes(label) &&
         (!interactive || interactive === alt || interactive === label || !label.contains(interactive))) return true
-      const modal = at.closest("dialog:modal")
       const portal = portalOf(at)
-      if (modal && !modal.contains(target)) cover = modal
-      else if (portal && active.some(backdrop => portalOf(backdrop) === portal)) cover = portal
+      if (portal && active.some(backdrop => portalOf(backdrop) === portal)) cover = portal
       return false
     })
   })

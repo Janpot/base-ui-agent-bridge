@@ -1,7 +1,8 @@
 // Adapted from UI SDK page/agent/agent.ts at b5468c6.
 import type { Dispatch } from "./dispatch"
-import { click, frame, frames, panelOf, panelReady, shown, task, until } from "./dom"
+import { click, elements, frame, frames, panelOf, panelReady, shown, task, until } from "./dom"
 import { actionAlias, find, fromPlace, holder } from "./find"
+import { byLinks, portalOf } from "./marks"
 import * as msg from "./messages"
 import type { Entry } from "./scan"
 import { compact, fold } from "./text"
@@ -29,8 +30,11 @@ export function places(entries: Entry[], known = new Set<string>()): Place[] {
 }
 
 function frontPopup(entries: Entry[]) {
-  const popups = entries.flatMap(entry =>
-    entry.state.open && entry.found.popup ? [{ entry, el: entry.found.popup }] : [])
+  const popups = entries.flatMap(entry => {
+    const el = entry.found.popup
+    return entry.state.open && el && !el.matches("dialog") && (el.matches("[role=menu],[role=listbox]") || portalOf(el))
+      ? [{ entry, el }] : []
+  })
   return popups.reduce<(typeof popups)[number] | undefined>((front, next) => {
     if (!front || [...next.entry.reader.marks.chain(next.el)].includes(front.el)) return next
     if ([...front.entry.reader.marks.chain(front.el)].includes(next.el)) return front
@@ -49,8 +53,10 @@ function frontPopup(entries: Entry[]) {
 }
 
 function edited(trigger: HTMLElement) {
-  const panel = panelOf(trigger)
-  return panel && Array.from(panel.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
+  const panels = byLinks(trigger, "aria-controls")
+  if (trigger.id) panels.push(...elements(trigger.ownerDocument, "[aria-labelledby]").filter(panel =>
+    byLinks(panel, "aria-labelledby").includes(trigger)))
+  return panels.some(panel => Array.from(panel.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
     "input,textarea,select",
   )).some(field => {
     if (field instanceof HTMLSelectElement) {
@@ -58,9 +64,19 @@ function edited(trigger: HTMLElement) {
       const options = Array.from(field.options)
       return options.some(option => option.defaultSelected) && options.some(option => option.selected !== option.defaultSelected)
     }
-    if (field instanceof HTMLInputElement && field.matches("[type=checkbox],[type=radio]")) return field.checked !== field.defaultChecked
-    return field.value !== field.defaultValue
-  })
+    if (!(field instanceof HTMLInputElement)) return field.value !== field.defaultValue.replace(/\r\n?/g, "\n")
+    if (field.matches("[type=checkbox],[type=radio]")) return field.checked !== field.defaultChecked
+    if (field.value === field.defaultValue) return false
+    // Let the browser apply the input type's value sanitization with the same constraints.
+    const pristine = field.ownerDocument.createElement("input")
+    pristine.min = field.min
+    pristine.max = field.max
+    pristine.step = field.step
+    pristine.multiple = field.multiple
+    pristine.type = field.type
+    pristine.defaultValue = field.defaultValue
+    return field.value !== pristine.value
+  }))
 }
 
 function placeName(entry: Entry, el: HTMLElement) {

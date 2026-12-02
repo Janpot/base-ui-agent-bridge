@@ -13,10 +13,9 @@ import type { Entry } from "./scan"
 import type { AgentStep } from "./types"
 
 function itemOf(entry: Entry, arg: unknown) {
-  const values = entry.items?.filter(each => (each.el instanceof HTMLOptionElement ? each.el.value : each.value) === arg) ?? []
-  const publicValues = values.length ? values : entry.items?.filter(each => each.value === arg) ?? []
+  const values = entry.items?.filter(each => each.value === arg) ?? []
   const labels = entry.items?.filter(each => typeof arg === "string" && fold(each.label) === fold(arg)) ?? []
-  const candidates = publicValues.length ? publicValues : labels
+  const candidates = values.length ? values : labels
   if (candidates.length > 1) return msg.fail(msg.ambiguousItem(entry, arg, candidates.map(item => item.value)))
   return candidates[0] ?? msg.fail(msg.noItem(entry, arg))
 }

@@ -463,6 +463,47 @@ test.each([
   expect(clicked).not.toHaveBeenCalled()
 })
 
+test.each(["ARIA banner", "native modeless dialog"])("looks behind tabs with an open %s", async kind => {
+  const popupStyle = { position: "fixed", inset: "auto 0 0", margin: 0 } as const
+  const root = mount(<>
+    <Tabs.Root defaultValue="general">
+      <Tabs.List><Tabs.Tab value="general">General</Tabs.Tab><Tabs.Tab value="billing">Billing</Tabs.Tab></Tabs.List>
+      <Tabs.Panel value="general">Start</Tabs.Panel>
+      <Tabs.Panel value="billing"><input aria-label="Card holder" /></Tabs.Panel>
+    </Tabs.Root>
+    {kind === "ARIA banner"
+      ? <div role="dialog" aria-label="Cookie preferences" style={popupStyle}><button>Accept</button></div>
+      : <dialog aria-label="Cookie preferences" style={popupStyle}><button>Accept</button></dialog>}
+  </>)
+  root.querySelector("dialog")?.show()
+  const agent = createAgent()
+  const open = expect.objectContaining({ component: "dialog", label: "Cookie preferences", open: true })
+  expect(agent.snapshot()).toContainEqual(open)
+  expect(await agent.query({ closed: true, text: "Card holder" })).toMatchObject([
+    { label: "Card holder", offPage: true, section: "Billing" },
+  ])
+  expect(agent.snapshot()).toContainEqual(open)
+  expect((await agent.act({ steps: [{ ref: "Card holder", action: "setValue", args: ["Ada"] }] })).ok).toBe(true)
+  expect(root.querySelector("input")?.value).toBe("Ada")
+  expect(agent.snapshot()).toContainEqual(open)
+})
+
+test.each(["menu", "listbox"])("skips outside tabs while an inline %s is open", async role => {
+  const triggerRole = role === "listbox" ? 'role="combobox"' : ""
+  const root = html(`
+    <button ${triggerRole} aria-haspopup="${role}" aria-controls="choices" aria-expanded="true">Choices</button>
+    <div role="${role}" id="choices"><div>Choice</div></div>
+    <div role="tablist"><button role="tab" aria-selected="true">General</button>
+      <button role="tab" aria-selected="false">Billing</button></div>
+  `)
+  const clicked = vi.fn()
+  get(root, '[role="tab"][aria-selected="false"]').onclick = clicked
+  expect(await createAgent().query({ closed: true, text: "Invoice" })).toMatchObject([
+    { closed: ["Billing"], note: "Not searched while Choices is open: Billing." },
+  ])
+  expect(clicked).not.toHaveBeenCalled()
+})
+
 test("walks tabs inside the frontmost popup and skips tabs inside another open popup", async () => {
   const rearTab = vi.fn()
   const frontTab = vi.fn()
@@ -536,6 +577,86 @@ test("walks away from an edited controlled text input whose default follows its 
   expect(await agent.query({ closed: true, text: "Invoice" })).toMatchObject([{ label: "Invoice", offPage: true }])
   expect(root.querySelector("input")?.value).toBe("Edited")
   expect((await agent.act({ steps: [{ ref: "Invoice", action: "press" }] })).ok).toBe(true)
+})
+
+test.each([
+  ["implicit range", 'type="range" min="10" max="30" step="5"', "20", "25"],
+  ["clamped range", 'type="range" min="10" max="30" step="5" value="44"', "30", "25"],
+  ["rounded range", 'type="range" min="10" max="30" step="5" value="16"', "15", "25"],
+  ["implicit color", 'type="color"', "#000000", "#ff0000"],
+  ["number", 'type="number" value="bad"', "", "7"],
+  ["date", 'type="date" value="2026-02-31"', "", "2026-03-01"],
+  ["time", 'type="time" value="26:00"', "", "10:00"],
+  ["datetime-local", 'type="datetime-local" value="2026-10-12 10:00"', "2026-10-12T10:00", "2026-10-12T11:00"],
+  ["month", 'type="month" value="2026-13"', "", "2026-12"],
+  ["week", 'type="week" value="2026-W99"', "", "2026-W01"],
+  ["multiple email", 'type="email" multiple value=" one@example.com , two@example.com "', "one@example.com,two@example.com", "x@example.com"],
+])("compares %s with its browser-normalized default", async (_kind, attrs, initial, edited) => {
+  const root = mount(<Tabs.Root defaultValue="general">
+    <Tabs.List><Tabs.Tab value="general">General</Tabs.Tab><Tabs.Tab value="billing">Billing</Tabs.Tab></Tabs.List>
+    <Tabs.Panel value="general" keepMounted><div dangerouslySetInnerHTML={{ __html: `<input form="external-form" ${attrs}>` }} /></Tabs.Panel>
+    <Tabs.Panel value="billing"><button>Invoice</button></Tabs.Panel>
+  </Tabs.Root>)
+  const field = root.querySelector("input")!
+  const agent = createAgent()
+  const query = { closed: true, text: "Invoice" }
+  expect(field.value).toBe(initial)
+  expect(await agent.query(query)).toMatchObject([{ label: "Invoice", offPage: true }])
+  field.value = edited
+  expect(await agent.query(query)).toMatchObject([
+    { closed: ["Billing"], note: "Not searched: Billing, because General has unsaved input." },
+  ])
+  expect(field.value).toBe(edited)
+})
+
+test("compares a textarea with its browser-normalized line endings", async () => {
+  const root = mount(<Tabs.Root defaultValue="general">
+    <Tabs.List><Tabs.Tab value="general">General</Tabs.Tab><Tabs.Tab value="billing">Billing</Tabs.Tab></Tabs.List>
+    <Tabs.Panel value="general" keepMounted><textarea /></Tabs.Panel>
+    <Tabs.Panel value="billing"><button>Invoice</button></Tabs.Panel>
+  </Tabs.Root>)
+  const field = root.querySelector("textarea")!
+  field.defaultValue = "First\r\nSecond\rThird"
+  expect(field.value).toBe("First\nSecond\nThird")
+  const agent = createAgent()
+  const query = { closed: true, text: "Invoice" }
+  expect(await agent.query(query)).toMatchObject([{ label: "Invoice", offPage: true }])
+  field.value = "Edited"
+  expect(await agent.query(query)).toMatchObject([
+    { closed: ["Billing"], note: "Not searched: Billing, because General has unsaved input." },
+  ])
+})
+
+test.each(["direct", "reverse"])("preserves a draft in a second %s-linked panel", async link => {
+  const root = html(`
+    <div role="tablist">
+      <button id="general" role="tab" aria-selected="true" aria-controls="summary${link === "direct" ? " detail" : ""}">General</button>
+      <button role="tab" aria-selected="false">Billing</button>
+    </div>
+    <div id="summary">General summary</div>
+    <div id="detail"${link === "reverse" ? ' aria-labelledby="general"' : ""}><textarea>Original</textarea></div>
+  `)
+  const [general, billing] = root.querySelectorAll("button")
+  const detail = get(root, "#detail")
+  const draft = root.querySelector("textarea")!
+  draft.value = "Edited"
+  const clicked = vi.fn(() => {
+    general.setAttribute("aria-selected", "false")
+    billing.setAttribute("aria-selected", "true")
+    detail.innerHTML = "<button>Invoice</button>"
+  })
+  billing.onclick = clicked
+  general.onclick = () => {
+    general.setAttribute("aria-selected", "true")
+    billing.setAttribute("aria-selected", "false")
+    detail.innerHTML = "<textarea>Original</textarea>"
+  }
+  expect(await createAgent().query({ closed: true, text: "Invoice" })).toMatchObject([
+    { closed: ["Billing"], note: "Not searched: Billing, because General has unsaved input." },
+  ])
+  expect(clicked).not.toHaveBeenCalled()
+  expect(draft.isConnected).toBe(true)
+  expect(draft.value).toBe("Edited")
 })
 
 test.each(["implicit", "controlled"] as const)("walks away from an untouched native select with an %s default", async mode => {
