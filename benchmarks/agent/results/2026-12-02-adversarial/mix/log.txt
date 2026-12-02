@@ -1,0 +1,44 @@
+
+Run 1, react, sonnet
+
+Library      Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI mix  browser                  21          22.2k      42 s  202.1k  $0.098  yes    
+Base UI mix  agent                    16          7.6k       42 s  128.9k  $0.075  no     
+Base UI mix  aria-batch-survey-focus  21          10.5k      49 s  156.4k  $0.084  yes    
+
+Run 2, react, sonnet
+
+Library      Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI mix  browser                  19          20.3k      38 s  169.9k  $0.088  yes    
+Base UI mix  agent                    15          8.2k       43 s  123.4k  $0.073  no     
+Base UI mix  aria-batch-survey-focus  18          10.6k      43 s  116.3k  $0.076  yes    
+
+Run 3, react, sonnet
+
+Library      Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI mix  browser                  20          21.9k      41 s  186.2k  $0.094  yes    
+Base UI mix  agent                    15          7.7k       40 s  113.1k  $0.071  no     
+Base UI mix  aria-batch-survey-focus  16          13.4k      45 s  128.4k  $0.080  yes    
+
+Run 4, react, sonnet
+
+Library      Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI mix  browser                  19          20.3k      40 s  164.9k  $0.087  yes    
+Base UI mix  agent                    24          12.7k      70 s  222.0k  $0.118  no     
+Base UI mix  aria-batch-survey-focus  18          12.6k      52 s  144.2k  $0.085  yes    
+
+Run 5, react, sonnet
+
+Library      Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI mix  browser                  19          20.3k      40 s  169.9k  $0.088  yes    
+Base UI mix  agent                    16          8.1k       41 s  128.3k  $0.076  no     
+Base UI mix  aria-batch-survey-focus  17          9.3k       46 s  133.9k  $0.074  yes    
+
+Median of 5 runs
+
+Library      Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI mix  browser                  19          20.3k      40 s  169.9k  $0.088  5/5    
+Base UI mix  agent                    16          8.1k       42 s  128.3k  $0.075  0/5    
+Base UI mix  aria-batch-survey-focus  18          10.6k      46 s  133.9k  $0.080  5/5    
+
+Results and every tool call: results/2026-12-02-adversarial/mix

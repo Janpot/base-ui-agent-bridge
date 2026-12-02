@@ -1,0 +1,44 @@
+
+Run 1, react, sonnet
+
+Library           Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI combobox  browser                  19          54.7k      40 s  324.3k  $0.162  yes    
+Base UI combobox  agent                    10          9.2k       36 s  74.9k   $0.061  no     
+Base UI combobox  aria-batch-survey-focus  6           9.7k       28 s  52.1k   $0.052  yes    
+
+Run 2, react, sonnet
+
+Library           Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI combobox  browser                  19          54.7k      41 s  311.7k  $0.162  yes    
+Base UI combobox  agent                    17          21.7k      51 s  159.3k  $0.095  no     
+Base UI combobox  aria-batch-survey-focus  8           13.7k      35 s  74.8k   $0.062  yes    
+
+Run 3, react, sonnet
+
+Library           Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI combobox  browser                  19          54.7k      44 s  324.3k  $0.163  yes    
+Base UI combobox  agent                    11          9.4k       32 s  83.9k   $0.064  no     
+Base UI combobox  aria-batch-survey-focus  6           10.0k      25 s  54.0k   $0.049  yes    
+
+Run 4, react, sonnet
+
+Library           Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI combobox  browser                  18          54.4k      39 s  294.8k  $0.158  yes    
+Base UI combobox  agent                    12          13.1k      36 s  119.9k  $0.078  no     
+Base UI combobox  aria-batch-survey-focus  7           13.8k      32 s  68.3k   $0.064  yes    
+
+Run 5, react, sonnet
+
+Library           Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI combobox  browser                  19          54.7k      43 s  324.5k  $0.163  yes    
+Base UI combobox  agent                    12          12.3k      39 s  110.2k  $0.077  no     
+Base UI combobox  aria-batch-survey-focus  7           13.8k      33 s  60.1k   $0.058  yes    
+
+Median of 5 runs
+
+Library           Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI combobox  browser                  19          54.7k      41 s  324.3k  $0.162  5/5    
+Base UI combobox  agent                    12          12.3k      36 s  110.2k  $0.077  0/5    
+Base UI combobox  aria-batch-survey-focus  7           13.7k      32 s  60.1k   $0.058  5/5    
+
+Results and every tool call: results/2026-12-02-adversarial/combobox

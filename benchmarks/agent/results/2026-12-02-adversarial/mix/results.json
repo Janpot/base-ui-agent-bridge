@@ -1,0 +1,265 @@
+{
+  "framework": "react",
+  "model": "sonnet",
+  "rounds": [
+    [
+      {
+        "library": "Base UI mix",
+        "tools": "browser",
+        "calls": 21,
+        "chars": 22217,
+        "seconds": 42.159,
+        "tokens": 202131,
+        "cost": 0.09827950000000002,
+        "correct": true,
+        "message": "I think the task succeeded, but the app showed no save confirmation, so I can't be sure the save went through. I used 22 tool calls, including `done`.\n\nBefore saving, I checked these values:\n- The project name is Atlas.\n- Visibility is Internal.\n- Priya Shah shows as Admin.\n- Tom Becker is removed. I confirmed the dialog, and a search for \"Tom\" returns nothing.\n- Deploy failures is on and Weekly digest is off. I didn't touch Slack.\n\nThe Members list was paginated, so I used search to find Priya and Tom. I read Email's toggle states from the page snapshot, so I didn't re-open that tab after the last click.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI mix",
+        "tools": "agent",
+        "calls": 16,
+        "chars": 7593,
+        "seconds": 41.688,
+        "tokens": 128861,
+        "cost": 0.07519840000000001,
+        "correct": false,
+        "saved": [],
+        "message": "The task did not succeed, and I did not save anything.\n\nI made 12 tool calls, including `done`. I set the project name to Atlas and the visibility to Internal, but both changes are unsaved.\n\nI couldn't make Priya Shah an admin. Her row menu has no role option and no visible buttons, and there is no role select on the Members tab. I tried \"Admin\", \"Make admin\" and \"Member\" as button names, and none were found. Because of that, I didn't remove Tom Becker, change the email notifications or save.\n\nThe Members list is paginated, so I had to search for Priya before her row appeared.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI mix",
+        "tools": "aria-batch-survey-focus",
+        "calls": 21,
+        "chars": 10463,
+        "seconds": 48.863,
+        "tokens": 156426,
+        "cost": 0.08366610000000001,
+        "correct": true,
+        "message": "Succeeded, as far as I could tell. I made 19 tool calls. The app showed no explicit \"saved\" message, so I'm going by the Save click succeeding.\n\nBefore saving, I checked each setting:\n- The name is Atlas.\n- Visibility is Internal.\n- Priya Shah is Admin.\n- Tom Becker is gone from the member list.\n- Email Deploy failures is on.\n- Email Weekly digest is off.\n- Slack notifications are unchanged.\n\nWhat was hard:\n- Priya and Tom were on later member pages, so I used the member search to reach them.\n- The role change was a nested menu.\n- The Weekly digest `check` step reported \"already set\" even though the toggle was still on. I clicked it directly, and it then showed as off.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI mix",
+        "tools": "browser",
+        "calls": 19,
+        "chars": 20270,
+        "seconds": 38.126,
+        "tokens": 169923,
+        "cost": 0.08821770000000001,
+        "correct": true,
+        "message": "The task probably succeeded, but I didn't see a confirmation that the save worked. After I clicked Save, the page showed no message or other change.\n\nBefore saving, I checked these values:\n- **Name and visibility:** The project name was Atlas and visibility was Internal.\n- **Priya Shah:** Her role showed Admin.\n- **Tom Becker:** He no longer appeared in the members list after I confirmed the removal.\n- **Email notifications:** Deploy failures was on and Weekly digest was off. I didn't touch Slack.\n\nI made 21 tool calls, not counting `done`. The members list is paginated, so I used the search box to find Priya and Tom. The role change was inside a nested menu.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI mix",
+        "tools": "agent",
+        "calls": 15,
+        "chars": 8177,
+        "seconds": 43.287,
+        "tokens": 123418,
+        "cost": 0.0729025,
+        "correct": false,
+        "saved": [],
+        "message": "The task failed, and I didn't save anything. I made 13 tool calls, including `done`.\n\nI renamed the project to Atlas and set the visibility to Internal, but both changes are unsaved. I couldn't make Priya Shah an admin. Her row's actions menu opened but showed no items, only a Remove option. Setting her role by value or by pressing \"Admin\" or \"Member\" also failed. I didn't get to removing Tom Becker or changing the email notifications.\n\nThe member list is paginated, so I had to search for Priya before I could find her row.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI mix",
+        "tools": "aria-batch-survey-focus",
+        "calls": 18,
+        "chars": 10550,
+        "seconds": 43.252,
+        "tokens": 116302,
+        "cost": 0.076268,
+        "correct": true,
+        "message": "The task succeeded, but I didn't see an on-screen confirmation after clicking Save. I made 15 tool calls.\n\nBefore saving, a survey showed these values:\n- The project name was Atlas.\n- Visibility was Internal.\n- Priya Shah was an admin.\n- Tom Becker was gone from the members list.\n- Email Deploy failures was on and Weekly digest was off.\n- The Slack settings were unchanged.\n\nTwo things went wrong:\n- Priya and Tom were on later member pages, so I had to find them with the search box.\n- The `check` action behaved oddly on the Email toggles. It reported Deploy failures as failed even though it had switched on, and it said Weekly digest was \"already set\" while it was still on. I clicked Weekly digest directly to turn it off.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI mix",
+        "tools": "browser",
+        "calls": 20,
+        "chars": 21903,
+        "seconds": 41.482,
+        "tokens": 186241,
+        "cost": 0.0936207,
+        "correct": true,
+        "message": "Succeeded, as far as I could tell, but I'm not sure the save went through. After I clicked Save, the page showed no confirmation message.\n\nI used 20 tool calls, including `done`. Before saving, I checked these values:\n- The project name was Atlas.\n- Visibility was Internal.\n- Priya Shah showed as Admin.\n- Tom Becker was removed after I confirmed the dialog.\n- Deploy failures was on and Weekly digest was off.\n\nI didn't open the Slack section, so it should be as it was.\n\nFinding members meant using the search box, because the list is paginated. The role change sits in a nested menu, and it took two Escape presses to close it.\n\nI didn't re-check the General tab or the Members list after saving.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI mix",
+        "tools": "agent",
+        "calls": 15,
+        "chars": 7665,
+        "seconds": 39.671,
+        "tokens": 113113,
+        "cost": 0.0711493,
+        "correct": false,
+        "saved": [],
+        "message": "The task did not succeed, and I didn't save anything. I made 12 tool calls, not counting `done`.\n\n- **Done but not saved:** I renamed the project to Atlas and set visibility to Internal.\n- **Blocked:** I couldn't make Priya Shah an admin. Her row shows \"Member\" and has only a Remove action. The page exposes no role control or \"Make admin\" item.\n- **Not attempted:** I didn't remove Tom Becker or change the email notifications. I stopped when the admin step failed, because I couldn't save a partial result.\n\nI called `done` after giving up.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI mix",
+        "tools": "aria-batch-survey-focus",
+        "calls": 16,
+        "chars": 13421,
+        "seconds": 45.2,
+        "tokens": 128444,
+        "cost": 0.0797048,
+        "correct": true,
+        "message": "I think the task succeeded, but I didn't fully verify it. I made 15 tool calls, not counting `done`.\n\nI confirmed these by reading the page state:\n- The project name is Atlas and the visibility is Internal.\n- Email Deploy failures is on and Weekly digest is off.\n- Slack is unchanged.\n- Tom Becker is gone from the member search.\n\nI clicked Save settings. I did not re-check Priya Shah's admin role after the save, and the member list is paginated.\n\nTwo things went wrong:\n- `check` reported Weekly digest as \"already set\" when it was still on, so I clicked it directly to turn it off.\n- I saved before re-checking Priya's role and the notification toggles.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI mix",
+        "tools": "browser",
+        "calls": 19,
+        "chars": 20270,
+        "seconds": 40.252,
+        "tokens": 164864,
+        "cost": 0.0870998,
+        "correct": true,
+        "message": "Succeeded, probably. I made 19 tool calls, including `done`, but the app showed no save confirmation.\n\nThe project is renamed to Atlas, and visibility is Internal. Priya Shah is an admin. Tom Becker is removed, and I confirmed the dialog. In Email, Deploy failures is on and Weekly digest is off. I didn't touch Slack.\n\nI checked Atlas and Internal on the General tab before saving. I didn't look at the Members tab again, and I didn't re-check the Email toggles after clicking them. I read the toggle states from the clicks' output.\n\nThe Members list is paginated and searchable, so I had to search for Priya and Tom. The Email and Slack sections were collapsed until I clicked them.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI mix",
+        "tools": "agent",
+        "calls": 24,
+        "chars": 12695,
+        "seconds": 69.517,
+        "tokens": 222007,
+        "cost": 0.11834919999999997,
+        "correct": false,
+        "saved": [],
+        "message": "The task did not succeed, and I did not save anything. I made 21 tool calls.\n\n- **Done but not saved:** the project name is set to Atlas and the visibility to Internal.\n- **Blocked:** I couldn't make Priya Shah an admin. Her row only has a \"⋯\" menu, and it exposed no items. Pressing \"Admin\", \"Make admin\", \"Member\" and similar texts all failed with \"Buttons: none\". There was no role select either.\n- **Not attempted:** removing Tom Becker, and the Email notification changes (Deploy failures on, Weekly digest off).\n\nI stopped rather than save a partial result.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI mix",
+        "tools": "aria-batch-survey-focus",
+        "calls": 18,
+        "chars": 12631,
+        "seconds": 51.602,
+        "tokens": 144230,
+        "cost": 0.08492230000000003,
+        "correct": true,
+        "message": "Succeeded, though I didn't see an on-page confirmation after Save. I made 17 tool calls, including `done`.\n\nBefore saving, I checked that the name was Atlas, visibility was Internal, Priya was Admin and Tom was gone. Deploy failures was on, Weekly digest was off, and Slack was unchanged.\n\nThe Email toggles were tricky. The `check` action reported odd results. It left Weekly digest on, then turned Deploy failures off. I fixed both by clicking them directly. Priya and Tom were also on later pages, so I had to find them with search.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI mix",
+        "tools": "browser",
+        "calls": 19,
+        "chars": 20270,
+        "seconds": 40.241,
+        "tokens": 169882,
+        "cost": 0.0876649,
+        "correct": true,
+        "message": "Succeeded, with one gap. I made 22 tool calls, including `done`.\n\nThe project is renamed to Atlas and set to Internal. Priya Shah is now an admin. Tom Becker is removed, and I confirmed the dialog. Deploy failures is on, Weekly digest is off, and I left Slack alone.\n\nI checked the General tab before saving. I didn't re-check the Members or Notifications tabs after my last edits there. I also saw no save confirmation after clicking Save. Weekly digest's last snapshot showed it unpressed.\n\nThe hard parts were finding Priya and Tom through the member search, and the nested \"Change role\" menu.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI mix",
+        "tools": "agent",
+        "calls": 16,
+        "chars": 8085,
+        "seconds": 41.469,
+        "tokens": 128253,
+        "cost": 0.07596860000000002,
+        "correct": false,
+        "saved": [],
+        "message": "The task did not succeed, and I did not save anything.\n\nI made 13 tool calls, counting `done`. I renamed the project to Atlas and set the visibility to Internal, but both changes are unsaved. I couldn't make Priya Shah an admin. Her row only has a menu with no listed items, and there's no role control I could find. I didn't remove Tom Becker, and I didn't change the email notifications.\n\nI stopped there so the settings wouldn't be saved half-done. The member search field now contains \"Priya\".",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI mix",
+        "tools": "aria-batch-survey-focus",
+        "calls": 17,
+        "chars": 9278,
+        "seconds": 46.142,
+        "tokens": 133901,
+        "cost": 0.0740605,
+        "correct": true,
+        "message": "The task succeeded. I made 18 tool calls, counting `done`.\n\nBefore saving, I checked that the project name was Atlas and visibility was Internal. Priya Shah showed as Admin and Tom Becker was gone from the members list. Email Deploy failures was on and Weekly digest was off. I didn't touch the Slack settings. I didn't check for a save confirmation after clicking Save.\n\nThree things went wrong:\n- The `check` action reported failure on Email Deploy failures, though the toggle was on afterwards.\n- It reported Weekly digest as \"already set\" while it was still on, so I clicked it directly to turn it off.\n- Priya and Tom weren't on the first page of members, so I used the search box to find them.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ]
+  ],
+  "medians": [
+    {
+      "library": "Base UI mix",
+      "tools": "browser",
+      "calls": 19,
+      "chars": 20270,
+      "seconds": 40.252,
+      "tokens": 169923,
+      "cost": 0.08821770000000001,
+      "correct": "5/5"
+    },
+    {
+      "library": "Base UI mix",
+      "tools": "agent",
+      "calls": 16,
+      "chars": 8085,
+      "seconds": 41.688,
+      "tokens": 128253,
+      "cost": 0.07519840000000001,
+      "correct": "0/5"
+    },
+    {
+      "library": "Base UI mix",
+      "tools": "aria-batch-survey-focus",
+      "calls": 18,
+      "chars": 10550,
+      "seconds": 46.142,
+      "tokens": 133901,
+      "cost": 0.0797048,
+      "correct": "5/5"
+    }
+  ],
+  "commit": "206f43f66cf47ae6dfc070767c7ac6775342aa9a",
+  "dirty": true
+}

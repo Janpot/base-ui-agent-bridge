@@ -1,0 +1,38 @@
+
+Run 1, react, sonnet
+
+Library           Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI continue  agent                    3           5.8k       20 s  27.2k   $0.035  yes    
+Base UI continue  aria-batch-survey-focus  4           8.3k       25 s  35.8k   $0.039  yes    
+
+Run 2, react, sonnet
+
+Library           Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI continue  agent                    3           6.3k       20 s  27.6k   $0.036  yes    
+Base UI continue  aria-batch-survey-focus  4           8.3k       26 s  35.8k   $0.039  yes    
+
+Run 3, react, sonnet
+
+Library           Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI continue  agent                    3           5.8k       20 s  27.2k   $0.034  yes    
+Base UI continue  aria-batch-survey-focus  4           8.3k       23 s  36.0k   $0.039  yes    
+
+Run 4, react, sonnet
+
+Library           Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI continue  agent                    3           5.8k       19 s  27.2k   $0.034  yes    
+Base UI continue  aria-batch-survey-focus  4           8.4k       23 s  36.0k   $0.039  yes    
+
+Run 5, react, sonnet
+
+Library           Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI continue  agent                    4           6.8k       21 s  35.9k   $0.039  yes    
+Base UI continue  aria-batch-survey-focus  4           8.3k       24 s  35.7k   $0.039  yes    
+
+Median of 5 runs
+
+Library           Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI continue  agent                    3           5.8k       20 s  27.2k   $0.035  5/5    
+Base UI continue  aria-batch-survey-focus  4           8.3k       24 s  35.8k   $0.039  5/5    
+
+Results and every tool call: results/2026-12-02-adversarial/continue

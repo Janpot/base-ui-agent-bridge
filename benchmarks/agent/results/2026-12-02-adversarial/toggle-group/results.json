@@ -1,0 +1,263 @@
+{
+  "framework": "react",
+  "model": "sonnet",
+  "rounds": [
+    [
+      {
+        "library": "Base UI toggle-group",
+        "tools": "browser",
+        "calls": 18,
+        "chars": 45374,
+        "seconds": 42.029,
+        "tokens": 185736,
+        "cost": 0.09738139999999998,
+        "correct": true,
+        "message": "Succeeded, with 17 tool calls (counting `done`). I saw no explicit saved message after clicking Save, so I can't confirm the save beyond the form still showing the new values.\n\nI checked each setting before saving:\n- **Project:** the name is Atlas and visibility is Internal.\n- **Members:** Priya Shah shows as Admin. Tom Becker was removed after I confirmed the dialog, and he no longer appears in the list.\n- **Email notifications:** Deploy failures is on and Weekly digest is off. I didn't change Slack.\n\nNothing went badly wrong. The refs changed after some actions, so I re-read them from the snapshots.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI toggle-group",
+        "tools": "agent",
+        "calls": 7,
+        "chars": 4931,
+        "seconds": 24.191,
+        "tokens": 53854,
+        "cost": 0.044535500000000006,
+        "correct": false,
+        "saved": [],
+        "message": "The task did not succeed, and I did not save. I made 8 tool calls.\n\nI renamed the project to Atlas and set visibility to Internal. I made Priya Shah an admin. I removed Tom Becker and confirmed the dialog.\n\nThe Email \"Deploy failures\" and \"Weekly digest\" controls show up only as plain buttons. They show no on/off state, and `setChecked` and `expect` don't work on them. I pressed each once, but I couldn't see their starting state or confirm they now have the right values. Your rules say to check every value before saving, so I stopped.\n\nThe changes are in the open page but unsaved. The two email toggles need a manual check before saving.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI toggle-group",
+        "tools": "aria-batch-survey-focus",
+        "calls": 3,
+        "chars": 4324,
+        "seconds": 18.766,
+        "tokens": 23241,
+        "cost": 0.0271448,
+        "correct": true,
+        "message": "The task succeeded. I made 3 tool calls: survey, batch and done.\n\nThe batch did all of these and then saved:\n- Renamed the project to Atlas.\n- Set visibility to Internal.\n- Made Priya Shah an admin.\n- Removed Tom Becker and confirmed the dialog.\n- Turned on Email Deploy failures and turned off Weekly digest.\n\nI left Slack alone. Every step reported success, but I didn't re-read the page after saving. Nothing went wrong.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI toggle-group",
+        "tools": "browser",
+        "calls": 17,
+        "chars": 40336,
+        "seconds": 42.216,
+        "tokens": 254392,
+        "cost": 0.1274015,
+        "correct": true,
+        "message": "Succeeded, as far as I can tell, using 18 tool calls including `done`. The app showed no save confirmation, so I can't be sure the save registered.\n\nBefore saving, I checked each setting:\n- **Name and visibility:** the project was named Atlas and set to Internal.\n- **Members:** Priya Shah showed as Admin, and Tom Becker was gone after I confirmed the removal.\n- **Email notifications:** Deploy failures was on and Weekly digest was off.\n\nI didn't touch Slack. I didn't re-open the Notifications tab after saving.\n\nThe accordion sections on the Notifications tab started collapsed, so I had to expand Email first.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI toggle-group",
+        "tools": "agent",
+        "calls": 10,
+        "chars": 8158,
+        "seconds": 30.841,
+        "tokens": 71998,
+        "cost": 0.0582297,
+        "correct": true,
+        "message": "Partly succeeded. I made 11 tool calls.\n\nThe name is Atlas, visibility is Internal, Priya Shah is Admin, and Tom Becker is removed. I confirmed those before saving. I pressed Save settings.\n\nI couldn't confirm the email notification toggles. Deploy failures and Weekly digest are plain buttons with no readable on/off state. `setChecked` was rejected, and `expect` returned null. I pressed each once without knowing its starting state, so Deploy failures may not be on and Weekly digest may not be off. Please check those two in the app. I left Slack alone.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI toggle-group",
+        "tools": "aria-batch-survey-focus",
+        "calls": 4,
+        "chars": 8274,
+        "seconds": 21.772,
+        "tokens": 35715,
+        "cost": 0.0388297,
+        "correct": true,
+        "message": "The task succeeded, though I didn't re-check the saved page afterward. I made 5 tool calls before `done`, which was a 6th.\n\nI changed the project name to Atlas and the visibility to Internal. Priya Shah is now an admin, and I removed Tom Becker. In Email notifications, Deploy failures is on and Weekly digest is off. I left Slack alone and saved.\n\nThe one snag was that my first batch looked for a \"Confirm\" button, but the removal dialog's button is labeled \"Remove\". I re-ran the remaining steps with the right button.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI toggle-group",
+        "tools": "browser",
+        "calls": 18,
+        "chars": 45374,
+        "seconds": 46.23,
+        "tokens": 233290,
+        "cost": 0.11917940000000002,
+        "correct": true,
+        "message": "The task succeeded, using 17 tool calls before `done`. I couldn't see a confirmation message after saving.\n\nBefore saving, I checked each setting:\n- **Project name:** Atlas.\n- **Visibility:** Internal.\n- **Priya Shah:** Admin.\n- **Tom Becker:** removed after I confirmed the dialog.\n- **Email notifications:** Deploy failures is on and Weekly digest is off. I didn't touch Slack.\n\nI checked the Email toggles on the Notifications tab right after setting them, not again just before saving. The Members list is long and the snapshots were large, so I filtered some output with grep, which was the only awkward part.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI toggle-group",
+        "tools": "agent",
+        "calls": 8,
+        "chars": 5097,
+        "seconds": 21.844,
+        "tokens": 46159,
+        "cost": 0.0423459,
+        "correct": true,
+        "message": "Partly verified: I saved the settings, but I couldn't confirm the two email toggles.\n\n- **Confirmed:** the project name is Atlas and visibility is Internal. The Priya Shah \"Make admin\" press and the Tom Becker removal both went through, and I confirmed the removal dialog. I didn't re-read either result afterward.\n- **Not confirmed:** Deploy failures and Weekly digest show up as plain buttons with no on/off state. I pressed each once, assuming they toggle. I never saw their starting state, so I can't be sure Deploy failures ended up on and Weekly digest off.\n\nI made 7 tool calls, counting `done`. The first `act` failed at the email step because `setChecked` doesn't work on those buttons. I didn't touch the Slack notifications.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI toggle-group",
+        "tools": "aria-batch-survey-focus",
+        "calls": 5,
+        "chars": 11631,
+        "seconds": 23.506,
+        "tokens": 47216,
+        "cost": 0.046805,
+        "correct": true,
+        "message": "Task succeeded. I made 5 tool calls before `done`, and `done` was a sixth.\n\nFinal state, checked after saving:\n- The project is named Atlas and its visibility is Internal.\n- Priya Shah is an admin.\n- Tom Becker is no longer in the member list.\n- Email notifications have Deploy failures on and Weekly digest off. Slack was left alone.\n\nOne thing went wrong. The remove confirmation was a dialog whose button was labelled \"Remove\", not \"Confirm\". That step failed, so I clicked the button by its ref and re-ran the remaining steps.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI toggle-group",
+        "tools": "browser",
+        "calls": 17,
+        "chars": 40336,
+        "seconds": 41.308,
+        "tokens": 254346,
+        "cost": 0.1274527,
+        "correct": true,
+        "message": "Succeeded, though I never saw a save confirmation message. The Save settings click returned no visible feedback.\n\nI made 17 tool calls before `done`. Before saving, I checked these values:\n- **Project name:** Atlas.\n- **Visibility:** Internal.\n- **Priya Shah:** Admin.\n- **Tom Becker:** removed, after I confirmed the dialog.\n- **Email notifications:** Deploy failures is on and Weekly digest is off. I left Mentions and Slack alone.\n\nI didn't recheck the Email toggles after saving. The Notifications panel had collapsed sections, so I had to expand Email first. The Members list also re-rendered after each action, which changed the refs.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI toggle-group",
+        "tools": "agent",
+        "calls": 11,
+        "chars": 6620,
+        "seconds": 32.317,
+        "tokens": 82761,
+        "cost": 0.059070399999999995,
+        "correct": false,
+        "saved": [],
+        "message": "The task did not succeed, and I did not save the settings. I made 11 tool calls, including `done`.\n\n- **Done and confirmed:** the project name is Atlas, visibility is Internal, Priya Shah is an admin, and Tom Becker is removed.\n- **Not confirmed:** the Email notification toggles (Deploy failures, Weekly digest) show up as plain buttons with no on/off state. `setChecked` failed on them, and `expect` read their state as null. I pressed Deploy failures twice. The first press may only have opened the Email section. So I can't tell whether Deploy failures is on, and I never touched Weekly digest.\n\nI stopped because I couldn't check those two values before saving, as the rules require.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI toggle-group",
+        "tools": "aria-batch-survey-focus",
+        "calls": 4,
+        "chars": 8313,
+        "seconds": 21.13,
+        "tokens": 35681,
+        "cost": 0.038790599999999995,
+        "correct": true,
+        "message": "The task succeeded, as far as I could tell. I made 4 tool calls: survey, two batches and done.\n\nThe first batch stopped at the confirm step. I had guessed the dialog button was \"Confirm\", but it was \"Remove\". The second batch clicked \"Remove\" and finished the rest, ending with Save. I didn't run a separate check afterwards. I'm relying on the batch results: Priya Shah showed as Admin, Deploy failures showed as pressed, and the dialog closed. I didn't confirm Tom Becker's removal or the Weekly digest toggle on the page.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI toggle-group",
+        "tools": "browser",
+        "calls": 18,
+        "chars": 45374,
+        "seconds": 46.525,
+        "tokens": 231166,
+        "cost": 0.11472679999999999,
+        "correct": true,
+        "message": "Succeeded, as far as I could tell, using 19 tool calls plus `done`. The app showed no save confirmation message.\n\n- **General:** the project is named Atlas and visibility is Internal. I checked both before saving.\n- **Members:** Priya Shah now shows as Admin, and Tom Becker is gone after I confirmed the removal.\n- **Email notifications:** Deploy failures is on and Weekly digest is off. Mentions is still on, and I didn't touch Slack.\n\nNothing went wrong. I didn't re-check the Notifications tab after saving.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI toggle-group",
+        "tools": "agent",
+        "calls": 8,
+        "chars": 5866,
+        "seconds": 23.797,
+        "tokens": 56291,
+        "cost": 0.04852410000000001,
+        "correct": false,
+        "saved": [],
+        "message": "Not fully succeeded, and I did not save. I made 8 tool calls, including `done`.\n\n- **Done and checked:** The project name is Atlas and Visibility is Internal. Priya Shah is now Admin, and Tom Becker is removed after I confirmed.\n- **Not done:** The Email notification toggles (Deploy failures, Weekly digest) are plain buttons. They show no on/off state, and `setChecked` and `expect` can't read them. I pressed Deploy failures once, but I can't tell whether it is now on. I didn't touch Weekly digest.\n- **Why I stopped:** I couldn't confirm those two values before saving, so I left the settings unsaved. The changes above are still pending on the page.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI toggle-group",
+        "tools": "aria-batch-survey-focus",
+        "calls": 4,
+        "chars": 8246,
+        "seconds": 20.602,
+        "tokens": 35573,
+        "cost": 0.0380907,
+        "correct": true,
+        "message": "Succeeded, using 4 tool calls plus `done`. I didn't re-check the final state after saving. The batch steps reported the right values.\n\n- Renamed the project to Atlas and set visibility to Internal.\n- Made Priya Shah an admin and removed Tom Becker.\n- Turned on Email Deploy failures and turned off Weekly digest. I left Slack alone.\n- Saved the settings.\n\nOne hiccup: my first batch targeted \"dialog > Confirm\", but the confirm button was labelled \"Remove\". That step failed, so I clicked it by ref in a second batch.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ]
+  ],
+  "medians": [
+    {
+      "library": "Base UI toggle-group",
+      "tools": "browser",
+      "calls": 18,
+      "chars": 45374,
+      "seconds": 42.216,
+      "tokens": 233290,
+      "cost": 0.11917940000000002,
+      "correct": "5/5"
+    },
+    {
+      "library": "Base UI toggle-group",
+      "tools": "agent",
+      "calls": 8,
+      "chars": 5866,
+      "seconds": 24.191,
+      "tokens": 56291,
+      "cost": 0.04852410000000001,
+      "correct": "2/5"
+    },
+    {
+      "library": "Base UI toggle-group",
+      "tools": "aria-batch-survey-focus",
+      "calls": 4,
+      "chars": 8274,
+      "seconds": 21.13,
+      "tokens": 35681,
+      "cost": 0.038790599999999995,
+      "correct": "5/5"
+    }
+  ],
+  "commit": "206f43f66cf47ae6dfc070767c7ac6775342aa9a",
+  "dirty": true
+}

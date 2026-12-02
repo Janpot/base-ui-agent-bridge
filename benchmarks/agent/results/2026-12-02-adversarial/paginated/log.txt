@@ -1,0 +1,44 @@
+
+Run 1, react, sonnet
+
+Library            Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI paginated  browser                  18          19.9k      36 s  150.8k  $0.083  yes    
+Base UI paginated  agent                    11          8.9k       29 s  62.6k   $0.058  yes    
+Base UI paginated  aria-batch-survey-focus  17          7.7k       47 s  134.4k  $0.071  yes    
+
+Run 2, react, sonnet
+
+Library            Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI paginated  browser                  19          20.2k      40 s  165.0k  $0.086  yes    
+Base UI paginated  agent                    10          7.2k       30 s  71.3k   $0.056  yes    
+Base UI paginated  aria-batch-survey-focus  15          4.7k       32 s  67.5k   $0.052  yes    
+
+Run 3, react, sonnet
+
+Library            Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI paginated  browser                  19          20.2k      46 s  169.6k  $0.087  yes    
+Base UI paginated  agent                    9           7.4k       27 s  61.0k   $0.051  yes    
+Base UI paginated  aria-batch-survey-focus  11          5.3k       32 s  65.9k   $0.048  yes    
+
+Run 4, react, sonnet
+
+Library            Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI paginated  browser                  18          19.9k      38 s  150.7k  $0.083  yes    
+Base UI paginated  agent                    6           3.4k       22 s  41.2k   $0.038  yes    
+Base UI paginated  aria-batch-survey-focus  9           6.1k       28 s  53.0k   $0.045  yes    
+
+Run 5, react, sonnet
+
+Library            Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI paginated  browser                  18          19.9k      40 s  150.7k  $0.083  yes    
+Base UI paginated  agent                    7           6.4k       29 s  54.2k   $0.048  yes    
+Base UI paginated  aria-batch-survey-focus  13          8.2k       40 s  89.5k   $0.060  yes    
+
+Median of 5 runs
+
+Library            Tools                    Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI paginated  browser                  18          19.9k      40 s  150.8k  $0.083  5/5    
+Base UI paginated  agent                    9           7.2k       29 s  61.0k   $0.051  5/5    
+Base UI paginated  aria-batch-survey-focus  13          6.1k       32 s  67.5k   $0.052  5/5    
+
+Results and every tool call: results/2026-12-02-adversarial/paginated

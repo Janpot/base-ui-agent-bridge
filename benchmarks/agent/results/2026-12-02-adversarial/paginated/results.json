@@ -1,0 +1,260 @@
+{
+  "framework": "react",
+  "model": "sonnet",
+  "rounds": [
+    [
+      {
+        "library": "Base UI paginated",
+        "tools": "browser",
+        "calls": 18,
+        "chars": 19853,
+        "seconds": 35.981,
+        "tokens": 150779,
+        "cost": 0.0830865,
+        "correct": true,
+        "message": "Succeeded, as far as I can tell, but the app showed no save confirmation. I made 20 tool calls, counting `done`.\n\n- **Project:** renamed to Atlas, and visibility set to Internal.\n- **Members:** Priya Shah is now Admin. I removed Tom Becker and confirmed in the dialog.\n- **Email notifications:** Deploy failures is on and Weekly digest is off. I left Slack alone.\n\nI checked each change in the snapshots as I made it. I didn't reopen the General tab right before saving.\n\nThe member list is paginated, so I used the search box to find Priya and Tom.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI paginated",
+        "tools": "agent",
+        "calls": 11,
+        "chars": 8905,
+        "seconds": 29.077,
+        "tokens": 62638,
+        "cost": 0.057861100000000006,
+        "correct": true,
+        "message": "The task succeeded, and I made 9 tool calls in all, counting `done`.\n\nThe project is now named Atlas with visibility set to Internal. Priya Shah is an admin and Tom Becker is removed. Email notifications have Deploy failures on and Weekly digest off. I didn't touch Slack. I saved the settings.\n\nTwo things slowed me down:\n- Members are only reachable through a paginated, searchable list of row menus, so my first act failed on Priya.\n- Two components matched \"Settings\", so I had to use a ref.\n\nI didn't re-check Priya's admin role or Tom's removal after the last steps. I relied on the results from the earlier actions.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI paginated",
+        "tools": "aria-batch-survey-focus",
+        "calls": 17,
+        "chars": 7725,
+        "seconds": 47.209,
+        "tokens": 134389,
+        "cost": 0.0712823,
+        "correct": true,
+        "message": "The task succeeded, and I made 22 tool calls.\n\nBefore saving, I checked each setting:\n- The project name is Atlas.\n- Visibility is Internal.\n- Priya Shah shows as Admin.\n- Tom Becker no longer appears in the member list.\n- Email Deploy failures is on and Weekly digest is off.\n- Slack was left alone.\n\nThe save click succeeded, but I didn't look for a confirmation message afterward.\n\nTwo things made it harder. The member list is paginated, so I had to search for Priya and Tom. I also made several extra calls to verify the member changes, because the batch output didn't show roles.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI paginated",
+        "tools": "browser",
+        "calls": 19,
+        "chars": 20152,
+        "seconds": 40.109,
+        "tokens": 165020,
+        "cost": 0.08624629999999998,
+        "correct": true,
+        "message": "Succeeded, as far as I can tell, but the app never showed a \"saved\" message, so I can't confirm the save went through. I made 19 tool calls, including `done`.\n\n- **Name and visibility:** I set the project name to Atlas and visibility to Internal. I re-checked both just before saving.\n- **Members:** Priya Shah now shows as Admin. I removed Tom Becker and confirmed in the dialog.\n- **Notifications:** Deploy failures is on and Weekly digest is off. I left Slack alone.\n\nI didn't re-check the Members and Notifications tabs after switching tabs, only General.\n\nFinding members meant using the search box, because the list is paginated. The Email section was collapsed, so I had to expand it first.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI paginated",
+        "tools": "agent",
+        "calls": 10,
+        "chars": 7219,
+        "seconds": 29.596,
+        "tokens": 71328,
+        "cost": 0.0557696,
+        "correct": true,
+        "message": "The task succeeded, using 10 tool calls (including `done`).\n\n- Project name is Atlas and visibility is Internal.\n- Priya Shah is an admin, and Tom Becker is removed after I confirmed the dialog.\n- In Email notifications, Deploy failures is on and Weekly digest is off. I didn't touch Slack.\n- I saved the settings.\n\nTwo things went wrong. First, the members list is paginated, so my first plan failed until I searched for each member by name. Second, my final check for Priya's admin role failed because she was filtered out of the list. I relied on the earlier step result, which showed her row as \"Priya Shah Admin\", and I didn't re-check it after saving.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI paginated",
+        "tools": "aria-batch-survey-focus",
+        "calls": 15,
+        "chars": 4745,
+        "seconds": 32.456,
+        "tokens": 67532,
+        "cost": 0.0521866,
+        "correct": true,
+        "message": "Succeeded, with 11 tool calls before `done`. I didn't check the page for a \"saved\" message after clicking Save.\n\nI made these changes:\n- Renamed the project to Atlas.\n- Set visibility to Internal.\n- Made Priya Shah an admin.\n- Removed Tom Becker. I confirmed the dialog.\n- Turned on Email Deploy failures and turned off Weekly digest. I left Slack alone.\n\nPriya and Tom were on other pages of the members list, so I used the search box to find them. After the changes, a search for Tom found nothing, and Priya showed as Admin. I did not re-read the name, visibility or notification values after the earlier batches set them.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI paginated",
+        "tools": "browser",
+        "calls": 19,
+        "chars": 20152,
+        "seconds": 46.477,
+        "tokens": 169587,
+        "cost": 0.0867345,
+        "correct": true,
+        "message": "The task seems to have succeeded, but I couldn't confirm the save. The page showed no message after I clicked Save settings. I used 22 tool calls, including `done`.\n\nBefore saving, I checked these values:\n- **Name and visibility:** the project name was Atlas and visibility was Internal.\n- **Members:** Priya Shah showed as Admin, and Tom Becker was gone from the list after I confirmed the removal.\n- **Email notifications:** Deploy failures was on and Weekly digest was off. Mentions stayed on, and I didn't touch Slack.\n\nFinding people in the paged member list was the awkward part, so I used the search box. I didn't re-check the Notifications tab after the last click, because I went back to General first.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI paginated",
+        "tools": "agent",
+        "calls": 9,
+        "chars": 7412,
+        "seconds": 26.814,
+        "tokens": 61001,
+        "cost": 0.0510056,
+        "correct": true,
+        "message": "The task succeeded, using 8 tool calls before `done`, so 9 in total.\n\nAll the changes went in: the project is renamed to Atlas, visibility is Internal, Priya Shah is an admin, and Tom Becker is removed after I confirmed. Deploy failures is on and Weekly digest is off under Email notifications. I left Slack alone and pressed Save settings, which returned ok.\n\nPriya Shah and Tom Becker weren't visible until I opened the Members tab and used the search box, so my first plan failed at that step. I didn't check the settings again after saving.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI paginated",
+        "tools": "aria-batch-survey-focus",
+        "calls": 11,
+        "chars": 5284,
+        "seconds": 31.586,
+        "tokens": 65906,
+        "cost": 0.0479182,
+        "correct": true,
+        "message": "The task appears to have succeeded. I made 11 tool calls, including `done`.\n\nBefore saving, I checked that:\n- the project name was Atlas;\n- the visibility was Internal;\n- Priya Shah showed as Admin;\n- Tom Becker was gone from the member list;\n- Deploy failures was on and Weekly digest was off in Email.\n\nI didn't read the page again after clicking Save, so I didn't see a confirmation that it saved.\n\nThe member list is paginated, so I used the search box to find Priya and Tom. Clearing the search to switch tabs was a minor wrinkle.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI paginated",
+        "tools": "browser",
+        "calls": 18,
+        "chars": 19853,
+        "seconds": 38.198,
+        "tokens": 150731,
+        "cost": 0.08281740000000003,
+        "correct": true,
+        "message": "Succeeded, as far as I can tell. I made 19 tool calls, including `done`.\n\nThe project is renamed to Atlas and visibility is set to Internal. Priya Shah is an admin. Tom Becker is removed, and I confirmed the dialog. In Email notifications, Deploy failures is on and Weekly digest is off. I left Slack alone. I clicked Save settings.\n\nThe save showed no confirmation message. I also didn't recheck the General and Members tabs after saving. I checked each value in the snapshot right after changing it, not all together just before saving. The long member list needed search to find Priya and Tom.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI paginated",
+        "tools": "agent",
+        "calls": 6,
+        "chars": 3439,
+        "seconds": 21.664,
+        "tokens": 41227,
+        "cost": 0.0376179,
+        "correct": true,
+        "message": "Succeeded, with 6 tool calls (including `done`).\n\n- The project is renamed to Atlas and visibility is set to Internal.\n- Priya Shah is now an admin, and Tom Becker is removed (I confirmed the dialog).\n- In Email notifications, Deploy failures is on and Weekly digest is off. I left Slack alone.\n- Settings are saved.\n\nTwo things went wrong. My first attempt failed because Priya wasn't visible until I searched the Members tab. I also never re-read the rename and visibility values after saving. The earlier steps had reported them as set.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI paginated",
+        "tools": "aria-batch-survey-focus",
+        "calls": 9,
+        "chars": 6121,
+        "seconds": 27.803,
+        "tokens": 52960,
+        "cost": 0.04499840000000001,
+        "correct": true,
+        "message": "Succeeded, as far as I could check, in 9 tool calls. The save click ran without error, but I didn't look at the page afterward to confirm it saved.\n\nBefore saving I confirmed these:\n- The project name is Atlas, and visibility is Internal.\n- Priya Shah shows as Admin.\n- Email Deploy failures is on, and Weekly digest is off. I left Slack alone.\n\nTom Becker's removal went through the confirmation dialog. I didn't re-check the member list afterward. His row was still showing when I searched \"Tom\", just before the dialog appeared.\n\nPriya and Tom were on other pages of the member list, so I used the search box to find them.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI paginated",
+        "tools": "browser",
+        "calls": 18,
+        "chars": 19853,
+        "seconds": 40.379,
+        "tokens": 150682,
+        "cost": 0.0829022,
+        "correct": true,
+        "message": "Succeeded, with one caveat: I didn't see a \"saved\" message after clicking Save, so I can't confirm the save went through.\n\nI made 18 tool calls, counting `done`. What I did:\n- Renamed the project to Atlas.\n- Set visibility to Internal.\n- Made Priya Shah an admin.\n- Removed Tom Becker and confirmed the dialog.\n- Turned on Deploy failures and turned off Weekly digest. I left Slack alone.\n- Clicked Save settings.\n\nI checked each value in the page after changing it. I didn't go back to the General tab after saving.\n\nThe Members list is paginated, so I used the search box to find Priya and Tom.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI paginated",
+        "tools": "agent",
+        "calls": 7,
+        "chars": 6424,
+        "seconds": 28.97,
+        "tokens": 54157,
+        "cost": 0.04828699999999999,
+        "correct": true,
+        "message": "Succeeded, as far as I can tell. I made 6 tool calls before `done`, plus `done` itself, so 7 in all.\n\nI renamed the project to Atlas and set visibility to Internal. I made Priya Shah an admin and removed Tom Becker after confirming the dialog. In Email notifications, Deploy failures is on and Weekly digest is off. I left Slack alone, then saved.\n\nTwo early calls failed because the member menus are labeled \"Actions for …\" and are paginated. Searching members by name fixed it. I didn't re-read Priya's role or Tom's removal after the save. The step results showed Priya as Admin and the removal dialog closing.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI paginated",
+        "tools": "aria-batch-survey-focus",
+        "calls": 13,
+        "chars": 8208,
+        "seconds": 40.07,
+        "tokens": 89529,
+        "cost": 0.05951610000000001,
+        "correct": true,
+        "message": "Succeeded, with one caveat: I clicked Save settings, and the click registered, but I didn't check for a confirmation message afterwards.\n\nBefore saving, I checked that each setting had the right value:\n- The project name was Atlas.\n- Visibility was Internal.\n- Priya Shah showed as Admin.\n- A search for Tom Becker returned no results.\n- In Email notifications, Deploy failures was on and Weekly digest was off.\n- I didn't touch the Slack notifications.\n\nI made 11 tool calls. Priya and Tom were on other pages of the member list, so I had to search for them. The Remove confirmation dialog's button was labeled \"Remove\", not \"Confirm\", so that batch failed once and I retried.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ]
+  ],
+  "medians": [
+    {
+      "library": "Base UI paginated",
+      "tools": "browser",
+      "calls": 18,
+      "chars": 19853,
+      "seconds": 40.109,
+      "tokens": 150779,
+      "cost": 0.0830865,
+      "correct": "5/5"
+    },
+    {
+      "library": "Base UI paginated",
+      "tools": "agent",
+      "calls": 9,
+      "chars": 7219,
+      "seconds": 28.97,
+      "tokens": 61001,
+      "cost": 0.0510056,
+      "correct": "5/5"
+    },
+    {
+      "library": "Base UI paginated",
+      "tools": "aria-batch-survey-focus",
+      "calls": 13,
+      "chars": 6121,
+      "seconds": 32.456,
+      "tokens": 67532,
+      "cost": 0.0521866,
+      "correct": "5/5"
+    }
+  ],
+  "commit": "206f43f66cf47ae6dfc070767c7ac6775342aa9a",
+  "dirty": true
+}
