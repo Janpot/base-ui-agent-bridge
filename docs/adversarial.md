@@ -25,6 +25,8 @@ Five rounds per screen. Each cell is the median of correct runs, as tool calls /
 - **`aria-batch` finished every run on every screen,** from the accessibility tree alone. Against the browser tools it used 30 % of their tokens over all screens (10 to 45 % per screen) and about half their calls.
 - **The bridge's 2 calls are one call written from the task's words before looking.** When one control differs from what a model expects, as on `continue`, the bridge needs a call more, and when the screen holds a part it does not model, no number of calls helps.
 
+The same nine screens built with UI SDK, against UI SDK's own bridge: [`adversarial-ui-sdk.md`](adversarial-ui-sdk.md).
+
 ## What was measured
 
 The task, the prompt and the scoring are [`benchmark.md`](benchmark.md#what-was-measured)'s, unchanged: rename the project, set the visibility, make Priya Shah an admin, remove Tom Becker and confirm, set two Email notifications, save. A run is correct when the page saved exactly once with exactly those changes; the harness checks what the page saved, not what the agent says.

@@ -1,0 +1,44 @@
+
+Run 1, react, sonnet
+
+Library                 Tools  Tool calls  Text read  Time  Tokens  Cost    Correct
+ui-sdk popover-confirm  agent  11          13.3k      38 s  97.9k   $0.075  yes    
+ui-sdk paginated        agent  8           8.1k       26 s  55.9k   $0.052  yes    
+ui-sdk mix              agent  13          13.4k      44 s  115.2k  $0.081  yes    
+
+Run 2, react, sonnet
+
+Library                 Tools  Tool calls  Text read  Time  Tokens  Cost    Correct
+ui-sdk popover-confirm  agent  11          15.0k      37 s  102.4k  $0.081  yes    
+ui-sdk paginated        agent  7           5.7k       20 s  44.3k   $0.045  yes    
+ui-sdk mix              agent  10          12.7k      36 s  91.0k   $0.074  yes    
+
+Run 3, react, sonnet
+
+Library                 Tools  Tool calls  Text read  Time  Tokens  Cost    Correct
+ui-sdk popover-confirm  agent  11          20.5k      32 s  107.2k  $0.086  yes    
+ui-sdk paginated        agent  9           7.0k       26 s  61.5k   $0.054  yes    
+ui-sdk mix              agent  12          11.5k      42 s  96.4k   $0.074  yes    
+
+Run 4, react, sonnet
+
+Library                 Tools  Tool calls  Text read  Time  Tokens  Cost    Correct
+ui-sdk popover-confirm  agent  12          13.2k      40 s  100.0k  $0.079  yes    
+ui-sdk paginated        agent  9           7.9k       28 s  64.6k   $0.055  yes    
+ui-sdk mix              agent  15          12.8k      43 s  133.8k  $0.089  yes    
+
+Run 5, react, sonnet
+
+Library                 Tools  Tool calls  Text read  Time  Tokens  Cost    Correct
+ui-sdk popover-confirm  agent  8           12.1k      30 s  70.4k   $0.062  yes    
+ui-sdk paginated        agent  8           5.1k       26 s  53.6k   $0.049  yes    
+ui-sdk mix              agent  11          12.5k      40 s  95.3k   $0.075  yes    
+
+Median of 5 runs
+
+Library                 Tools  Tool calls  Text read  Time  Tokens  Cost    Correct
+ui-sdk popover-confirm  agent  11          13.3k      37 s  100.0k  $0.079  5/5    
+ui-sdk paginated        agent  8           7.0k       26 s  55.9k   $0.052  5/5    
+ui-sdk mix              agent  12          12.7k      42 s  96.4k   $0.075  5/5    
+
+Results and every tool call: /Users/janpotoms/Projects/bab-final/2026-12-02-ui-sdk-adversarial/3

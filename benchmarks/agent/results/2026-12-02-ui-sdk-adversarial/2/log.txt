@@ -1,0 +1,44 @@
+
+Run 1, react, sonnet
+
+Library              Tools  Tool calls  Text read  Time  Tokens  Cost    Correct
+ui-sdk combobox      agent  3           6.1k       15 s  28.0k   $0.037  yes    
+ui-sdk collapsible   agent  4           6.5k       17 s  36.3k   $0.041  yes    
+ui-sdk toggle-group  agent  3           2.8k       12 s  23.1k   $0.027  yes    
+
+Run 2, react, sonnet
+
+Library              Tools  Tool calls  Text read  Time  Tokens  Cost    Correct
+ui-sdk combobox      agent  3           6.1k       15 s  27.8k   $0.036  yes    
+ui-sdk collapsible   agent  4           6.5k       15 s  36.4k   $0.042  yes    
+ui-sdk toggle-group  agent  3           3.6k       12 s  24.1k   $0.030  yes    
+
+Run 3, react, sonnet
+
+Library              Tools  Tool calls  Text read  Time  Tokens  Cost    Correct
+ui-sdk combobox      agent  3           6.1k       14 s  27.9k   $0.036  yes    
+ui-sdk collapsible   agent  4           6.5k       17 s  36.2k   $0.041  yes    
+ui-sdk toggle-group  agent  3           2.8k       13 s  23.2k   $0.027  yes    
+
+Run 4, react, sonnet
+
+Library              Tools  Tool calls  Text read  Time  Tokens  Cost    Correct
+ui-sdk combobox      agent  3           6.5k       15 s  28.2k   $0.037  yes    
+ui-sdk collapsible   agent  4           6.5k       16 s  36.3k   $0.042  yes    
+ui-sdk toggle-group  agent  3           6.4k       12 s  26.6k   $0.035  yes    
+
+Run 5, react, sonnet
+
+Library              Tools  Tool calls  Text read  Time  Tokens  Cost    Correct
+ui-sdk combobox      agent  3           6.1k       14 s  27.9k   $0.037  yes    
+ui-sdk collapsible   agent  4           6.5k       15 s  36.4k   $0.042  yes    
+ui-sdk toggle-group  agent  3           3.6k       12 s  24.0k   $0.030  yes    
+
+Median of 5 runs
+
+Library              Tools  Tool calls  Text read  Time  Tokens  Cost    Correct
+ui-sdk combobox      agent  3           6.1k       15 s  27.9k   $0.037  5/5    
+ui-sdk collapsible   agent  4           6.5k       16 s  36.3k   $0.042  5/5    
+ui-sdk toggle-group  agent  3           3.6k       12 s  24.0k   $0.030  5/5    
+
+Results and every tool call: /Users/janpotoms/Projects/bab-final/2026-12-02-ui-sdk-adversarial/2

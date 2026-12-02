@@ -1,0 +1,44 @@
+
+Run 1, react, sonnet
+
+Library          Tools  Tool calls  Text read  Time  Tokens  Cost    Correct
+ui-sdk roles     agent  4           5.7k       17 s  25.6k   $0.036  no     
+ui-sdk continue  agent  3           3.1k       12 s  23.6k   $0.029  yes    
+ui-sdk submenu   agent  4           7.8k       19 s  37.5k   $0.044  yes    
+
+Run 2, react, sonnet
+
+Library          Tools  Tool calls  Text read  Time  Tokens  Cost    Correct
+ui-sdk roles     agent  4           6.1k       15 s  26.3k   $0.040  yes    
+ui-sdk continue  agent  4           6.7k       13 s  25.3k   $0.038  yes    
+ui-sdk submenu   agent  4           7.8k       21 s  37.9k   $0.045  yes    
+
+Run 3, react, sonnet
+
+Library          Tools  Tool calls  Text read  Time  Tokens  Cost    Correct
+ui-sdk roles     agent  7           7.8k       22 s  50.6k   $0.050  yes    
+ui-sdk continue  agent  3           2.7k       13 s  23.3k   $0.029  yes    
+ui-sdk submenu   agent  6           9.0k       24 s  55.5k   $0.051  yes    
+
+Run 4, react, sonnet
+
+Library          Tools  Tool calls  Text read  Time  Tokens  Cost    Correct
+ui-sdk roles     agent  4           5.3k       13 s  25.5k   $0.035  yes    
+ui-sdk continue  agent  3           2.7k       13 s  23.3k   $0.029  yes    
+ui-sdk submenu   agent  4           7.4k       16 s  37.1k   $0.043  yes    
+
+Run 5, react, sonnet
+
+Library          Tools  Tool calls  Text read  Time  Tokens  Cost    Correct
+ui-sdk roles     agent  4           5.9k       16 s  26.2k   $0.039  yes    
+ui-sdk continue  agent  3           3.1k       12 s  23.6k   $0.029  yes    
+ui-sdk submenu   agent  7           11.5k      25 s  69.7k   $0.063  yes    
+
+Median of 5 runs
+
+Library          Tools  Tool calls  Text read  Time  Tokens  Cost    Correct
+ui-sdk roles     agent  4           5.9k       16 s  26.2k   $0.039  4/5    
+ui-sdk continue  agent  3           3.1k       13 s  23.6k   $0.029  5/5    
+ui-sdk submenu   agent  4           7.8k       21 s  37.9k   $0.045  5/5    
+
+Results and every tool call: /Users/janpotoms/Projects/bab-final/2026-12-02-ui-sdk-adversarial/1
