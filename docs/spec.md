@@ -74,6 +74,7 @@ Only sentences that would be false for this bridge change:
 |---|---|---|---|
 | `snapshot` | "What left the page follows with offPage: true and the state it had." | removed | The bridge remembers no entries across calls (§11). |
 | `query` | "…returns up to 50 of its items, from its data or the page, with more…" | "…returns up to 50 of its items, from the page, with more…" | There is no data source. |
+| `act` | "So a last step that saves only runs when every change before it is in place…" | "So a last step that saves only runs when earlier value changes the bridge can still verify in place hold…" | The bridge rechecks only values it can still read in place (§6.5). |
 | `act` | "It finds the component wherever it is, on another tab or in a closed section, and opens what it is behind." | "It can look behind closed tabs and sections, searches only inside the frontmost open popup when one is open, and may skip a place to preserve unsaved input." | The walk has popup and draft guards (§7). |
 | `query` | "closed: true reads other tabs and closed sections too, and alone, as { \"closed\": true }, it lists the whole page in one call, every tab and section, each component with its section: use it once when your task depends on what is there now." | "closed: true can read other tabs and closed sections, gives each off-page component's section, and reports what it skipped to keep a popup open or preserve unsaved input: use it once when your task depends on what is there now." | A closed query follows the same guards and reports skips (§7). |
 | `snapshot` | "What a closed tab or section holds isn't listed: query with closed: true reads those too." | "What a closed tab or section holds isn't listed: query with closed: true can look behind it and reports what it skips." | A closed query can skip places (§7). |
@@ -366,6 +367,7 @@ This ports `agent.ts:1621–1735` **(verified)**.
 
   The original two-pair settle probe took 3 frame pairs for the alert to mount, 3 for it to leave, 2 when idle, and 12 for a 300 ms styled exit (`probes/overlays/quiet.test.tsx:61,112,153`, `docs/research/probe-round-2.md` C1–C6).
 - **Verify.** When `run` returns `expect`, poll `read` every frame pair for up to 30 pairs (`patience`, `agent.ts:173`). A controlled parent can accept within that window. After a step settle, check the postcondition once more before logging success or running the next step. For Select choices, tab and accordion changes, collapsible changes, and menu radio or checkbox presses, allow at least two frame pairs at each of the two settles used for verification. If the value is unchanged or has returned to its prior state, fail with `{action} on {name} didn't take: it is still {json}.` If it changed to something else, fail with `…took {now}, not {asked}. It is {now} now.`
+- **Recheck earlier values.** Before running each step and after the final settle, use the current scan to check the text of non-secret inputs and textareas, checkbox and switch state, radio group values, native Select choices, and Base UI Select choices whose trigger text identifies the option. Skip secret controls, controls no longer listed, and Select choices that need the list reopened to verify. Tab selection, accordion and collapsible state, popup open state, menu item state and presses are outside this check. A later action on the same control supersedes the earlier one. `expect` leaves the earlier check in place. If another control changes an earlier requested value, the earlier step fails. For example, unchecking one item may clear an earlier request to check “Select all.” The check adds no wait or dispatch.
 - **Linked panels.** The control's state in §5 decides the result. Within the verification window, wait for a panel linked by `aria-controls` or reverse `aria-labelledby` to be shown on open, or detached or hidden on close. When there is no link or the window ends, the requested control state is enough.
 - **Remounts.** Select and holder verification may read the replacement of a disconnected control when it reclaims the original ref.
 - **Presses.** A press with no state uses `quiet()` to settle the step. Menu radio and checkbox items are verified against their postcondition (§5). A checkbox item that does not invert fails with `press on {name} changed nothing: it is still {json}.`
@@ -385,10 +387,13 @@ This follows `agent.ts:1398–1616` and `3421–3499` **(verified)**.
   - With more than 100 fields, it keeps first the fields that were acted on or changed, then adds `more`.
 - **Before return,** the result goes through the final check in §4.7.
 - **Failure:** the result is `ok: false` with `error: { step, message }`. The message adds ` The steps before this one stay done.` from step 1 onwards, and ` Send it again with the {step|N steps} after it, {N+1} steps in one call.` when steps remain.
+- **Lost change:** `error.step` is the zero-based index of the earliest step whose value failed the recheck. `steps` still holds the steps that ran, including that step and any completed later steps. The message reports the value at the failed recheck, subject to §4.7, identifies which later steps already ran and were left in place, and gives the count of steps that did not run.
 
 ### 6.7 Error templates
 
 Errors in `messages.ts` follow UI SDK templates. Secret errors omit or replace private text. `{name}` stands for `{label ?? component} ({ref})`. A failed hit test inside an active backdrop's portal uses `{name} is behind {cover}, which is open. Finish that or close it first.` Here `{cover}` names the listed popup in that portal, or reads `what is open` when there is none (`agent.ts:2382`).
+
+A lost change uses `The change to {name} didn't last: it is {now} now.` If later steps ran, add `Step {n} already ran and was left in place.` or `Steps {first}–{last} already ran and were left in place.` These step numbers are one-based. If steps remain, add `{count} {step|steps} didn't run.` The message is under 300 characters.
 
 ## 7. Looking behind what is closed
 
@@ -791,3 +796,4 @@ There is no `open` key, because nothing a step acted on is still open. No entry 
 - **§§6.2, 10 and 15, late arrivals.** A press grants a 500 ms retry window to the next step only.
 - **§§6.5 and 10, result window.** When the last dispatching step pressed a button, the bridge waits six frame pairs and settles before assembling the result.
 - **§7, walk timing.** Enter and restore wait one frame after readiness.
+- **§§2.2 and 6.5–6.7, lost changes.** `act` rechecks earlier values before later steps and in the final scan, then reports any lost change and which steps ran.

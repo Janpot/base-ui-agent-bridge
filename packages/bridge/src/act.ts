@@ -1,6 +1,6 @@
 // Adapted from UI SDK page/agent/agent.ts at b5468c6.
 import { Dispatch } from "./dispatch"
-import type { Ask, Attribute } from "./dispatch"
+import type { Ask, Attribute, WrittenValue } from "./dispatch"
 import { describe, listings } from "./describe"
 import { frames } from "./dom"
 import type { Settling } from "./dom"
@@ -9,7 +9,7 @@ import * as msg from "./messages"
 import { Marks } from "./marks"
 import { perform } from "./perform"
 import { ApprovalTimeout } from "./permissions"
-import { brief, same } from "./text"
+import { brief, fold, same } from "./text"
 import type { Entry, Scanner } from "./scan"
 import type { ActResult, AgentChange, AgentStep, StepResult } from "./types"
 
@@ -17,6 +17,7 @@ const listed = (entries: Entry[]) => entries.filter(entry => entry.listed)
 const keys = ["value", "checked", "open", "row"] as const
 const indexed = (entries: Entry[]) => new Map(entries.map(entry => [entry.ref, entry]))
 type RecordOfStep = { step: StepResult; changes: { entry: Entry; change: AgentChange }[]; gone: Entry[] }
+type LostChange = { step: number; entry: Entry; now: unknown }
 type Search = (ctx: Dispatch, step: AgentStep, seen: (entries: Entry[]) => void) => Promise<{ entry?: Entry; outline?: string; skipped?: string }>
 
 function capture(entries: Entry[], map: Map<string, Entry>) {
@@ -31,6 +32,7 @@ async function resolveTarget(ctx: Dispatch, step: AgentStep, prior: Map<string, 
   let entries = ctx.scanner.scan()
   let target: Entry | undefined
   for (;;) {
+    ctx.checkEarlier?.(entries)
     capture(entries, prior)
     capture(entries, firstFound)
     target = find(entries, step.ref, action, text)
@@ -81,11 +83,31 @@ export async function act(scanner: Scanner, settling: Settling, input: { steps: 
   const visited = new Map(start)
   const log: RecordOfStep[] = []
   const touched = new Set<string>()
+  const written = new Map<string, WrittenValue & { step: number }>()
   let lateArrivalDeadline = 0
   let lastDispatchPressed = false
   let error: ActResult["error"] = invalid
+  let lost: LostChange | undefined
+  const findLostChange = (entries: Entry[]) => {
+    let first: LostChange | undefined
+    for (const entry of entries) {
+      const write = written.get(entry.ref)
+      if (!write || !entry.listed || entry.secret || (first && write.step >= first.step)) continue
+      const { key, expected, step } = write
+      const selected = key === "option" ? entry.items?.find(item => item.selected) : undefined
+      if (key === "option" && !selected && entry.allItems?.some(item => item.selected)) continue
+      const now = key === "option" ? selected?.value ?? null : entry.state[key === "display" ? "value" : key]
+      const holds = key === "display" && typeof now === "string" ? fold(now) === fold(expected) : now === expected
+      if (!holds) first = { step, entry, now }
+    }
+    return first
+  }
+  const checkEarlier = (entries: Entry[]) => {
+    lost = findLostChange(entries)
+    if (lost) throw lost
+  }
   for (const [index, step] of sequence.entries()) {
-    const ctx = new Dispatch(scanner, settling, signal, lateArrivalDeadline, ask, attribute)
+    const ctx = new Dispatch(scanner, settling, signal, lateArrivalDeadline, ask, attribute, written.size ? checkEarlier : undefined)
     let target: Entry | undefined
     try {
       if (signal?.aborted) msg.fail(msg.cancelled(step.ref, step.action))
@@ -105,9 +127,13 @@ export async function act(scanner: Scanner, settling: Settling, input: { steps: 
         ...stepDiff(after, prior, firstFound),
       })
       touched.add(target.ref)
+      if (step.action !== "expect") written.delete(target.ref)
+      const write = ctx.writtenValue
+      if (write && !target.secret) written.set(target.ref, { ...write, step: index })
       for (const entry of after) visited.set(entry.ref, entry)
       lateArrivalDeadline = ctx.pressed ? performance.now() + 500 : 0
     } catch (thrown) {
+      if (lost) break
       const current = target && scanner.lookup(target.ref)
       const message = current?.hidden ? msg.unavailable(current.ref) : msg.messageOf(thrown)
       const timedOut = !current?.hidden && thrown instanceof ApprovalTimeout
@@ -120,12 +146,19 @@ export async function act(scanner: Scanner, settling: Settling, input: { steps: 
   }
   if (lastDispatchPressed) for (let i = 0; i < 6; i++) await frames()
   await settling.quiet()
-  return summarize(scanner, start, visited, log, touched, error)
+  const final = scanner.scan()
+  if (!error && written.size) lost ??= findLostChange(final)
+  if (lost) {
+    const { entry, step, now } = lost
+    const current = final.find(each => each.ref === entry.ref)
+    error = { step, message: msg.didNotLast(current?.hidden || current?.secret ? undefined : entry,
+      now, step, log.length, sequence.length - log.length) }
+  }
+  return summarize(final, start, visited, log, touched, error)
 }
 
-function summarize(scanner: Scanner, start: Map<string, Entry>, visited: Map<string, Entry>,
+function summarize(final: Entry[], start: Map<string, Entry>, visited: Map<string, Entry>,
   log: RecordOfStep[], touched: Set<string>, error: ActResult["error"]): ActResult {
-  const final = scanner.scan()
   const after = listed(final)
   const last = indexed(final.filter(entry => !!entry.ref))
   const marks = final[0]?.reader.marks ?? new Marks(document)

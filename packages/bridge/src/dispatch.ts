@@ -20,6 +20,7 @@ export interface Operation {
 export type Plan = (entry: Entry) => Operation | undefined
 export type Ask = (step: AgentAction, what: string) => Promise<void>
 export type Attribute = (step: AgentAction, run: () => void) => void
+export type WrittenValue = { key: "value" | "option" | "display"; expected: string } | { key: "checked"; expected: boolean }
 
 type Approval = Pick<AgentAction, "ref" | "action" | "args" | "confirm"> & {
   anchor: HTMLElement
@@ -36,6 +37,7 @@ export class Dispatch {
   dispatched = false
   pressed = false
   postcondition?: () => void | Promise<void>
+  writtenValue?: WrittenValue
   settledBeforeVerification = false
   private readonly approvals: Approval[] = []
   private resumed?: { entry: Entry; current: Entry }
@@ -46,6 +48,7 @@ export class Dispatch {
     public deadline: number,
     readonly ask?: Ask,
     readonly attribute?: Attribute,
+    readonly checkEarlier?: (entries: Entry[]) => void,
   ) {}
 
   settleBeforeVerification() {
@@ -72,6 +75,9 @@ export class Dispatch {
     let rechecking = false
     for (;;) {
       if (this.signal?.aborted && !preapproved) msg.fail(msg.cancelled(ref, action))
+      if (mode === "explicit" && !this.pressed && !this.settledBeforeVerification) {
+        this.checkEarlier?.(this.scanner.scan())
+      }
       let current = skip ? this.scanner.lookup(entry) : this.current(entry)
       if (!current && rechecking) {
         current = this.scanner.lookup(ref)
