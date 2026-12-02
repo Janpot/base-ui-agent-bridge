@@ -39,17 +39,19 @@ async function resolveTarget(ctx: Dispatch, step: AgentStep, prior: Map<string, 
   await ctx.settling.quiet()
   const action = actionAlias(step.action)
   const text = typeof step.args?.[0] === "string" ? step.args[0] : undefined
+  const ref = compact(step.ref)
   let entries = ctx.scanner.scan()
+  let byRef: Entry | undefined
   let target: Entry | undefined
   let pending: ReturnType<typeof itemPanel> = []
   let unmatchedAlias = false
-  const ref = compact(step.ref)
   for (;;) {
     if (action === "expect" && ctx.signal?.aborted) msg.fail(msg.cancelled(step.ref, action))
     ctx.checkEarlier?.(entries)
     capture(entries, prior)
     capture(entries, firstFound)
-    target = entries.find(entry => entry.listed && entry.ref === ref) ?? find(entries, ref, action, { text })
+    byRef = ctx.scanner.lookup(ref)
+    target = byRef?.listed ? byRef : find(entries, ref, action, { text })
     pending = target ? itemPanel(target, step) : []
     // A standalone button cannot take a setValue alias if its press text doesn't match.
     unmatchedAlias = !!target && target.ref !== ref && action === "setValue" && text !== undefined &&
@@ -68,11 +70,14 @@ async function resolveTarget(ctx: Dispatch, step: AgentStep, prior: Map<string, 
     if (owner) return { entry: owner, step: { ...step, args: [step.ref] } }
   }
   if (!target && action === "press") {
+    entries = ctx.scanner.scan({ links: true })
     const link = uniqueLink(matchingLinks(entries, ref, { popupButtons: !step.args?.length }), ref)
     if (link) return { ...link, step }
   }
-  const hidden = entries.find(entry => entry.ref && entry.ref === step.ref && !entry.listed)
-  if (hidden) msg.fail(msg.unavailable(step.ref))
+  if (byRef?.ref === step.ref && !byRef.listed) msg.fail(msg.unavailable(step.ref))
+  const scope = fromPlace(step.ref)
+  const open = innermost(entries)
+  const cover = !scope && open.length === 1 && (entries.some(each => each.covered) || ctx.scanner.hasCoveredLink()) ? open[0] : undefined
   const looked = await search(ctx, step, seen, pending.length ? target : undefined, () => {
     const current = target && ctx.scanner.lookup(target.ref)
     return (unmatchedAlias ? undefined : current) ?? find(ctx.scanner.scan(), step.ref, action, { text, near: true }) ?? current
@@ -81,10 +86,8 @@ async function resolveTarget(ctx: Dispatch, step: AgentStep, prior: Map<string, 
     return { entry: looked.entry, button: looked.button, step, skipped: msg.walkSkipNote(looked.skips) }
   }
 
-  const open = innermost(entries)
-  const scope = fromPlace(step.ref)
   const message = scope ? msg.missingIn(scope.name, scope.place) :
-    msg.missing(step.ref, listed(entries), open.length === 1 && entries.some(each => each.covered) ? open[0] : undefined, !!looked.outline)
+    msg.missing(step.ref, listed(entries), cover, !!looked.outline)
   msg.fail(message + looked.outline + msg.walkSkipNote(looked.skips))
 }
 
@@ -116,6 +119,7 @@ export async function act(scanner: Scanner, settling: Settling, input: ActInput,
   const written = new Map<string, WrittenValue & { step: number }>()
   let lateArrivalDeadline = 0
   let lastDispatchPressed = false
+  let pressedLink = false
   let error: ActResult["error"] = invalid
   let lost: LostChange | undefined
   const findLostChange = (entries: Entry[], superseded?: string) => {
@@ -166,6 +170,7 @@ export async function act(scanner: Scanner, settling: Settling, input: ActInput,
         step: { step: index, ref: target.ref, ...(result != null && { result }) },
         ...stepDiff(after, prior, firstFound),
       })
+      if (target.found.kind === "link") pressedLink = true
       touched.add(target.ref)
       if (step.action !== "expect") written.delete(target.ref)
       const write = ctx.writtenValue
@@ -190,7 +195,7 @@ export async function act(scanner: Scanner, settling: Settling, input: ActInput,
   }
   if (lastDispatchPressed) await afterPress()
   await settling.quiet()
-  const final = scanner.scan()
+  const final = scanner.scan({ links: pressedLink })
   if (!error && written.size) lost ??= findLostChange(final)
   if (lost) {
     const { entry, step, now } = lost

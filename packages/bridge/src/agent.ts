@@ -62,8 +62,7 @@ export function createAgent(options: { allow?: Allow; timeout?: number } = {}): 
     query: input => runQuery(input),
     tools: agentTools,
     snapshot() {
-      const scan = scanner.scan({ fresh: true })
-      const entries = scan.filter(entry => entry.listed && entry.found.kind !== "link")
+      const entries = scanner.scan({ fresh: true }).filter(entry => entry.listed)
       const listed = listings(entries)
       const closed = places(entries).map(place => place.label)
       const open = listed.filter(entry => entry.open)
@@ -72,7 +71,7 @@ export function createAgent(options: { allow?: Allow; timeout?: number } = {}): 
         ...listed.filter(entry => kept.has(entry)),
         ...(listed.length > 100 ? [moreOf(listed.length - 100)] : []),
         ...(closed.length ? [closedOf(closed)] : []),
-        ...linkTrailer(scan),
+        ...linkTrailer(scanner.countLinks()),
       ]
     },
   }

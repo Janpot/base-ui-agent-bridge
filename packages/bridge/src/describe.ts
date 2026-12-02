@@ -48,8 +48,7 @@ export function describe(entry: Entry): AgentComponent {
   return listing
 }
 
-export function linkTrailer(entries: Entry[]): AgentComponent[] {
-  const count = entries.filter(entry => entry.listed && entry.found.kind === "link" && !entry.disabled && !entry.covered).length
+export function linkTrailer(count: number): AgentComponent[] {
   return count ? [{ ref: "links", component: "links", more: count, use: "query", actions: [] }] : []
 }
 

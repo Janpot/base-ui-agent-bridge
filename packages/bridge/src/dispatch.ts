@@ -97,8 +97,8 @@ export class Dispatch {
     if (!current?.hidden) return current
   }
 
-  listed() {
-    return this.scanner.scan().filter(entry => entry.listed)
+  listed(links = false) {
+    return this.scanner.scan({ links }).filter(entry => entry.listed)
   }
 
   at(target: Entry | string) {

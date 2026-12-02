@@ -14,9 +14,10 @@ export class Marks {
   readonly privateNodes = new Set<Element>()
   readonly privateParts = new Set<Element>()
 
-  constructor(doc: Document) {
-    const menus = [...doc.querySelectorAll<HTMLElement>('[role=menu][aria-labelledby]')]
-    for (const trigger of doc.querySelectorAll<HTMLElement>(ownerSelector)) {
+  constructor(candidates: HTMLElement[]) {
+    const menus = candidates.filter(el => el.matches('[role=menu][aria-labelledby]'))
+    for (const trigger of candidates) {
+      if (!trigger.matches(ownerSelector)) continue
       const links = byLinks(trigger, "aria-controls")
       if (trigger.id && trigger.getAttribute("aria-haspopup") === "menu") {
         links.push(...menus.filter(menu => byLinks(menu, "aria-labelledby").includes(trigger)))
