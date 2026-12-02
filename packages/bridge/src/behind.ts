@@ -252,7 +252,11 @@ function revealedLinkOwners(entries: Entry[], before: Entry[]) {
   })
 }
 
-export async function walk(ctx: Dispatch, match?: (entries: Entry[], item: HTMLElement) => Entry | undefined, scope?: string) {
+export async function walk(ctx: Dispatch, { match, scope, links = false }: {
+  match?: (entries: Entry[], item: HTMLElement) => Entry | undefined
+  scope?: string
+  links?: boolean
+} = {}) {
   const captures = new Map<string, Capture>()
   const outline: { path: string; labels: string[] }[] = []
   const routes: Route[] = []
@@ -260,7 +264,7 @@ export async function walk(ctx: Dispatch, match?: (entries: Entry[], item: HTMLE
   const skips: Skips = new Map()
   let budget = 24
   async function visit(route: Place[], known: Set<string>) {
-    const start = ctx.listed()
+    const start = ctx.listed(links)
     const previous = new Set(start.map(each => each.ref))
     const front = frontPopup(start)
     const closed = places(start, known, skips).filter(place => !skipOutsidePopup(front, place.el, place.label, skips))
@@ -274,7 +278,7 @@ export async function walk(ctx: Dispatch, match?: (entries: Entry[], item: HTMLE
           if (!entered.ready) continue
           const next = [...route, place]
           const path = next.map(each => each.label)
-          const entries = ctx.listed()
+          const entries = ctx.listed(links)
           const revealed = entries.filter(entry => !previous.has(entry.ref))
           const labels = revealed.flatMap(entry => entry.found.kind !== "link" ? entry.label ?? [] : [])
           if (labels.length) outline.push({ path: path.join(" > "), labels })
@@ -311,15 +315,20 @@ export async function search(ctx: Dispatch, step: AgentStep, seen: (entries: Ent
   let panelEntries: Entry[] = []
   const popupMatches = new Set<Entry>()
   const barePress = action === "press" && !step.args?.length
-  const result = await walk(ctx, (entries, item) => {
-    if (item === destination) panelEntries = inPanel(entries, namedOwner!, item)
-    const entry = exact(entries)
-    if (!entry && barePress) {
-      const owner = openOwner(entries, step.ref)
-      if (owner) popupMatches.add(owner)
-    }
-    return entry
-  }, scope?.place)
+  const links = action === "press"
+  const result = await walk(ctx, {
+    links,
+    scope: scope?.place,
+    match(entries, item) {
+      if (item === destination) panelEntries = inPanel(entries, namedOwner!, item)
+      const entry = exact(entries)
+      if (!entry && barePress) {
+        const owner = openOwner(entries, step.ref)
+        if (owner) popupMatches.add(owner)
+      }
+      return entry
+    },
+  })
   const { skips } = result
   seen(result.captures.map(({ entry }) => entry))
   if (ctx.signal?.aborted) msg.fail(msg.cancelled(step.ref, action))
@@ -338,7 +347,7 @@ export async function search(ctx: Dispatch, step: AgentStep, seen: (entries: Ent
       let linkOwners: Entry[] = []
       let item: HTMLElement | undefined
       for (const place of winner.route) {
-        const start = ctx.listed()
+        const start = ctx.listed(links)
         const before = new Set(start.map(entry => entry.ref))
         const entered = await enter(ctx, place, skips, scope?.place)
         if (entered) restores.push(entered.restore)
@@ -348,7 +357,7 @@ export async function search(ctx: Dispatch, step: AgentStep, seen: (entries: Ent
         }
         // A skipped restore can leave the route open, so reuse its original reveal set in that case.
         item = entered.item
-        entries = ctx.listed()
+        entries = ctx.listed(links)
         revealed = entries.filter(entry => entered.alreadySelected
           ? winner.revealed.some(original => original.ref === entry.ref) : !before.has(entry.ref))
         linkOwners = entered.alreadySelected ? entries.flatMap(entry => {
@@ -408,7 +417,7 @@ export async function search(ctx: Dispatch, step: AgentStep, seen: (entries: Ent
   if (!match && action === "press") {
     const candidates = (entries: Entry[], near: boolean) => matchingLinks(entries, step.ref, { near, popupButtons: !step.args?.length })
     for (const near of [false, true]) {
-      const live = near ? candidates(ctx.listed(), true) : []
+      const live = near ? candidates(ctx.listed(true), true) : []
       const routes = result.visited.filter(({ revealed, linkOwners }) => candidates([...revealed, ...linkOwners], near).length)
       if (live.length) {
         const alreadyLive = new Set(live.map(link => link.el))

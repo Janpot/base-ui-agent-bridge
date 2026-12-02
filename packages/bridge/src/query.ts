@@ -27,7 +27,8 @@ export async function query(scanner: Scanner, settling: Settling, { text, within
   if (within) {
     try {
       const entries = scanner.scan()
-      const entry = find(entries, within) ?? msg.fail(msg.missing(within, entries.filter(each => each.listed)))
+      const entry = find(entries, within) ??
+        msg.fail(msg.missing(within, scanner.scan({ links: true }).filter(each => each.listed)))
       const result = withItems(describe(entry), matches(entry), from)
       if (entry.found.kind === "select" && entry.state.open === false && !entry.items) result.note = msg.queryClosed(entry.ref)
       return [result]
@@ -36,18 +37,17 @@ export async function query(scanner: Scanner, settling: Settling, { text, within
     }
   }
   try {
+    const links = kind ? kindMatches("link", kind) : !!text
     let walked: Awaited<ReturnType<typeof walk>> | undefined
     if (closed) {
       walked = await settling.observe(async () => {
         await settling.quiet()
-        return walk(new Dispatch(scanner, settling, signal, 0, ask, attribute))
+        return walk(new Dispatch(scanner, settling, signal, 0, ask, attribute), { links })
       })
       if (signal?.aborted) msg.fail(msg.cancelled("closed", "query"))
     }
-    const scan = scanner.scan()
-    const links = kind ? kindMatches("link", kind) : !!text
-    const included = (entry: Entry) => links || entry.found.kind !== "link"
-    const live = scan.filter(entry => entry.listed && included(entry))
+    const scan = scanner.scan({ links })
+    const live = scan.filter(entry => entry.listed)
     const byRef = new Map(scan.filter(entry => entry.ref).map(entry => [entry.ref, entry]))
     const listing = listings(live)
     const named = (entry: Entry) => !text || wordsMatch(`${entry.label ?? ""} ${entry.rowText ?? ""}`, text)
@@ -62,7 +62,7 @@ export async function query(scanner: Scanner, settling: Settling, { text, within
     const dropped = new Set<Element>()
     for (const { entry, path } of walked?.captures ?? []) {
       const current = byRef.get(entry.ref)
-      if (current?.listed || current?.hidden || !included(entry) || !ofKind(entry)) continue
+      if (current?.listed || current?.hidden || !ofKind(entry)) continue
       if (!named(entry)) continue
       const section = (entry.sections.length ? entry.sections : path).join(" > ")
       if (!text && !kind && entry.row) {
@@ -85,7 +85,7 @@ export async function query(scanner: Scanner, settling: Settling, { text, within
       ref: "closed", component: "closed", closed: [...new Set(walked.skips.values())],
       note: msg.walkSkipNote(walked.skips).trimStart(), actions: [],
     })
-    if (!text && !kind) result.push(...linkTrailer(scan))
+    if (!text && !kind) result.push(...linkTrailer(scanner.countLinks()))
     return result
   } catch (error) {
     return { error: msg.unreadClosed(msg.messageOf(error)) }

@@ -301,3 +301,141 @@ test("claims a Select option rendered as a button before listing standalone butt
     <div role="listbox" id="choices"><button role="option" aria-selected="true">First</button></div>`)
   expect(createAgent().snapshot().map(({ component }) => component)).toEqual(["select"])
 })
+
+
+test("skips link names in control scans and counts the trailer without naming links", async () => {
+  const links = Array.from({ length: 2000 }, (_, index) =>
+    `<li><a href="#page-${index}">Reference page ${index} <span>guide</span></a></li>`).join("")
+  const root = html(`<label>Name <input></label><button>Save</button><nav><ul>${links}</ul></nav>`)
+  const names = vi.spyOn(Element.prototype, "getAttribute")
+  const linksNamed = () => names.mock.calls.filter(([attr], index) =>
+    attr === "aria-label" && (names.mock.contexts[index] as Element).matches("nav a")).length
+  try {
+    const agent = createAgent()
+    expect(await agent.query({ kind: "button" })).toMatchObject([{ label: "Save" }])
+    expect(await agent.act({ steps: [
+      { ref: "Name", action: "setValue", args: ["Ada"] }, { ref: "Save", action: "press" },
+    ] })).toMatchObject({ ok: true, values: { "c1 Name": "Ada" } })
+    expect(agent.snapshot().at(-1)).toMatchObject({ ref: "links", more: 2000 })
+    expect(await agent.query({ closed: true })).toContainEqual({ ref: "links", component: "links", more: 2000, use: "query", actions: [] })
+    expect(linksNamed()).toBe(0)
+    expect(await agent.query({ text: "Reference page 1999" })).toMatchObject([{ ref: "l2000" }])
+    expect(linksNamed()).toBe(2000)
+    expect((get(root, "input") as HTMLInputElement).value).toBe("Ada")
+  } finally {
+    names.mockRestore()
+  }
+})
+
+test("keeps a link anchor's ref and leaves room for retired control refs", async () => {
+  const root = html("<button>Save</button>" + Array.from({ length: 501 }, (_, index) =>
+    `<a href="#page-${index}">Reference page ${index}</a>`).join(""))
+  const agent = createAgent()
+  agent.snapshot()
+  const first = get(root, "a")
+  expect(await agent.query({ text: "Reference page 0" })).toMatchObject([{ ref: "l1" }])
+  root.replaceChildren(first)
+  agent.snapshot()
+  root.insertAdjacentHTML("afterbegin", '<a href="#new">New link</a><button>Save</button>')
+  expect(agent.snapshot()[0]).toMatchObject({ ref: "c1", label: "Save" })
+  expect(await agent.query({ text: "Reference page 0" })).toMatchObject([{ ref: "l1" }])
+  root.insertAdjacentHTML("beforeend", '<a href="#page-1">Reference page 1</a>')
+  expect(await agent.query({ text: "Reference page 1" })).toMatchObject([{ ref: "l503" }])
+})
+
+test("excludes guarded, hidden and covered links from the count", async () => {
+  const root = html(`
+    <a href="#outside">Outside</a>
+    <dialog aria-label="Help"><button>Dismiss</button></dialog>
+    <a href="#disabled" aria-disabled="true">Disabled</a>
+    <a href="#readonly" readonly>Read only</a>
+    <a href="#hidden" aria-hidden="true">Aria hidden</a>
+    <div style="visibility:hidden"><a href="#invisible">Invisible</a></div>
+    <div data-ending-style><a href="#leaving">Leaving</a></div>`)
+  const agent = createAgent()
+  expect(agent.snapshot().at(-1)).toMatchObject({ ref: "links", more: 1 })
+  const modal = root.querySelector("dialog")!
+  modal.showModal()
+  expect(agent.snapshot()).not.toContainEqual(expect.objectContaining({ ref: "links" }))
+  expect(await agent.query({ kind: "link" })).toMatchObject([
+    { ref: "l1", disabled: true }, { ref: "l2", disabled: true }, { ref: "l3", disabled: true },
+  ])
+})
+
+test("keeps a secret standalone link's help out of control names", async () => {
+  const root = html(`
+    <span id="link-help">Private guidance</span>
+    <a href="#guide" data-agent-secret aria-describedby="link-help">Guide</a>
+    <button aria-labelledby="link-help">Save</button>`)
+  const agent = createAgent()
+  expect(await agent.query({ kind: "button" })).toMatchObject([{ label: "Save" }])
+  expect(await agent.query({ kind: "link" })).toMatchObject([{ label: "Guide", text: ["[redacted]"] }])
+  get(root, "a").removeAttribute("data-agent-secret")
+  expect(await agent.query({ kind: "button" })).toMatchObject([{ label: "Save" }])
+})
+
+test("mentions a modal cover when only links are behind it", async () => {
+  const root = html('<a href="#help">Help</a><dialog aria-label="Settings"><button>Dismiss</button></dialog>')
+  root.querySelector("dialog")!.showModal()
+  await expect(createAgent().act({ steps: [{ ref: "Name", action: "setValue", args: ["Ada"] }] }))
+    .resolves.toMatchObject({ ok: false, error: { message: expect.stringContaining("is open over the rest of the page") } })
+})
+
+test("resolves an unread link by ref and suppresses its result when a later step hides it", async () => {
+  const root = html('<a href="#help">Help</a><button>Hide</button>')
+  const link = get(root, "a")
+  const follow = vi.fn((event: Event) => event.preventDefault())
+  link.onclick = follow
+  get(root, "button").onclick = () => link.setAttribute("data-agent-hidden", "")
+  const result = await createAgent().act({ steps: [{ ref: "l1", action: "press" }, { ref: "Hide", action: "press" }] })
+  expect(result).toMatchObject({ ok: true, steps: [{ ref: "l1" }, { ref: "c1", result: 'Pressed "Hide".' }] })
+  expect(result.steps[0].result).toBeUndefined()
+  expect(follow).toHaveBeenCalledOnce()
+})
+
+test("can still press a link by its ref after its anchor stops acting as a button", async () => {
+  const root = html('<a href="#help" role="button">Help</a>')
+  const link = get(root, "a")
+  const follow = vi.fn((event: Event) => event.preventDefault())
+  link.onclick = follow
+  const agent = createAgent()
+  expect(agent.snapshot()).toMatchObject([{ ref: "c1", component: "button" }])
+  link.removeAttribute("role")
+  expect(await agent.query({ kind: "link" })).toMatchObject([{ ref: "c1", component: "link" }])
+  expect(await agent.act({ steps: [{ ref: "c1", action: "press" }] }))
+    .toMatchObject({ ok: true, steps: [{ ref: "c1", result: 'Pressed "Help".' }] })
+  expect(follow).toHaveBeenCalledOnce()
+})
+
+test("includes link labels in the error for a missing query owner", async () => {
+  html('<a href="#guide">Guide</a><button>Save</button>')
+  expect(await createAgent().query({ within: "Missing" })).toEqual({
+    error: 'No component "Missing" on the page. Its labels: Guide, Save.',
+  })
+})
+
+test("keeps a link ref out of the retired queue after its anchor becomes a button", async () => {
+  const root = html('<a href="#help">Help</a>')
+  const agent = createAgent()
+  expect(await agent.query({ kind: "link" })).toMatchObject([{ ref: "l1", component: "link" }])
+  get(root, "a").setAttribute("role", "button")
+  expect(agent.snapshot()).toMatchObject([{ ref: "l1", component: "button" }])
+  root.innerHTML = '<a href="#help" role="button">Help</a>'
+  expect(agent.snapshot()).toMatchObject([{ ref: "c1", component: "button" }])
+})
+
+test("rechecks a standalone link that moves into a popup while awaiting approval", async () => {
+  const root = html('<a href="#help">Help</a><div role="dialog" aria-label="Settings"><button>Dismiss</button></div>')
+  const link = get(root, "a")
+  const clicked = vi.fn((event: Event) => event.preventDefault())
+  link.onclick = clicked
+  const agent = createAgent({ allow() {
+    get(root, '[role="dialog"]').append(link)
+    return true
+  } })
+  expect(await agent.act({ steps: [{ ref: "Help", action: "press" }] })).toMatchObject({
+    ok: false, error: { message: expect.stringContaining("l1 isn't available") },
+  })
+  expect(clicked).not.toHaveBeenCalled()
+  expect(agent.snapshot()).toMatchObject([{ label: "Settings", buttons: ["Dismiss", "Help"] }])
+})
