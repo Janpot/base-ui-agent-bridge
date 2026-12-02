@@ -43,10 +43,12 @@ export class Marks {
   }
 
   marked(el: Element, attr: string) {
+    if (!this.owners.size) return el.closest(`[${attr}]`) ?? undefined
     for (const node of this.chain(el)) if (node.hasAttribute(attr)) return node
   }
 
   hidden(el: Element) {
+    if (!this.owners.size) return !!el.closest("[data-agent-hidden]")
     for (const node of this.chain(el)) {
       if (node.hasAttribute("data-agent-hidden") || this.owners.get(node) === null) return true
     }

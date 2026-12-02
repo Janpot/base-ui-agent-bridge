@@ -2,7 +2,8 @@
 import { Dispatch } from "./dispatch"
 import type { Ask, Attribute } from "./dispatch"
 import { describe, listings } from "./describe"
-import { frames, quiet } from "./dom"
+import { frames } from "./dom"
+import type { Settling } from "./dom"
 import { actionAlias, find, fromPlace, innermost, openOwner } from "./find"
 import * as msg from "./messages"
 import { Marks } from "./marks"
@@ -24,7 +25,7 @@ function capture(entries: Entry[], map: Map<string, Entry>) {
 
 async function resolveTarget(ctx: Dispatch, step: AgentStep, prior: Map<string, Entry>,
   firstFound: Map<string, Entry>, visited: Map<string, Entry>, search?: Search) {
-  await quiet()
+  await ctx.settling.quiet()
   const action = actionAlias(step.action)
   const text = typeof step.args?.[0] === "string" ? step.args[0] : undefined
   let entries = ctx.scanner.scan()
@@ -72,7 +73,7 @@ function stepDiff(after: Entry[], prior: Map<string, Entry>, firstFound: Map<str
   return { changes, gone }
 }
 
-export async function act(scanner: Scanner, input: { steps: AgentStep[] }, signal?: AbortSignal,
+export async function act(scanner: Scanner, settling: Settling, input: { steps: AgentStep[] }, signal?: AbortSignal,
   ask?: Ask, attribute?: Attribute, search?: Search): Promise<ActResult> {
   const invalid = msg.malformed(input)
   const sequence = invalid ? [] : input.steps
@@ -80,11 +81,11 @@ export async function act(scanner: Scanner, input: { steps: AgentStep[] }, signa
   const visited = new Map(start)
   const log: RecordOfStep[] = []
   const touched = new Set<string>()
-  let lastDispatch = 0
+  let lateArrivalDeadline = 0
+  let lastDispatchPressed = false
   let error: ActResult["error"] = invalid
   for (const [index, step] of sequence.entries()) {
-    // Give UI opened by the previous dispatch the late-arrival window in spec §6.2.
-    const ctx = new Dispatch(scanner, signal, lastDispatch ? lastDispatch + 500 : 0, ask, attribute)
+    const ctx = new Dispatch(scanner, settling, signal, lateArrivalDeadline, ask, attribute)
     let target: Entry | undefined
     try {
       if (signal?.aborted) msg.fail(msg.cancelled(step.ref, step.action))
@@ -93,10 +94,11 @@ export async function act(scanner: Scanner, input: { steps: AgentStep[] }, signa
       const resolved = await resolveTarget(ctx, step, prior, firstFound, visited, search)
       target = resolved.entry
       const performed = await perform(ctx, target, resolved.step)
-      await quiet()
+      // Verify again after a settle even if the driver already settled before its initial read.
+      if (ctx.postcondition) settling.touch()
+      await settling.quiet(ctx.postcondition && ctx.settledBeforeVerification ? 2 : 1)
       if (ctx.postcondition) await ctx.postcondition()
       const result = typeof performed === "function" ? performed() : performed
-      if (ctx.dispatched) lastDispatch = performance.now()
       const after = listed(scanner.scan())
       log.push({
         step: { step: index, ref: target.ref, ...(result != null && { result }) },
@@ -104,6 +106,7 @@ export async function act(scanner: Scanner, input: { steps: AgentStep[] }, signa
       })
       touched.add(target.ref)
       for (const entry of after) visited.set(entry.ref, entry)
+      lateArrivalDeadline = ctx.pressed ? performance.now() + 500 : 0
     } catch (thrown) {
       const current = target && scanner.lookup(target.ref)
       const message = current?.hidden ? msg.unavailable(current.ref) : msg.messageOf(thrown)
@@ -111,9 +114,12 @@ export async function act(scanner: Scanner, input: { steps: AgentStep[] }, signa
       const remaining = signal?.aborted || timedOut ? 0 : input.steps.length - index - 1
       error = { step: index, message: msg.finishError(message, index, remaining) }
       break
+    } finally {
+      if (ctx.dispatched) lastDispatchPressed = ctx.pressed
     }
   }
-  await quiet()
+  if (lastDispatchPressed) for (let i = 0; i < 6; i++) await frames()
+  await settling.quiet()
   return summarize(scanner, start, visited, log, touched, error)
 }
 

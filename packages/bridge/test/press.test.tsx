@@ -96,6 +96,36 @@ test("press without text clicks the trigger of a closed popup", async () => {
   expect(await until(() => !document.querySelector("[role=menu]"))).toBe(true)
 })
 
+test("presses a menu item when its popup becomes visible in the first frame pair", async () => {
+  const { root, popup } = openMenu(["Remove"])
+  popup.hidden = true
+  popup.style.opacity = "0"
+  get(root, "[aria-haspopup=menu]").onclick = () => { popup.hidden = false }
+  const clicked = vi.fn()
+  let nextFrame = false
+  get(popup, "button").onclick = () => clicked(nextFrame)
+  let scheduled = false
+  const checkVisibility = Element.prototype.checkVisibility
+  const visibility = vi.spyOn(Element.prototype, "checkVisibility").mockImplementation(function (this: Element, options) {
+    const ready = checkVisibility.call(this, options)
+    if (this === popup && options?.opacityProperty && !ready && !scheduled) {
+      scheduled = true
+      requestAnimationFrame(() => {
+        popup.style.opacity = "1"
+        requestAnimationFrame(() => { nextFrame = true })
+      })
+    }
+    return ready
+  })
+  try {
+    const result = await createAgent().act({ steps: [{ ref: "Actions", action: "press", args: ["Remove"] }] })
+    expect(result.ok).toBe(true)
+    expect(clicked).toHaveBeenCalledExactlyOnceWith(false)
+  } finally {
+    visibility.mockRestore()
+  }
+})
+
 test.each([true, false])("reports a press that opens a menu and %s closes it", async closeOnClick => {
   const changed = vi.fn()
   const pressed = vi.fn()

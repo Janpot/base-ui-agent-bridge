@@ -3,14 +3,14 @@ import { walk } from "./behind"
 import { describe, listings, moreOf } from "./describe"
 import { Dispatch } from "./dispatch"
 import type { Ask, Attribute } from "./dispatch"
-import { quiet } from "./dom"
+import type { Settling } from "./dom"
 import { find, kindMatches } from "./find"
 import * as msg from "./messages"
 import { fold, wordsMatch } from "./text"
 import type { Entry, Scanner } from "./scan"
 import type { AgentComponent, Query } from "./types"
 
-export async function query(scanner: Scanner, { text, within, kind, closed, from }: Query,
+export async function query(scanner: Scanner, settling: Settling, { text, within, kind, closed, from }: Query,
   signal?: AbortSignal, ask?: Ask, attribute?: Attribute): Promise<AgentComponent[] | { error: string }> {
   if (!text && !within && !kind && !closed) return { error: msg.queryShape }
   if (from !== undefined && (!within || !Number.isInteger(from) || from < 0)) return { error: msg.queryFrom }
@@ -38,8 +38,10 @@ export async function query(scanner: Scanner, { text, within, kind, closed, from
   try {
     let walked: Awaited<ReturnType<typeof walk>> | undefined
     if (closed) {
-      await quiet()
-      walked = await walk(new Dispatch(scanner, signal, 0, ask, attribute))
+      walked = await settling.observe(async () => {
+        await settling.quiet()
+        return walk(new Dispatch(scanner, settling, signal, 0, ask, attribute))
+      })
       if (signal?.aborted) msg.fail(msg.cancelled("closed", "query"))
     }
     const scan = scanner.scan()

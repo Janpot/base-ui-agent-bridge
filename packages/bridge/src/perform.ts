@@ -1,5 +1,5 @@
 // Adapted from UI SDK page/agent/agent.ts at b5468c6.
-import { click, companion, panelOf, panelReady, quiet, setNativeValue, shown, until } from "./dom"
+import { click, companion, panelOf, panelReady, setNativeValue, shown, until } from "./dom"
 import { live, verify } from "./dispatch"
 import type { Dispatch } from "./dispatch"
 import { accordion } from "./drivers/accordion"
@@ -50,7 +50,7 @@ async function selectValue(ctx: Dispatch, entry: Entry, args: unknown[]) {
       }
     })
     if (status === "satisfied") return
-    await quiet()
+    await ctx.settleBeforeVerification()
     const read = () => live(ctx, entry, true)
     const after = read()
     const matchesDisplay = (value: unknown) => typeof value === "string" && fold(value) === fold(option.label)
@@ -150,7 +150,7 @@ async function setFlag(ctx: Dispatch, entry: Entry, action: "setOpen" | "setChec
     } }
   })
   if (status !== "done") return
-  if (key === "open") await quiet()
+  if (key === "open") await ctx.settleBeforeVerification()
   ctx.postcondition = await verify(ctx, entry, action, entry.state[key], arg, check, false, key === "open" ? () => {
     const fresh = live(ctx, entry, true)
     return !fresh || panelReady(fresh.found.anchor, arg, oldPanel)
@@ -211,7 +211,7 @@ async function setItem(ctx: Dispatch, entry: Entry, action: string, args: unknow
     }
   })
   if (status !== "done") return
-  if (isHolder) await quiet()
+  if (isHolder) await ctx.settleBeforeVerification()
   const check = () => {
     const current = live(ctx, entry, followRemount)
     let member = current?.items?.find(each => each.el === item.el)
