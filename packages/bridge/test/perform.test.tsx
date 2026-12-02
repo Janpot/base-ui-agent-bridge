@@ -1450,7 +1450,7 @@ test("checks field state and selected labels, with row words for stateless contr
     <div><div data-index="0"><button data-index="0" aria-expanded="true">First</button></div>
       <div data-index="1"><button data-index="1" aria-expanded="true">Second</button></div></div>
     `)
-  mount(<ul><li>Priya Shah Admin <Menu.Root><Menu.Trigger>Manage</Menu.Trigger></Menu.Root></li></ul>)
+  mount(<ul><li>Priya Shah Admin <Menu.Root><Menu.Trigger>Manage</Menu.Trigger></Menu.Root><button>Inspect</button></li></ul>)
   const missing = get(root, '[aria-label="Missing"]') as HTMLSelectElement
   missing.selectedIndex = -1
   const dispatch = vi.fn()
@@ -1458,12 +1458,12 @@ test("checks field state and selected labels, with row words for stateless contr
   const agent = createAgent()
   for (const [ref, wanted] of [
     ["Text", ["niño"]], ["Choice", "GERMANY"], ["Empty", null], ["Empty", []], ["Missing", ""],
-    ["accordion", ["FIRST", "second"]], ["Manage", "Priya Shah Admin"], ["Flag", true],
+    ["accordion", ["FIRST", "second"]], ["Manage", false], ["Inspect", "Priya Shah Admin"], ["Flag", true],
     ["Shipping", "Express"], ["Shipping", "exp"],
   ] as const) {
     expect((await set(agent, ref, "expect", wanted)).ok).toBe(true)
   }
-  for (const [ref, wanted] of [["Manage", "Priy"], ["Flag", false], ["Shipping", "Standard"],
+  for (const [ref, wanted] of [["Manage", "Priya Shah Admin"], ["Inspect", "Priy"], ["Flag", false], ["Shipping", "Standard"],
     ["accordion", ["Second", "First"]], ["accordion", ["First", "Second", "Third"]]]) {
     expect((await set(agent, String(ref), "expect", wanted)).ok).toBe(false)
   }

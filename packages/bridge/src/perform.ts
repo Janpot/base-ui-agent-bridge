@@ -177,9 +177,12 @@ function normalizeAction(entry: Entry, step: AgentStep) {
 }
 
 export async function setFlag(ctx: Dispatch, entry: Entry, action: string, args: unknown[]) {
-  const arg = args[0]
-  if (typeof arg !== "boolean") return msg.fail(msg.boolType(entry, action, arg))
-  const key = action === "setOpen" ? "open" : "checked"
+  const toggle = action === "press"
+  if (toggle && args.length) return msg.fail(msg.noButton(entry, args[0], []))
+  const requested = args[0]
+  if (!toggle && typeof requested !== "boolean") return msg.fail(msg.boolType(entry, action, requested))
+  let arg = requested === true
+  const key = action === "setChecked" ? "checked" : "open"
   let oldPanel: HTMLElement | undefined
   const check = () => {
     const fresh = ctx.live(entry, { followRemount: key === "open" })
@@ -192,8 +195,12 @@ export async function setFlag(ctx: Dispatch, entry: Entry, action: string, args:
     if (el instanceof HTMLInputElement && el.indeterminate && arg === el.checked) {
       msg.fail(msg.noTake(fresh, action, "mixed"))
     }
-    return { target: el, satisfied: fresh.state[key] === arg, run() {
+    return { target: el, satisfied: !toggle && fresh.state[key] === arg, run() {
       if (key === "open") oldPanel = panelOf(el)
+      if (toggle) {
+        arg = !fresh.state.open
+        ctx.pressed = true
+      }
       click(el)
     } }
   })
@@ -330,7 +337,7 @@ export async function openItems(ctx: Dispatch, entry: Entry, action: string, arg
 
 export function expectation(entry: Entry, arg: unknown) {
   if (entry.secret) return msg.forbiddenCheck(entry)
-  const held = entry.state.checked ?? entry.state.value
+  const held = entry.state.checked ?? (entry.state.value !== undefined ? entry.state.value : entry.state.open)
   if (held !== undefined) {
     const labels = entry.items?.filter(each => each.selected).map(each => each.label)
     if (expectMatches(held, arg) || (labels?.length && expectMatches(labels, arg))) return

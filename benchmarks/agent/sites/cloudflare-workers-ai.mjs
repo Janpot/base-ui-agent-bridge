@@ -38,7 +38,5 @@ export default {
     { ref: "Add whisper to comparison", action: "press" },
     { ref: "Add whisper-large-v3-turbo to comparison", action: "press" },
   ] },
-  limits: [
-    "Task Types, Capabilities and Authors opened with setOpen(true). Calling setValue with Automatic Speech Recognition, Function calling or ai4bharat, respectively, returned \"No button ... Buttons: none.\" and left the option unselected.",
-  ],
+  limits: [],
 }

@@ -17,12 +17,14 @@ interface Operation {
   satisfied?: boolean
   disabledMessage?: string
   verificationReopen?: boolean
+  combobox?: "prepare" | "choose"
   run(target: HTMLElement): void
 }
 export type Plan = (entry: Entry) => Operation | undefined
 export type Ask = (step: AgentAction, what: string) => Promise<void>
 export type Attribute = (step: AgentAction, run: () => void) => void
-export type WrittenValue = { key: "value" | "option" | "display"; expected: string } | { key: "checked"; expected: boolean }
+export type WrittenValue = { key: "value"; expected: Entry["state"]["value"] }
+  | { key: "combobox"; expected: Entry["state"]["value"]; committed: string } | { key: "option" | "display"; expected: string } | { key: "checked"; expected: boolean }
 
 type Approval = Pick<AgentAction, "ref" | "action" | "args" | "confirm"> & {
   anchor: HTMLElement
@@ -65,6 +67,7 @@ export class Dispatch {
   settledBeforeVerification = false
   private readonly approvals: Approval[] = []
   private approvedReopen?: Approval
+  private preparedCombobox?: Approval
   private resumed?: { entry: Entry; current: Entry }
   constructor(
     readonly scanner: Scanner,
@@ -73,7 +76,7 @@ export class Dispatch {
     public deadline: number,
     readonly ask: Ask,
     readonly attribute: Attribute,
-    readonly checkEarlier?: (entries: Entry[]) => void,
+    readonly checkEarlier?: (entries: Entry[], superseded?: string) => void,
   ) {}
 
   settleBeforeVerification() {
@@ -132,7 +135,7 @@ export class Dispatch {
     for (;;) {
       if (this.signal?.aborted && !preapproved) msg.fail(msg.cancelled(ref, action))
       if (mode === "explicit" && !this.pressed && !this.settledBeforeVerification) {
-        this.checkEarlier?.(this.scanner.scan())
+        this.checkEarlier?.(this.scanner.scan(), this.dispatched ? ref : undefined)
       }
       let current = skip ? this.scanner.lookup(entry) : this.current(entry)
       if (!current && rechecking) {
@@ -148,7 +151,10 @@ export class Dispatch {
       const key = approvalFor(current, op, ref, action, args)
       if (!key) return failOrSkip(msg.unavailable(ref))
       const { confirm, chosen, args: actual } = key
-      const known = (approved && sameApproval(approved, key)) ||
+      const preparation = this.preparedCombobox
+      const prepared = current.found.kind === "combobox" && action === "setValue" && op.combobox === "choose" &&
+        preparation && preparation.anchor === key.anchor && preparation.confirm === key.confirm && idsMatch(preparation.args, actual)
+      const known = prepared || (approved && sameApproval(approved, key)) ||
         (mode === "explicit" && this.approvals.some(each => sameApproval(each, key))) ||
         (op.verificationReopen && this.approvedReopen && sameApproval(this.approvedReopen, key))
       if (op.satisfied) return "satisfied"
@@ -193,6 +199,7 @@ export class Dispatch {
       if (mode === "explicit" && chosen.length && current.found.trigger) {
         this.approvedReopen = { ...key, target: current.found.trigger, chosen: [], displaced: [], confirm: current.confirm }
       }
+      if (mode === "explicit" && op.combobox === "prepare") this.preparedCombobox = key
       this.attribute(step, () => op.run(op.target))
       this.dispatched = true
       return "done"

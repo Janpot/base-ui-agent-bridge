@@ -1,6 +1,7 @@
 // Adapted from UI SDK page/observe/marks.ts and page/observe/registry.ts at b5468c6.
 const portalSelector = "[data-base-ui-portal]"
-const ownerSelector = '[aria-haspopup="menu"]:not([role^=menuitem]), [aria-haspopup="dialog"], button[role=combobox][aria-haspopup=listbox]'
+export const menuTrigger = '[aria-haspopup=menu]:not([role^=menuitem]),[role=menubar] > [role=menuitem][aria-haspopup=menu]'
+const ownerSelector = `${menuTrigger},[aria-haspopup=dialog],[role=combobox][aria-haspopup=listbox]`
 // The hidden companion follows the rendered OTPField root, which can wrap the group.
 const otpRoot = ':has(+ input[type=text][aria-hidden=true][tabindex="-1"][minlength][maxlength])'
 export const portalOf = (el: Element) => el.closest(portalSelector)
