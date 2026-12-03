@@ -19,11 +19,11 @@ const screens = {
 }
 // Screens with no UI SDK twin.
 const baseUiScreens = {
-  "blind-1": { name: "inline", visibility: "radio" },
-  "blind-2": { notification: "select", remove: "typed" },
-  "blind-3": { role: "bulk", remove: "bulk" },
-  "blind-4": { role: "detail", remove: "detail" },
-  "blind-5": { nav: "sidebar", notification: "matrix" },
+  "rename-radio": { name: "inline", visibility: "radio" },
+  "multi-select": { notification: "select", remove: "typed" },
+  "bulk-table": { role: "bulk", remove: "bulk" },
+  "member-dialog": { role: "detail", remove: "detail" },
+  "sidebar-table": { nav: "sidebar", notification: "matrix" },
 }
 
 async function doTask(

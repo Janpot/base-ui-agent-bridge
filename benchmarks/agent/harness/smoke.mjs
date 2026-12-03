@@ -78,7 +78,7 @@ try {
       if (arm.tools === "agent") {
         assert.ok(screen.tools?.some((tool) => tool.name === "snapshot"), label)
       }
-      // blind-1 shows the name as text and a "Rename project" button.
+      // rename-radio shows the name as text and a "Rename project" button.
       assert.match(snapshot, /Project name|Rename project/, label)
       if (arm.bridge === "base-ui" && arm.screen === "react-base-ui") {
         assert.ok(
