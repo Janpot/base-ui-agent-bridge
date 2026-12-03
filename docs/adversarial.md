@@ -1,6 +1,6 @@
 # Adversarial screens: the bridge against a better browser tool
 
-[`benchmark.md`](benchmark.md) measures the bridge against browser tools that do one action per call and answer each with the whole accessibility tree, on the one screen the bridge was built against. This page adds a stronger browser tool and nine screens the bridge was not built against, with the same task and the same check.
+[`benchmark.md`](benchmark.md) measures the bridge against browser tools that do one action per call and answer each with the whole accessibility tree, on the one screen the bridge was built against. This page adds a stronger browser tool, nine screens the bridge was not built against, and five held-out screens neither tool was built against, with the same task and the same check.
 
 ## Result
 
@@ -26,6 +26,27 @@ Five rounds per screen. Each cell is the median of correct runs, as tool calls /
 - **The bridge's 2 calls are one call written from the task's words before looking.** When one control differs from what a model expects, as on `continue`, the bridge needs a call more, and when the screen holds a part it does not model, no number of calls helps.
 
 Most of the bridge's lead over browser tools comes from the baseline's shape: one action per call, targets only as refs, and the whole tree after every step. A browser tool that batches steps, names targets with where they are, opens what it needs and reports what each step changed closes most of that gap from the accessibility tree alone. What stays out of its reach without the components' help: content that is not rendered (a closed menu's items), actions by intent instead of clicks and animations, state that ARIA does not express, and the page opting in, for example through WebMCP with an `allow` callback.
+
+## Held-out screens
+
+`aria-batch` was developed while looking at runs on the ten screens above. To check what carries over, five more screens were written by an agent that had no access to `aria-batch`, its runs, these docs or the git history. It was asked for valid, realistic Base UI variants that an agent working through the accessibility tree might find unfamiliar, each changing at most two parts, each proven by `screens.mjs`. Nothing in either tool changed after they were written. The existing screens' accessibility trees are unchanged by them.
+
+| Screen | What changes | Browser tools | Bridge | `aria-batch` |
+| --- | --- | --- | --- | --- |
+| `blind-1` | The name is text with a Rename project button that opens a field committed by Rename; visibility is a radio group | 18 / 291.7k / 42 s / 5 of 5 | 5 / 36.2k / 23 s / 5 of 5 | 7.5 / 51.9k / 24 s / **4 of 5** |
+| `blind-2` | Each channel's notifications are a multiple Select; removing asks to type the member's name | 20 / 349.6k / 46 s / 5 of 5 | **0 of 5** | 9 / 60.7k / 30 s / 5 of 5 |
+| `blind-3` | Members are a table with row checkboxes and a toolbar of bulk actions | 17 / 308.3k / 37 s / 5 of 5 | 6 / 57.5k / 22 s / 5 of 5 | 9 / 62.1k / 25 s / 5 of 5 |
+| `blind-4` | A member's name opens a dialog with a Role radio group applied by Update member, and a remove button with a nested alert dialog | 18 / 258.6k / 42 s / 5 of 5 | 4 / 35.0k / 24 s / 5 of 5 | 8 / 60.6k / 29 s / 5 of 5 |
+| `blind-5` | A sidebar of links instead of tabs; notifications are one table of checkboxes named by row and column | 15 / 202.5k / 37 s / 5 of 5 | **0 of 5** | 12 / 87.4k / 30 s / 5 of 5 |
+| **Correct** | | 25 of 25 | 15 of 25 | 24 of 25 |
+
+- **The bridge's pattern holds:** it fails where a part is outside its model. On `blind-2` it could not set the multiple Selects; on `blind-5` its snapshot held only Project name, Visibility and Save settings.
+- **`aria-batch` did every screen, but costs more on held-out screens than on the ten it was developed on:** 7.5 to 12 calls instead of 3 to 6. Where the bridge works it needs fewer calls and tokens than `aria-batch`, at about the same time. Its one wrong run typed the new name on `blind-1` without pressing Rename, and reported success.
+- **Against the browser tools** it used 20 to 30 % of their tokens and half their calls.
+
+So the held-out result is narrower than the table above: a better-shaped accessibility-tree tool finishes what the bridge cannot, at a fraction of today's browser tools' cost, but where the bridge models a screen, the bridge is cheaper.
+
+Run from `c14c028` with a clean tree, three arms per screen as above; raw data in [`results/2026-12-02-blind`](../benchmarks/agent/results/2026-12-02-blind).
 
 The same nine screens built with UI SDK, against UI SDK's own bridge: [`adversarial-ui-sdk.md`](adversarial-ui-sdk.md).
 
@@ -103,8 +124,8 @@ The raw data is in [`benchmarks/agent/results/2026-12-02-adversarial`](../benchm
 
 ## What this does not show
 
-- **A tool built blind.** `aria-batch` was developed while looking at runs on these ten screens. What came from those runs: scoped failure reports, reading `aria-pressed`, scopes from `aria-controls`, closing a menu in the way, and reporting what a step opened and changed. None names a screen, a control or a word from the task, but the screens were not held out from its development.
-- **Generality beyond this task.** Ten screens, one task, one model, five rounds each.
+- **A tool built blind.** `aria-batch` was developed while looking at runs on these ten screens. What came from those runs: scoped failure reports, reading `aria-pressed`, scopes from `aria-controls`, closing a menu in the way, and reporting what a step opened and changed. None names a screen, a control or a word from the task, but the screens were not held out from its development; the five [held-out screens](#held-out-screens) were.
+- **Generality beyond this task.** Fifteen screens, one task, one model, five rounds each.
 - **That the bridge cannot be extended.** Its spec lists submenus, Combobox and ToggleGroup among the parts it does not model yet ([§11](spec.md#11-mvp-scope-and-what-is-deferred)). The failures here are that list, measured.
 - **Speed in general.** Three arms at once on one machine.
 
