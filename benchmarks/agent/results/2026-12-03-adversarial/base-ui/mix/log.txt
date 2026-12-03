@@ -1,0 +1,44 @@
+
+Run 1, react, sonnet
+
+Library      Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI mix  browser     19          20.3k      40 s  170.6k  $0.089  yes    
+Base UI mix  agent       34          17.0k      95 s  372.3k  $0.166  no     
+Base UI mix  aria-batch  7           4.7k       23 s  49.4k   $0.038  yes    
+
+Run 2, react, sonnet
+
+Library      Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI mix  browser     18          19.6k      39 s  155.7k  $0.085  yes    
+Base UI mix  agent       20          7.4k       60 s  162.7k  $0.088  no     
+Base UI mix  aria-batch  7           4.7k       24 s  49.5k   $0.039  yes    
+
+Run 3, react, sonnet
+
+Library      Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI mix  browser     18          19.6k      43 s  168.5k  $0.086  yes    
+Base UI mix  agent       19          9.8k       56 s  152.7k  $0.089  no     
+Base UI mix  aria-batch  7           4.7k       21 s  49.5k   $0.039  yes    
+
+Run 4, react, sonnet
+
+Library      Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI mix  browser     19          20.3k      43 s  170.6k  $0.089  yes    
+Base UI mix  agent       16          8.3k       53 s  132.7k  $0.081  no     
+Base UI mix  aria-batch  7           4.8k       20 s  49.5k   $0.039  yes    
+
+Run 5, react, sonnet
+
+Library      Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI mix  browser     19          20.3k      48 s  183.3k  $0.091  yes    
+Base UI mix  agent       22          12.0k      61 s  195.9k  $0.109  no     
+Base UI mix  aria-batch  7           4.7k       25 s  50.0k   $0.039  yes    
+
+Median of 5 runs
+
+Library      Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI mix  browser     19          20.3k      43 s  170.6k  $0.089  5/5    
+Base UI mix  agent       20          9.8k       60 s  162.7k  $0.089  0/5    
+Base UI mix  aria-batch  7           4.7k       23 s  49.5k   $0.039  5/5    
+
+Results and every tool call: /Users/janpotoms/Projects/bab-final/rebuild/base-ui/mix

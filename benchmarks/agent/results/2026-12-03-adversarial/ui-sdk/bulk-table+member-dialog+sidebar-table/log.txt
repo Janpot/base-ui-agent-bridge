@@ -1,0 +1,44 @@
+
+Run 1, react, sonnet
+
+Library               Tools  Tool calls  Text read  Time  Tokens  Cost    Correct
+ui-sdk bulk-table     agent  4           9.3k       21 s  40.1k   $0.047  yes    
+ui-sdk member-dialog  agent  5           7.3k       21 s  43.8k   $0.045  yes    
+ui-sdk sidebar-table  agent  6           1.7k       18 s  39.2k   $0.032  no     
+
+Run 2, react, sonnet
+
+Library               Tools  Tool calls  Text read  Time  Tokens  Cost    Correct
+ui-sdk bulk-table     agent  4           9.0k       15 s  39.8k   $0.046  yes    
+ui-sdk member-dialog  agent  7           7.9k       21 s  59.8k   $0.051  yes    
+ui-sdk sidebar-table  agent  5           1.5k       15 s  32.7k   $0.029  no     
+
+Run 3, react, sonnet
+
+Library               Tools  Tool calls  Text read  Time  Tokens  Cost    Correct
+ui-sdk bulk-table     agent  4           9.0k       19 s  39.8k   $0.046  yes    
+ui-sdk member-dialog  agent  5           8.0k       24 s  44.5k   $0.046  yes    
+ui-sdk sidebar-table  agent  6           1.7k       17 s  39.1k   $0.032  no     
+
+Run 4, react, sonnet
+
+Library               Tools  Tool calls  Text read  Time  Tokens  Cost    Correct
+ui-sdk bulk-table     agent  3           7.8k       13 s  29.8k   $0.041  yes    
+ui-sdk member-dialog  agent  5           8.1k       23 s  44.7k   $0.045  yes    
+ui-sdk sidebar-table  agent  5           1.5k       15 s  32.7k   $0.029  no     
+
+Run 5, react, sonnet
+
+Library               Tools  Tool calls  Text read  Time  Tokens  Cost    Correct
+ui-sdk bulk-table     agent  3           7.9k       14 s  29.9k   $0.041  yes    
+ui-sdk member-dialog  agent  5           7.5k       25 s  44.0k   $0.045  yes    
+ui-sdk sidebar-table  agent  5           1.7k       15 s  32.9k   $0.029  no     
+
+Median of 5 runs
+
+Library               Tools  Tool calls  Text read  Time  Tokens  Cost    Correct
+ui-sdk bulk-table     agent  4           9.0k       15 s  39.8k   $0.046  5/5    
+ui-sdk member-dialog  agent  5           7.9k       23 s  44.5k   $0.045  5/5    
+ui-sdk sidebar-table  agent  5           1.7k       15 s  32.9k   $0.029  0/5    
+
+Results and every tool call: /Users/janpotoms/Projects/bab-final/rebuild/ui-sdk/bulk-table+member-dialog+sidebar-table

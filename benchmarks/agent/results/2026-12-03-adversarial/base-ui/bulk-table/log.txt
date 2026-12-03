@@ -1,0 +1,44 @@
+
+Run 1, react, sonnet
+
+Library             Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI bulk-table  browser     17          55.0k      38 s  250.2k  $0.138  yes    
+Base UI bulk-table  agent       6           12.9k      21 s  62.5k   $0.060  yes    
+Base UI bulk-table  aria-batch  10          8.8k       27 s  74.6k   $0.055  yes    
+
+Run 2, react, sonnet
+
+Library             Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI bulk-table  browser     17          55.0k      40 s  309.6k  $0.154  yes    
+Base UI bulk-table  agent       6           13.0k      23 s  62.4k   $0.060  yes    
+Base UI bulk-table  aria-batch  9           9.3k       29 s  74.6k   $0.054  yes    
+
+Run 3, react, sonnet
+
+Library             Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI bulk-table  browser     17          55.0k      38 s  309.8k  $0.155  yes    
+Base UI bulk-table  agent       6           13.0k      20 s  62.5k   $0.060  yes    
+Base UI bulk-table  aria-batch  8           8.8k       28 s  64.6k   $0.051  yes    
+
+Run 4, react, sonnet
+
+Library             Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI bulk-table  browser     17          55.0k      37 s  309.7k  $0.154  yes    
+Base UI bulk-table  agent       6           12.5k      24 s  50.7k   $0.056  yes    
+Base UI bulk-table  aria-batch  6           13.8k      21 s  58.3k   $0.054  yes    
+
+Run 5, react, sonnet
+
+Library             Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI bulk-table  browser     18          55.1k      43 s  258.5k  $0.141  yes    
+Base UI bulk-table  agent       7           12.5k      22 s  58.6k   $0.059  yes    
+Base UI bulk-table  aria-batch  10          8.8k       26 s  74.5k   $0.055  yes    
+
+Median of 5 runs
+
+Library             Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI bulk-table  browser     17          55.0k      38 s  309.6k  $0.154  5/5    
+Base UI bulk-table  agent       6           12.9k      22 s  62.4k   $0.060  5/5    
+Base UI bulk-table  aria-batch  9           8.8k       27 s  74.5k   $0.054  5/5    
+
+Results and every tool call: /Users/janpotoms/Projects/bab-final/rebuild/base-ui/bulk-table

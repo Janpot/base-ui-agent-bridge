@@ -1,0 +1,44 @@
+
+Run 1, react, sonnet
+
+Library             Tools  Tool calls  Text read  Time  Tokens  Cost    Correct
+ui-sdk submenu      agent  6           9.0k       22 s  55.4k   $0.050  yes    
+ui-sdk combobox     agent  3           6.1k       15 s  27.9k   $0.037  yes    
+ui-sdk collapsible  agent  4           6.6k       15 s  35.6k   $0.038  yes    
+
+Run 2, react, sonnet
+
+Library             Tools  Tool calls  Text read  Time  Tokens  Cost    Correct
+ui-sdk submenu      agent  5           8.7k       23 s  46.7k   $0.048  yes    
+ui-sdk combobox     agent  3           6.1k       15 s  27.8k   $0.036  yes    
+ui-sdk collapsible  agent  4           6.5k       16 s  36.2k   $0.041  yes    
+
+Run 3, react, sonnet
+
+Library             Tools  Tool calls  Text read  Time  Tokens  Cost    Correct
+ui-sdk submenu      agent  5           8.5k       23 s  46.3k   $0.047  yes    
+ui-sdk combobox     agent  3           6.1k       15 s  27.9k   $0.037  yes    
+ui-sdk collapsible  agent  4           6.3k       16 s  35.6k   $0.039  yes    
+
+Run 4, react, sonnet
+
+Library             Tools  Tool calls  Text read  Time  Tokens  Cost    Correct
+ui-sdk submenu      agent  5           8.5k       23 s  46.7k   $0.049  yes    
+ui-sdk combobox     agent  5           11.3k      30 s  49.8k   $0.055  no     
+ui-sdk collapsible  agent  4           6.5k       17 s  36.0k   $0.040  yes    
+
+Run 5, react, sonnet
+
+Library             Tools  Tool calls  Text read  Time  Tokens  Cost    Correct
+ui-sdk submenu      agent  5           8.2k       21 s  38.0k   $0.046  yes    
+ui-sdk combobox     agent  3           6.5k       15 s  28.0k   $0.036  yes    
+ui-sdk collapsible  agent  4           6.6k       17 s  36.2k   $0.040  yes    
+
+Median of 5 runs
+
+Library             Tools  Tool calls  Text read  Time  Tokens  Cost    Correct
+ui-sdk submenu      agent  5           8.5k       23 s  46.7k   $0.048  5/5    
+ui-sdk combobox     agent  3           6.1k       15 s  27.9k   $0.037  4/5    
+ui-sdk collapsible  agent  4           6.5k       16 s  36.0k   $0.040  5/5    
+
+Results and every tool call: /Users/janpotoms/Projects/bab-final/rebuild/ui-sdk/submenu+combobox+collapsible

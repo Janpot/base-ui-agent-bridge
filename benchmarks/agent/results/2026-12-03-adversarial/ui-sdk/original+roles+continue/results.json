@@ -1,0 +1,261 @@
+{
+  "framework": "react",
+  "model": "sonnet",
+  "rounds": [
+    [
+      {
+        "library": "ui-sdk",
+        "tools": "agent",
+        "calls": 2,
+        "chars": 2235,
+        "seconds": 10.86,
+        "tokens": 16482,
+        "cost": 0.0228735,
+        "correct": true,
+        "message": "The task succeeded, using 2 tool calls: one `act` and one `done`.\n\nThe `act` call ran every step and the Save. It set the project name to Atlas and visibility to Internal, made Priya Shah an admin, and removed Tom Becker after confirming. It also turned on Email Deploy failures and turned off Weekly digest. I left the Slack settings alone.\n\nI didn't run a separate check before saving, because `act` stops at the first failed step. The values it returned after saving matched what I asked for. Nothing went wrong.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk roles",
+        "tools": "agent",
+        "calls": 6,
+        "chars": 5859,
+        "seconds": 19.478,
+        "tokens": 40257,
+        "cost": 0.0431379,
+        "correct": true,
+        "message": "The task succeeded, and I made 6 tool calls (the last was `done`).\n\n- **Saved:** The project is named Atlas and its visibility is Internal. Priya Shah is an admin, and Tom Becker is removed after I confirmed the dialog. Email Deploy failures is on and Weekly digest is off. I left Slack unchanged.\n- **Checks:** The `expect` steps before the save passed. The final output showed the notification values and Tom's row gone.\n- **Hard parts:** My first batch failed because the member rows were in a closed Members tab. I queried for Priya and Tom, then re-sent the steps. The confirm button was \"Confirm\", not \"Remove\".",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk continue",
+        "tools": "agent",
+        "calls": 3,
+        "chars": 2737,
+        "seconds": 13.59,
+        "tokens": 23185,
+        "cost": 0.0285978,
+        "correct": true,
+        "message": "The task succeeded, using 3 tool calls (the `done` call included).\n\nI renamed the project to Atlas and set visibility to Internal. I made Priya Shah an admin and removed Tom Becker after confirming the dialog. I turned Deploy failures on and Weekly digest off under Email notifications, and left Slack alone. I checked the values before saving, then pressed Save.\n\nThe first call stopped at the confirmation dialog because I guessed its button was \"Remove\". It was \"Continue\". The second call finished the rest.\n\nI did not look at the page again after saving.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "ui-sdk",
+        "tools": "agent",
+        "calls": 2,
+        "chars": 2235,
+        "seconds": 9.639,
+        "tokens": 16468,
+        "cost": 0.0227911,
+        "correct": true,
+        "message": "Succeeded, with 2 tool calls: one `act` and one `done`.\n\nThe `act` call did every step and then saved. It renamed the project to Atlas and set visibility to Internal. It made Priya Shah an admin and removed Tom Becker after confirming the dialog. It turned Deploy failures on and Weekly digest off under Email notifications, and left Slack alone.\n\nThe returned values showed each change in place when \"Save settings\" was pressed. I didn't run a separate check after saving. Nothing went wrong.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk roles",
+        "tools": "agent",
+        "calls": 4,
+        "chars": 5941,
+        "seconds": 13.846,
+        "tokens": 25939,
+        "cost": 0.0374967,
+        "correct": true,
+        "message": "Succeeded, with 4 tool calls in total (3 act calls and `done`).\n\nI renamed the project to Atlas, set visibility to Internal, made Priya Shah an admin, and removed Tom Becker after confirming. I turned Deploy failures on and Weekly digest off under Email, left Slack alone, and saved.\n\nThe first call stopped at the confirm dialog because I guessed its button was \"Remove\" when it was \"Confirm\". The second call stopped at an `expect` on \"Priya Shah\", which wasn't on the visible tab. I did not re-check Priya's role by name before saving. The values dump showed one admin row set by the earlier step, plus another row that was already admin.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk continue",
+        "tools": "agent",
+        "calls": 4,
+        "chars": 3354,
+        "seconds": 14.071,
+        "tokens": 23673,
+        "cost": 0.030814100000000004,
+        "correct": true,
+        "message": "The task succeeded, using 4 tool calls plus `done`.\n\nThe project is now named Atlas with Internal visibility. Priya Shah is an admin, and Tom Becker is removed. Email Deploy failures is on and Weekly digest is off. The Slack settings are unchanged, and the settings are saved.\n\nMy first attempt assumed the removal dialog's button was \"Remove\". It was \"Continue\", so I re-sent the remaining steps. I didn't re-check the name, visibility or Priya's role after that. Their earlier outputs showed the right values, and the save went through.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "ui-sdk",
+        "tools": "agent",
+        "calls": 2,
+        "chars": 2235,
+        "seconds": 9.377,
+        "tokens": 16503,
+        "cost": 0.0231153,
+        "correct": true,
+        "message": "Succeeded. I made 2 tool calls: one `act` and one `done`.\n\nThe `act` call ran every step in order. It renamed the project to Atlas, set Visibility to Internal, made Priya Shah an admin, and removed Tom Becker after confirming the dialog. It turned Deploy failures on and Weekly digest off under Email, left Slack alone, and then saved.\n\nI didn't run a separate check before saving. The step results showed each change, and the final values matched. The Tom Becker removal showed only as his row disappearing and the dialog closing, which I took as confirmation.\n\nNothing went wrong.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk roles",
+        "tools": "agent",
+        "calls": 7,
+        "chars": 15303,
+        "seconds": 25.322,
+        "tokens": 57010,
+        "cost": 0.06298680000000001,
+        "correct": true,
+        "message": "I think the task succeeded, using 6 tool calls plus `done`. I didn't see a save confirmation after pressing Save settings, only that the press worked.\n\nBefore saving, the values read back as correct:\n- The project name was Atlas, and visibility was Internal.\n- Priya Shah's role was Admin.\n- Tom Becker was removed after I confirmed the dialog.\n- Email Deploy failures was on, Weekly digest was off, and Slack was unchanged.\n\nMy first attempt failed because Priya's role dropdown is in the Members tab, so I had to look her up first. Later `expect` steps by name failed for the same reason, so I checked her role by its component ref instead.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk continue",
+        "tools": "agent",
+        "calls": 3,
+        "chars": 3150,
+        "seconds": 14.355,
+        "tokens": 23582,
+        "cost": 0.0298927,
+        "correct": true,
+        "message": "The task succeeded, using 3 tool calls (2 `act` calls and `done`).\n\n- **Applied:** the project is renamed Atlas and its visibility is Internal. Priya Shah is an admin, and Tom Becker is removed after I confirmed the dialog. Email Deploy failures is on and Weekly digest is off. Slack settings are unchanged, and I saved the settings.\n- **Checks:** before saving, I checked the project name, visibility and Priya's role. Those matched. I didn't re-check Tom's removal, but the dialog confirmation went through.\n- **Hiccup:** the first `act` stopped at the confirm dialog because its button is \"Continue\", not \"Remove\". I re-sent the remaining steps in a second `act`.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "ui-sdk",
+        "tools": "agent",
+        "calls": 2,
+        "chars": 2235,
+        "seconds": 9.71,
+        "tokens": 16461,
+        "cost": 0.0226953,
+        "correct": true,
+        "message": "Succeeded. I made 2 tool calls: one `act` that did every step and saved, and `done`.\n\nThe `act` call returned no errors. Its output showed the project name as Atlas, visibility as internal, Deploy failures on and Weekly digest off. Slack settings were not touched. Priya Shah's row showed Admin, and the Tom Becker removal dialog was confirmed and closed.\n\nI did not run a separate check after saving. The only confirmation is what the `act` call returned.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk roles",
+        "tools": "agent",
+        "calls": 4,
+        "chars": 6151,
+        "seconds": 16.946,
+        "tokens": 26222,
+        "cost": 0.0382906,
+        "correct": false,
+        "saved": [],
+        "message": "**Not finished: I didn't save the settings.** I used 4 tool calls, counting `done`.\n\nBefore the save step, these changes were in place:\n- The project name is Atlas.\n- Visibility is Internal.\n- Priya Shah is set to Admin. The first call's result showed this on her row.\n- Tom Becker is removed.\n- Deploy failures is on and Weekly digest is off in the Email notifications. Slack is unchanged.\n\nThe save call failed because my check step couldn't find \"Priya Shah\" on the General tab. I had also sent `done` in the same batch as that call, so I couldn't retry. The changes are still unsaved.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk continue",
+        "tools": "agent",
+        "calls": 3,
+        "chars": 3150,
+        "seconds": 15.228,
+        "tokens": 23525,
+        "cost": 0.0293584,
+        "correct": true,
+        "message": "The task succeeded, using 3 tool calls before `done`, so 4 including it.\n\nThe project is now named Atlas with Internal visibility. Priya Shah is an admin, and Tom Becker is removed. Email Deploy failures is on and Weekly digest is off. Slack notifications are unchanged. I saved the settings.\n\nThe first `act` call failed at the removal confirmation. I guessed the dialog button was \"Remove\", but it was \"Continue\". The second call finished the rest and saved. Its checks passed on Priya Shah's role, the name and the visibility, and the page's values after the save matched.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "ui-sdk",
+        "tools": "agent",
+        "calls": 2,
+        "chars": 2235,
+        "seconds": 10.058,
+        "tokens": 16528,
+        "cost": 0.023359300000000003,
+        "correct": true,
+        "message": "Succeeded, using 2 tool calls: one `act` for all the steps and the save, then `done`.\n\nThe `act` result showed these values:\n- **Project:** the name is Atlas and the visibility is Internal.\n- **Members:** Priya Shah's row reads \"Admin\". I confirmed Tom Becker's removal in the dialog, and his row was gone afterward.\n- **Email notifications:** Deploy failures is on and Weekly digest is off.\n- **Slack notifications:** I left them as they were.\n- **Save:** Save settings was pressed without error.\n\nNothing went wrong. I didn't re-read the page after saving, so the saved state rests on the `act` output.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk roles",
+        "tools": "agent",
+        "calls": 8,
+        "chars": 8482,
+        "seconds": 31.553,
+        "tokens": 60350,
+        "cost": 0.055546500000000006,
+        "correct": true,
+        "message": "The task succeeded, using 7 tool calls including `done`.\n\nThe project is now named Atlas with Internal visibility. Priya Shah is an admin, and Tom Becker is removed after I confirmed the dialog. In Email notifications, Deploy failures is on and Weekly digest is off. The Slack notifications are unchanged. I saved the settings.\n\nTwo things were hard. Member rows are named by their text (\"Priya Shah\"), not by a \"Role\" label, so my first two attempts failed. The remove dialog's button was \"Confirm\", not \"Remove\". I didn't re-check the Atlas name or Internal visibility after the final step. They showed correctly before the save.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk continue",
+        "tools": "agent",
+        "calls": 3,
+        "chars": 2737,
+        "seconds": 13.747,
+        "tokens": 23186,
+        "cost": 0.028651600000000003,
+        "correct": true,
+        "message": "The task succeeded. I made 3 tool calls, counting `done`.\n\nAll changes were applied and checked, then saved:\n- The project is named Atlas.\n- Visibility is Internal.\n- Priya Shah is an admin.\n- Tom Becker is removed.\n- Email Deploy failures is on, and Weekly digest is off.\n- The Slack notifications are unchanged.\n\nMy first attempt pressed \"Remove\" in the confirmation dialog. That dialog's button is \"Continue\", so the step failed. The earlier steps had already applied. I re-sent the remaining steps in a second call.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ]
+  ],
+  "medians": [
+    {
+      "library": "ui-sdk",
+      "tools": "agent",
+      "calls": 2,
+      "chars": 2235,
+      "seconds": 9.71,
+      "tokens": 16482,
+      "cost": 0.0228735,
+      "correct": "5/5"
+    },
+    {
+      "library": "ui-sdk roles",
+      "tools": "agent",
+      "calls": 6,
+      "chars": 6151,
+      "seconds": 19.478,
+      "tokens": 40257,
+      "cost": 0.0431379,
+      "correct": "4/5"
+    },
+    {
+      "library": "ui-sdk continue",
+      "tools": "agent",
+      "calls": 3,
+      "chars": 3150,
+      "seconds": 14.071,
+      "tokens": 23525,
+      "cost": 0.0293584,
+      "correct": "5/5"
+    }
+  ],
+  "commit": "0ac24234f7bb3f19fc76950ca979ee559222f4ee",
+  "dirty": false
+}

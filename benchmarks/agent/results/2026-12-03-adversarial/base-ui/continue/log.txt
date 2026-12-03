@@ -1,0 +1,44 @@
+
+Run 1, react, sonnet
+
+Library           Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI continue  browser     17          41.1k      35 s  256.1k  $0.129  yes    
+Base UI continue  agent       3           5.8k       15 s  27.5k   $0.035  yes    
+Base UI continue  aria-batch  5           5.1k       19 s  38.2k   $0.035  yes    
+
+Run 2, react, sonnet
+
+Library           Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI continue  browser     16          40.9k      37 s  232.7k  $0.125  yes    
+Base UI continue  agent       3           5.8k       14 s  27.6k   $0.035  yes    
+Base UI continue  aria-batch  5           5.0k       19 s  37.9k   $0.034  yes    
+
+Run 3, react, sonnet
+
+Library           Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI continue  browser     17          41.1k      37 s  234.7k  $0.127  yes    
+Base UI continue  agent       3           5.8k       14 s  27.6k   $0.035  yes    
+Base UI continue  aria-batch  5           5.0k       19 s  37.8k   $0.034  yes    
+
+Run 4, react, sonnet
+
+Library           Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI continue  browser     17          41.1k      38 s  256.1k  $0.129  yes    
+Base UI continue  agent       3           5.8k       15 s  27.6k   $0.035  yes    
+Base UI continue  aria-batch  6           5.2k       21 s  38.5k   $0.037  yes    
+
+Run 5, react, sonnet
+
+Library           Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI continue  browser     17          41.1k      37 s  256.2k  $0.129  yes    
+Base UI continue  agent       3           5.8k       15 s  27.6k   $0.035  yes    
+Base UI continue  aria-batch  5           5.1k       19 s  38.2k   $0.035  yes    
+
+Median of 5 runs
+
+Library           Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI continue  browser     17          41.1k      37 s  256.1k  $0.129  5/5    
+Base UI continue  agent       3           5.8k       15 s  27.6k   $0.035  5/5    
+Base UI continue  aria-batch  5           5.1k       19 s  38.2k   $0.035  5/5    
+
+Results and every tool call: /Users/janpotoms/Projects/bab-final/rebuild/base-ui/continue

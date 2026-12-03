@@ -1,0 +1,44 @@
+
+Run 1, react, sonnet
+
+Library                Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI sidebar-table  browser     15          47.5k      38 s  226.9k  $0.133  yes    
+Base UI sidebar-table  agent       9           7.9k       30 s  72.9k   $0.058  yes    
+Base UI sidebar-table  aria-batch  11          7.7k       31 s  82.3k   $0.055  yes    
+
+Run 2, react, sonnet
+
+Library                Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI sidebar-table  browser     15          47.5k      35 s  203.8k  $0.130  yes    
+Base UI sidebar-table  agent       7           6.9k       26 s  54.9k   $0.048  yes    
+Base UI sidebar-table  aria-batch  11          11.5k      27 s  90.9k   $0.062  yes    
+
+Run 3, react, sonnet
+
+Library                Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI sidebar-table  browser     15          47.5k      38 s  203.6k  $0.130  yes    
+Base UI sidebar-table  agent       7           7.5k       26 s  55.7k   $0.051  yes    
+Base UI sidebar-table  aria-batch  11          9.3k       25 s  83.6k   $0.058  yes    
+
+Run 4, react, sonnet
+
+Library                Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI sidebar-table  browser     17          52.8k      44 s  168.2k  $0.100  yes    
+Base UI sidebar-table  agent       7           4.1k       25 s  43.6k   $0.044  yes    
+Base UI sidebar-table  aria-batch  11          9.8k       29 s  85.2k   $0.060  yes    
+
+Run 5, react, sonnet
+
+Library                Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI sidebar-table  browser     17          52.8k      47 s  160.9k  $0.090  yes    
+Base UI sidebar-table  agent       7           6.8k       23 s  55.0k   $0.049  yes    
+Base UI sidebar-table  aria-batch  10          13.1k      27 s  82.3k   $0.064  yes    
+
+Median of 5 runs
+
+Library                Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI sidebar-table  browser     15          47.5k      38 s  203.6k  $0.130  5/5    
+Base UI sidebar-table  agent       7           6.9k       26 s  55.0k   $0.049  5/5    
+Base UI sidebar-table  aria-batch  11          9.8k       27 s  83.6k   $0.060  5/5    
+
+Results and every tool call: /Users/janpotoms/Projects/bab-final/rebuild/base-ui/sidebar-table

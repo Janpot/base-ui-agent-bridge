@@ -1,0 +1,265 @@
+{
+  "framework": "react",
+  "model": "sonnet",
+  "rounds": [
+    [
+      {
+        "library": "ui-sdk bulk-table",
+        "tools": "agent",
+        "calls": 4,
+        "chars": 9297,
+        "seconds": 21.076,
+        "tokens": 40138,
+        "cost": 0.04718990000000001,
+        "correct": true,
+        "message": "Succeeded, using 4 tool calls plus `done`. The save went through, and the last call's checks showed these values:\n\n- The project is named Atlas.\n- Visibility is Internal.\n- Priya Shah is an admin.\n- Tom Becker was removed after I confirmed the dialog.\n- Email Deploy failures is on and Weekly digest is off. Slack is unchanged.\n\nTwo things went wrong:\n- My first `act` call failed because Priya's role isn't a select. I had to use the member checkboxes with the \"Make admin\" toolbar instead.\n- The last call's value list still showed a \"Select Tom Becker\" checkbox as checked, even though the removal had gone through. I didn't check the page again after saving.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk member-dialog",
+        "tools": "agent",
+        "calls": 5,
+        "chars": 7272,
+        "seconds": 21.037,
+        "tokens": 43800,
+        "cost": 0.044776800000000005,
+        "correct": true,
+        "message": "I finished the task and have nothing left to do.\n\nSucceeded, using 5 tool calls plus `done`. Everything was saved: the project is now named Atlas with Internal visibility, Priya Shah is an admin, Tom Becker is removed, Email Deploy failures is on, and Weekly digest is off. I didn't change Slack.\n\nTwo steps failed first. Priya's role is set in a dialog, not by a button on her row. Tom's removal also needed a second confirmation. Both were fixed on retry. I read the final values from the last output and didn't query the page again after saving.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk sidebar-table",
+        "tools": "agent",
+        "calls": 6,
+        "chars": 1669,
+        "seconds": 17.907,
+        "tokens": 39188,
+        "cost": 0.0323932,
+        "correct": false,
+        "saved": [],
+        "message": "Not completed. I made 7 tool calls.\n\nI renamed the project to Atlas and set Visibility to Internal. Neither change was saved.\n\nThe page only exposes the Project name field, the Visibility select and a \"Save settings\" button. The member list (Priya Shah, Tom Becker) and the Email notifications toggles don't exist on it. Queries for them, including one that reads closed sections, found nothing. So I couldn't make Priya an admin, remove Tom, or change the notification toggles. I didn't save, since the task was only partly done. I then called `done`.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "ui-sdk bulk-table",
+        "tools": "agent",
+        "calls": 4,
+        "chars": 9012,
+        "seconds": 15.326,
+        "tokens": 39785,
+        "cost": 0.0463098,
+        "correct": true,
+        "message": "The task succeeded. I made 4 tool calls, counting `done`.\n\nI renamed the project to Atlas, set visibility to Internal, made Priya Shah an admin and removed Tom Becker after confirming. I also turned on Email Deploy failures and turned off Weekly digest, then saved. The Slack settings are unchanged. Before saving, I checked the name, visibility and Priya's Admin role, and all were correct. I didn't separately check that the two email switches saved.\n\nThe first attempt failed because the member roles aren't set from a row menu. They are set by ticking a member's checkbox and using the toolbar. I redid the member steps that way.\n\nThe returned values still listed \"Select Tom Becker\" as checked after the removal. I treated that as stale, since his row was reported gone.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk member-dialog",
+        "tools": "agent",
+        "calls": 7,
+        "chars": 7941,
+        "seconds": 21.175,
+        "tokens": 59786,
+        "cost": 0.051107400000000004,
+        "correct": true,
+        "message": "The task succeeded, using 7 tool calls plus `done`.\n\nThe project is now named Atlas with Internal visibility. Priya Shah is an admin and Tom Becker is removed. In Email notifications, Deploy failures is on and Weekly digest is off, and the Slack settings are unchanged. I confirmed these values before saving, and the save went through.\n\nThe first two attempts failed because Admin is a radio option in a dialog that opens from the member's row, not a button on the row. After that, one call changed the role and started the removal, and the next confirmed it and saved.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk sidebar-table",
+        "tools": "agent",
+        "calls": 5,
+        "chars": 1458,
+        "seconds": 15.498,
+        "tokens": 32713,
+        "cost": 0.0290722,
+        "correct": false,
+        "saved": [],
+        "message": "The task did not succeed. I made 6 tool calls, including `done`.\n\nThe page only exposes three components: Project name, Visibility and Save settings. I set the name to Atlas and Visibility to Internal. No members list, admin controls or Email notifications toggles appeared, even with the closed-sections query. A search for \"Priya\" found nothing. I couldn't make Priya Shah an admin, remove Tom Becker or change the notifications. I didn't save, so the name and visibility edits are unsaved on the page.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "ui-sdk bulk-table",
+        "tools": "agent",
+        "calls": 4,
+        "chars": 9012,
+        "seconds": 18.741,
+        "tokens": 39758,
+        "cost": 0.0462264,
+        "correct": true,
+        "message": "The task succeeded. I made 4 tool calls, counting `done`.\n\nI renamed the project to Atlas, set visibility to Internal, made Priya Shah an admin and removed Tom Becker after confirming. I also turned on Email Deploy failures, turned off Weekly digest, and left Slack as it was. Before saving, I checked the name, visibility and Priya's role with `expect` steps. I didn't re-check the notification switches or Tom's removal separately, because the earlier steps' output already showed them.\n\nThe first call failed at the Priya step. Members are changed by ticking a row's checkbox and pressing a toolbar button, not by a menu on the row. Two stray `Select Tom Becker: true` values appeared in the output after his removal. They look like stale state, since his row was gone.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk member-dialog",
+        "tools": "agent",
+        "calls": 5,
+        "chars": 7970,
+        "seconds": 23.743,
+        "tokens": 44521,
+        "cost": 0.046485700000000005,
+        "correct": true,
+        "message": "The task succeeded, and I made 6 tool calls before `done`. I didn't re-read the page after saving; the final act's checks passed and it pressed Save settings.\n\n- **What I set:** the name is Atlas, visibility is Internal, Priya Shah is an admin, and Tom Becker is removed. Email Deploy failures is on and Weekly digest is off. Slack is unchanged.\n- **What was hard:**\n  - My first guess at the member menus failed.\n  - A bare \"dialog\" matched two dialogs.\n  - I had to press the member's name to open the menu, then use its buttons.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk sidebar-table",
+        "tools": "agent",
+        "calls": 6,
+        "chars": 1669,
+        "seconds": 17.223,
+        "tokens": 39070,
+        "cost": 0.0320205,
+        "correct": false,
+        "saved": [],
+        "message": "The task did not succeed, and I did not save.\n\nI made 7 tool calls, including `done`. The name is set to Atlas, and Visibility is set to Internal. Those two edits are still unsaved.\n\nThe page only exposes Project name, Visibility and Save settings. I couldn't find Priya Shah, Tom Becker or the Email notifications toggles. A `query` for \"Priya\" returned nothing, and `snapshot` and `query` with `closed: true` listed only those three components. Because I couldn't set the other changes, I left the settings unsaved.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "ui-sdk bulk-table",
+        "tools": "agent",
+        "calls": 3,
+        "chars": 7839,
+        "seconds": 13.331,
+        "tokens": 29829,
+        "cost": 0.040651400000000004,
+        "correct": true,
+        "message": "Succeeded, with 3 tool calls (including `done`). I didn't take a separate snapshot after saving.\n\n- **Project settings:** The project is renamed Atlas and visibility is Internal.\n- **Members:** Priya Shah is now Admin. Tom Becker was removed after I confirmed the dialog.\n- **Notifications:** Email Deploy failures is on and Weekly digest is off. Slack is unchanged.\n- **Save:** The save press went through.\n\nMy first call failed. I'd planned the member changes as row menus, but members are changed by ticking a row checkbox and using the toolbar, so I redid those steps. The last output listed a \"Select Tom Becker\" checkbox as true, but the removal dialog had closed and his row was gone.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk member-dialog",
+        "tools": "agent",
+        "calls": 5,
+        "chars": 8060,
+        "seconds": 22.883,
+        "tokens": 44713,
+        "cost": 0.04538230000000001,
+        "correct": true,
+        "message": "The task succeeded, using 6 tool calls before `done`. I couldn't see the page after the final save, but the last call's checks passed just before it.\n\nAll the changes went in: the project is named Atlas, visibility is Internal, Priya Shah is an admin, Tom Becker is removed, Deploy failures is on and Weekly digest is off. I didn't touch the Slack settings. Settings saved.\n\nTwo things were hard. My first plan guessed wrong about how member roles are set. Each member's row opens a dialog, where you pick the role and then press \"Update member\". Removing Tom also opened a second confirmation dialog, which I had to address by ref.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk sidebar-table",
+        "tools": "agent",
+        "calls": 5,
+        "chars": 1458,
+        "seconds": 15.342,
+        "tokens": 32701,
+        "cost": 0.029041000000000004,
+        "correct": false,
+        "saved": [],
+        "message": "The task failed, and I didn't save.\n\nI made 5 tool calls: one `act`, one `query`, one `snapshot`, one more `query` and `done`.\n\n- **Done:** The project name is now Atlas and visibility is Internal.\n- **Not done:** The page only exposes Project name, Visibility and Save settings. I couldn't find Priya Shah, Tom Becker or the Email notification toggles, even when searching closed sections. So I couldn't make Priya an admin, remove Tom, or change the Deploy failures and Weekly digest toggles.\n\nI stopped before saving because the settings were only partly applied.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "ui-sdk bulk-table",
+        "tools": "agent",
+        "calls": 3,
+        "chars": 7858,
+        "seconds": 14.46,
+        "tokens": 29890,
+        "cost": 0.040805100000000004,
+        "correct": true,
+        "message": "The task succeeded, using 3 tool calls, including `done`. The project is renamed Atlas, visibility is Internal, and Priya Shah is an admin. Tom Becker is removed, and I confirmed the dialog. Email Deploy failures is on, Weekly digest is off, and the Slack settings are unchanged. I pressed Save.\n\nThe first call failed on a step that tried to set Priya's role like a select. Members are changed by ticking the row's checkbox and using the toolbar buttons, so I redid those steps that way. The final result showed a stale \"Select Tom Becker: true\" value, but his row was gone.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk member-dialog",
+        "tools": "agent",
+        "calls": 5,
+        "chars": 7469,
+        "seconds": 24.643,
+        "tokens": 43984,
+        "cost": 0.044785900000000003,
+        "correct": true,
+        "message": "I think the task succeeded, using 6 tool calls before `done`. The final save went through, and the last `act` call showed the right values.\n\n- **Done:** The project is named Atlas and its visibility is Internal. Priya Shah is an admin, and Tom Becker is removed after I confirmed the dialog. Email Deploy failures is on and Weekly digest is off. Slack settings are unchanged.\n- **Hard part:** My first and third `act` calls failed partway through. Member roles are set in a dialog, not from a menu on the row. The Email toggles also needed their full path, \"Notifications > Email > Deploy failures\".",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk sidebar-table",
+        "tools": "agent",
+        "calls": 5,
+        "chars": 1682,
+        "seconds": 15.059,
+        "tokens": 32941,
+        "cost": 0.0294136,
+        "correct": false,
+        "saved": [],
+        "message": "The task failed. I made 6 tool calls, counting `done`.\n\nI renamed the project to Atlas and set the visibility to Internal. I did not save these changes.\n\nThe page shows only three components: Project name, Visibility and Save settings. Priya Shah, Tom Becker and the Email notifications toggles aren't there. Both `query` with `closed: true` and `snapshot` returned only those three. So I didn't make Priya an admin, remove Tom or change any notification settings.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ]
+  ],
+  "medians": [
+    {
+      "library": "ui-sdk bulk-table",
+      "tools": "agent",
+      "calls": 4,
+      "chars": 9012,
+      "seconds": 15.326,
+      "tokens": 39758,
+      "cost": 0.0462264,
+      "correct": "5/5"
+    },
+    {
+      "library": "ui-sdk member-dialog",
+      "tools": "agent",
+      "calls": 5,
+      "chars": 7941,
+      "seconds": 22.883,
+      "tokens": 44521,
+      "cost": 0.04538230000000001,
+      "correct": "5/5"
+    },
+    {
+      "library": "ui-sdk sidebar-table",
+      "tools": "agent",
+      "calls": 5,
+      "chars": 1669,
+      "seconds": 15.498,
+      "tokens": 32941,
+      "cost": 0.0294136,
+      "correct": "0/5"
+    }
+  ],
+  "commit": "0ac24234f7bb3f19fc76950ca979ee559222f4ee",
+  "dirty": false
+}

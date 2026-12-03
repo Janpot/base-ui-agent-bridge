@@ -1,0 +1,44 @@
+
+Run 1, react, sonnet
+
+Library              Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI collapsible  browser     16          40.6k      33 s  232.6k  $0.125  yes    
+Base UI collapsible  agent       9           11.7k      19 s  65.5k   $0.058  yes    
+Base UI collapsible  aria-batch  5           4.5k       18 s  37.2k   $0.033  yes    
+
+Run 2, react, sonnet
+
+Library              Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI collapsible  browser     17          40.9k      35 s  256.0k  $0.129  yes    
+Base UI collapsible  agent       6           6.2k       17 s  50.8k   $0.043  yes    
+Base UI collapsible  aria-batch  5           4.5k       17 s  37.2k   $0.033  yes    
+
+Run 3, react, sonnet
+
+Library              Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI collapsible  browser     17          40.9k      39 s  256.0k  $0.130  yes    
+Base UI collapsible  agent       5           6.7k       16 s  44.5k   $0.043  yes    
+Base UI collapsible  aria-batch  5           4.5k       17 s  37.1k   $0.033  yes    
+
+Run 4, react, sonnet
+
+Library              Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI collapsible  browser     17          40.9k      35 s  256.2k  $0.129  yes    
+Base UI collapsible  agent       7           11.0k      20 s  56.5k   $0.054  yes    
+Base UI collapsible  aria-batch  5           5.0k       18 s  38.1k   $0.035  yes    
+
+Run 5, react, sonnet
+
+Library              Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI collapsible  browser     17          40.9k      36 s  256.0k  $0.129  yes    
+Base UI collapsible  agent       8           10.7k      19 s  72.6k   $0.057  yes    
+Base UI collapsible  aria-batch  5           4.5k       17 s  37.2k   $0.033  yes    
+
+Median of 5 runs
+
+Library              Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI collapsible  browser     17          40.9k      35 s  256.0k  $0.129  5/5    
+Base UI collapsible  agent       7           10.7k      19 s  56.5k   $0.054  5/5    
+Base UI collapsible  aria-batch  5           4.5k       17 s  37.2k   $0.033  5/5    
+
+Results and every tool call: /Users/janpotoms/Projects/bab-final/rebuild/base-ui/collapsible

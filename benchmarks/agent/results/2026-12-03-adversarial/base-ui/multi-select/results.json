@@ -1,0 +1,265 @@
+{
+  "framework": "react",
+  "model": "sonnet",
+  "rounds": [
+    [
+      {
+        "library": "Base UI multi-select",
+        "tools": "browser",
+        "calls": 22,
+        "chars": 53868,
+        "seconds": 59.244,
+        "tokens": 342320,
+        "cost": 0.13917280000000004,
+        "correct": true,
+        "message": "The task succeeded, though I didn't see an explicit \"saved\" confirmation after clicking Save.\n\nI made 24 tool calls, including `done`.\n\nBefore saving, I checked these values:\n- **Project:** The name is Atlas and the visibility is Internal.\n- **Members:** Priya Shah shows as Admin, and Tom Becker is gone from the list.\n- **Email notifications:** Deploy failures and Mentions are on, and Weekly digest is off.\n- **Slack:** I didn't touch it.\n\nRemoving Tom Becker needed me to type his name to confirm. One click on the Notifications tab timed out because the page had re-rendered and the ref was stale. A fresh snapshot fixed it.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI multi-select",
+        "tools": "agent",
+        "calls": 22,
+        "chars": 13821,
+        "seconds": 60.533,
+        "tokens": 235341,
+        "cost": 0.12747930000000002,
+        "correct": false,
+        "saved": [],
+        "message": "The task did not succeed. I made 15 tool calls (including `done`) and did not save.\n\n- **Done in the form, unsaved:** I renamed the project to Atlas, set visibility to Internal and made Priya Shah an admin. I also removed Tom Becker, typing his name to confirm.\n- **Not done:** the Email notifications control is a multi-select, and I couldn't change it. It still shows \"Weekly digest, Mentions\", so Deploy failures is off and Weekly digest is on. Every `setValue` on it failed with \"takes no setValue now. It takes: setOpen\". A list value failed with \"takes one item\". Opening it showed the options, but none of them could be pressed or checked.\n- **Slack:** I didn't touch the Slack notifications.\n\nI skipped the save because the email settings were wrong.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI multi-select",
+        "tools": "aria-batch",
+        "calls": 5,
+        "chars": 4936,
+        "seconds": 22.079,
+        "tokens": 37845,
+        "cost": 0.0345828,
+        "correct": true,
+        "message": "Succeeded, with 5 tool calls plus `done`.\n\nI renamed the project to Atlas and set visibility to Internal. I made Priya Shah an admin and removed Tom Becker. Email notifications now have Deploy failures on and Weekly digest off. Slack is unchanged, and I saved the settings.\n\nOne thing was hard. Removing Tom Becker needed his name typed into the confirmation dialog, so my first attempt failed. I retried with the name typed in and it worked.\n\nI didn't reopen the page after saving. The tool's final readback showed the Email notifications selection (Deploy failures, Mentions) and nothing else.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI multi-select",
+        "tools": "browser",
+        "calls": 22,
+        "chars": 53868,
+        "seconds": 57.161,
+        "tokens": 236646,
+        "cost": 0.10945740000000001,
+        "correct": true,
+        "message": "Succeeded, probably. I made 22 tool calls, counting `done`. I never saw a save confirmation message.\n\nI set the name to Atlas and visibility to Internal. I made Priya Shah an admin and removed Tom Becker after typing his name to confirm. In Email notifications I turned on Deploy failures and turned off Weekly digest, which left Mentions on. I didn't touch Slack.\n\nI checked each change on screen before saving. After saving I didn't re-open the Notifications tab, so I didn't confirm those values persisted.\n\nOne Notifications tab click timed out because the tab layout had changed. A fresh snapshot fixed it.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI multi-select",
+        "tools": "agent",
+        "calls": 25,
+        "chars": 14743,
+        "seconds": 64.94,
+        "tokens": 280218,
+        "cost": 0.13977719999999996,
+        "correct": false,
+        "saved": [],
+        "message": "The task failed: the Email notifications change wasn't made, and I didn't save.\n\nI made 18 tool calls, counting `done`.\n\n- **Done but unsaved:** I renamed the project to Atlas, set visibility to Internal, made Priya Shah an admin, and removed Tom Becker after typing his name to confirm.\n- **Not done:** The Email notifications multi-select still reads \"Weekly digest, Mentions\". Every `setValue`, `press` and `setChecked` on it failed with \"takes no setValue now. It takes: setOpen\". It lists its options when open, but they can't be toggled.\n- **Not saved:** The Save press never ran, so none of the changes are saved. They may still be pending on the page.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI multi-select",
+        "tools": "aria-batch",
+        "calls": 5,
+        "chars": 4547,
+        "seconds": 19.48,
+        "tokens": 37187,
+        "cost": 0.0332294,
+        "correct": true,
+        "message": "The task succeeded, using 5 tool calls plus `done`.\n\nBefore I saved, the project name read Atlas and visibility read Internal. Priya Shah showed as Admin, and Tom Becker was gone from the list. Email notifications read Deploy failures and Mentions, so Weekly digest was off. I didn't touch Slack. I didn't re-check the values after the save.\n\nRemoving Tom Becker needed more than a click on Confirm. The dialog asked me to type his name before it would remove him. I typed it and it went through.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI multi-select",
+        "tools": "browser",
+        "calls": 20,
+        "chars": 48779,
+        "seconds": 52.415,
+        "tokens": 351147,
+        "cost": 0.1563775,
+        "correct": true,
+        "message": "Succeeded, as far as I can tell. I made 19 tool calls, counting `done`. The app showed no \"saved\" message after I clicked Save settings.\n\nBefore saving, I checked these values:\n- **Name:** the project is named Atlas.\n- **Visibility:** set to Internal.\n- **Members:** Priya Shah is an Admin, and Tom Becker is gone from the list.\n- **Email notifications:** Deploy failures and Mentions are on, and Weekly digest is off.\n\nI didn't touch the Slack settings.\n\nRemoving Tom Becker needed a confirmation dialog where I had to type his full name before Remove would enable.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI multi-select",
+        "tools": "agent",
+        "calls": 19,
+        "chars": 12324,
+        "seconds": 59.953,
+        "tokens": 212362,
+        "cost": 0.11582959999999999,
+        "correct": false,
+        "saved": [],
+        "message": "The task did not succeed, and I did not save. I made 16 tool calls, counting `done`.\n\nDone but unsaved:\n- The project name is set to Atlas.\n- Visibility is set to Internal.\n- Priya Shah is now an admin.\n- Tom Becker is removed. I typed his name to confirm.\n\nNot done: the Email notifications control is a multi-select. Its value is \"Weekly digest, Mentions\". I couldn't turn on Deploy failures or turn off Weekly digest. Pressing the items and setting a value both failed, and a list value was rejected as \"takes one item\". Once the dropdown was open it only accepted `setOpen`.\n\nI left the Slack notifications alone.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI multi-select",
+        "tools": "aria-batch",
+        "calls": 5,
+        "chars": 4936,
+        "seconds": 21.208,
+        "tokens": 37749,
+        "cost": 0.03438,
+        "correct": true,
+        "message": "Succeeded, with 5 tool calls including `done`. I didn't re-check the saved settings after the Save click.\n\nBefore saving, the batch results showed these values:\n- **Project:** the name is Atlas and the visibility is Internal.\n- **Members:** Priya Shah shows as Admin, and Tom Becker is gone from the list.\n- **Email notifications:** Deploy failures and Mentions are on, and Weekly digest is off.\n- **Slack notifications:** I left them alone.\n\nRemoving Tom Becker needed more than a click on Remove. The dialog first asked me to type his name, and the Remove button stayed disabled until I did. That cost one failed step and one extra call.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI multi-select",
+        "tools": "browser",
+        "calls": 20,
+        "chars": 48779,
+        "seconds": 53.6,
+        "tokens": 351281,
+        "cost": 0.15657240000000003,
+        "correct": true,
+        "message": "I think the task succeeded, but the page showed no \"saved\" message after I clicked Save. I made 19 tool calls, not counting `done`.\n\nBefore saving, I checked these values:\n- **Project:** the name was Atlas and the visibility was Internal.\n- **Members:** Priya Shah showed as Admin, and Tom Becker was gone after I typed his name to confirm the removal.\n- **Email notifications:** Deploy failures and Mentions were on, and Weekly digest was off.\n\nI didn't open the Slack section, so it is unchanged.\n\nThe confirmation dialog for removing Tom Becker needed his full name typed in before the Remove button worked.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI multi-select",
+        "tools": "agent",
+        "calls": 18,
+        "chars": 12795,
+        "seconds": 53.544,
+        "tokens": 198142,
+        "cost": 0.11334690000000001,
+        "correct": false,
+        "saved": [],
+        "message": "The task did not succeed, and I did not save anything. I made 18 tool calls, including `done`.\n\nDone but unsaved:\n- The project is renamed to Atlas.\n- Visibility is set to Internal.\n- Priya Shah is now an admin.\n- Tom Becker is removed. I typed his name in the confirmation dialog.\n\nNot done:\n- **Email notifications:** \"Email notifications\" is a multi-select. It only accepted `setOpen`, and rejected `setValue`, `press` and `setChecked`. I could not turn on Deploy failures or turn off Weekly digest. It still reads \"Weekly digest, Mentions\".\n- **Save:** I held off saving because the email settings were wrong.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI multi-select",
+        "tools": "aria-batch",
+        "calls": 7,
+        "chars": 5012,
+        "seconds": 25.311,
+        "tokens": 44981,
+        "cost": 0.0385339,
+        "correct": true,
+        "message": "Succeeded, using 7 tool calls in total (6 before `done`).\n\nThe project is now named Atlas with Internal visibility. Priya Shah is an admin and Tom Becker is removed. Email notifications are Deploy failures and Mentions, so Weekly digest is off. I left Slack alone. The final batch listed all values as set, and I then clicked Save settings. I didn't re-check the page after the save.\n\nThe removal dialog needed me to type \"Tom Becker\" before its Remove button would enable. My first attempt failed on that, and I retried with the typed confirmation.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "Base UI multi-select",
+        "tools": "browser",
+        "calls": 20,
+        "chars": 48779,
+        "seconds": 52.433,
+        "tokens": 351269,
+        "cost": 0.1567848,
+        "correct": true,
+        "message": "Succeeded, as far as I could tell, in 19 tool calls including `done`. The app showed no save confirmation, so I can't be sure the save registered.\n\nBefore saving I checked these values:\n- **Name and visibility:** the project name is Atlas and visibility is Internal.\n- **Members:** Priya Shah is an admin, and Tom Becker is gone after I typed his name in the confirmation dialog.\n- **Email notifications:** they are Deploy failures and Mentions, with Weekly digest off.\n- **Slack:** I didn't touch it.\n\nThe Email section and its dropdown had to be opened before I could change them. The Tom Becker removal needed his name typed in before the Remove button would enable.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI multi-select",
+        "tools": "agent",
+        "calls": 19,
+        "chars": 13727,
+        "seconds": 58.517,
+        "tokens": 218161,
+        "cost": 0.1237955,
+        "correct": false,
+        "saved": [],
+        "message": "I did not finish the task, and I did not save.\n\n- **Done in the form:** I renamed the project to Atlas, set visibility to Internal, made Priya Shah an admin, and removed Tom Becker after typing his name to confirm.\n- **Not done:** I couldn't change the Email notifications select. It shows \"Weekly digest, Mentions\". It rejected every `setValue`, `press` and `setChecked` I tried, with or without the popup open. So Deploy failures is still off and Weekly digest is still on.\n- **Save:** I didn't press Save, because the form wouldn't match the task. The changes above are unsaved.\n\nI made 13 tool calls, including `done`.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "Base UI multi-select",
+        "tools": "aria-batch",
+        "calls": 7,
+        "chars": 5045,
+        "seconds": 29.697,
+        "tokens": 52448,
+        "cost": 0.0395589,
+        "correct": true,
+        "message": "Succeeded. I made 7 tool calls: survey, 4 batches, 1 batch with only the save, and done.\n\nAll the requested changes were made, and I clicked Save settings. The project is now named Atlas with Internal visibility. Priya Shah is an admin, and Tom Becker is removed. Email notifications are now Deploy failures and Mentions, and Slack is unchanged.\n\nOne batch failed. The removal dialog made me type \"Tom Becker\" before its Remove button would work, so I filled that in and retried.\n\nI didn't re-read the saved values after saving. The pre-save batch output showed each change in place.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ]
+  ],
+  "medians": [
+    {
+      "library": "Base UI multi-select",
+      "tools": "browser",
+      "calls": 20,
+      "chars": 48779,
+      "seconds": 53.6,
+      "tokens": 351147,
+      "cost": 0.1563775,
+      "correct": "5/5"
+    },
+    {
+      "library": "Base UI multi-select",
+      "tools": "agent",
+      "calls": 19,
+      "chars": 13727,
+      "seconds": 59.953,
+      "tokens": 218161,
+      "cost": 0.1237955,
+      "correct": "0/5"
+    },
+    {
+      "library": "Base UI multi-select",
+      "tools": "aria-batch",
+      "calls": 5,
+      "chars": 4936,
+      "seconds": 22.079,
+      "tokens": 37845,
+      "cost": 0.0345828,
+      "correct": "5/5"
+    }
+  ],
+  "commit": "0ac24234f7bb3f19fc76950ca979ee559222f4ee",
+  "dirty": false
+}

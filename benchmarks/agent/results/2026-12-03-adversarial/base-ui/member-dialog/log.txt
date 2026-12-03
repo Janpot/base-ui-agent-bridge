@@ -1,0 +1,44 @@
+
+Run 1, react, sonnet
+
+Library                Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI member-dialog  browser     18          40.4k      49 s  260.1k  $0.127  yes    
+Base UI member-dialog  agent       3           6.1k       15 s  28.0k   $0.037  yes    
+Base UI member-dialog  aria-batch  7           10.0k      22 s  58.5k   $0.047  yes    
+
+Run 2, react, sonnet
+
+Library                Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI member-dialog  browser     18          40.4k      47 s  260.2k  $0.128  yes    
+Base UI member-dialog  agent       4           6.5k       18 s  36.0k   $0.041  yes    
+Base UI member-dialog  aria-batch  7           10.0k      26 s  58.5k   $0.047  yes    
+
+Run 3, react, sonnet
+
+Library                Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI member-dialog  browser     18          40.4k      40 s  260.1k  $0.128  yes    
+Base UI member-dialog  agent       4           6.4k       18 s  35.6k   $0.040  yes    
+Base UI member-dialog  aria-batch  8           8.2k       25 s  61.7k   $0.049  yes    
+
+Run 4, react, sonnet
+
+Library                Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI member-dialog  browser     18          40.4k      45 s  260.1k  $0.128  yes    
+Base UI member-dialog  agent       4           6.7k       18 s  35.8k   $0.040  yes    
+Base UI member-dialog  aria-batch  7           7.4k       26 s  56.7k   $0.044  yes    
+
+Run 5, react, sonnet
+
+Library                Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI member-dialog  browser     18          40.4k      43 s  239.4k  $0.126  yes    
+Base UI member-dialog  agent       5           6.9k       28 s  45.2k   $0.049  yes    
+Base UI member-dialog  aria-batch  9           10.0k      25 s  68.0k   $0.052  yes    
+
+Median of 5 runs
+
+Library                Tools       Tool calls  Text read  Time  Tokens  Cost    Correct
+Base UI member-dialog  browser     18          40.4k      45 s  260.1k  $0.128  5/5    
+Base UI member-dialog  agent       4           6.5k       18 s  35.8k   $0.040  5/5    
+Base UI member-dialog  aria-batch  7           10.0k      25 s  58.5k   $0.047  5/5    
+
+Results and every tool call: /Users/janpotoms/Projects/bab-final/rebuild/base-ui/member-dialog

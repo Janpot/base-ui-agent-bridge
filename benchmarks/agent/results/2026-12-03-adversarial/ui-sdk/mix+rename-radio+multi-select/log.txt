@@ -1,0 +1,44 @@
+
+Run 1, react, sonnet
+
+Library              Tools  Tool calls  Text read  Time  Tokens  Cost    Correct
+ui-sdk mix           agent  11          11.4k      50 s  92.2k   $0.079  yes    
+ui-sdk rename-radio  agent  6           6.9k       18 s  41.4k   $0.046  yes    
+ui-sdk multi-select  agent  4           7.0k       16 s  34.3k   $0.042  yes    
+
+Run 2, react, sonnet
+
+Library              Tools  Tool calls  Text read  Time  Tokens  Cost    Correct
+ui-sdk mix           agent  13          13.3k      52 s  120.7k  $0.083  yes    
+ui-sdk rename-radio  agent  5           5.1k       27 s  39.0k   $0.043  yes    
+ui-sdk multi-select  agent  4           6.9k       16 s  34.0k   $0.041  yes    
+
+Run 3, react, sonnet
+
+Library              Tools  Tool calls  Text read  Time  Tokens  Cost    Correct
+ui-sdk mix           agent  10          10.0k      51 s  90.3k   $0.069  yes    
+ui-sdk rename-radio  agent  8           11.6k      30 s  67.4k   $0.065  yes    
+ui-sdk multi-select  agent  4           6.9k       19 s  33.8k   $0.040  yes    
+
+Run 4, react, sonnet
+
+Library              Tools  Tool calls  Text read  Time  Tokens  Cost    Correct
+ui-sdk mix           agent  13          11.1k      60 s  108.6k  $0.082  yes    
+ui-sdk rename-radio  agent  6           6.6k       21 s  42.0k   $0.048  yes    
+ui-sdk multi-select  agent  5           4.0k       21 s  31.4k   $0.037  yes    
+
+Run 5, react, sonnet
+
+Library              Tools  Tool calls  Text read  Time  Tokens  Cost    Correct
+ui-sdk mix           agent  12          11.0k      46 s  105.6k  $0.074  yes    
+ui-sdk rename-radio  agent  6           6.9k       27 s  41.3k   $0.046  yes    
+ui-sdk multi-select  agent  4           6.9k       19 s  33.8k   $0.040  yes    
+
+Median of 5 runs
+
+Library              Tools  Tool calls  Text read  Time  Tokens  Cost    Correct
+ui-sdk mix           agent  12          11.1k      51 s  105.6k  $0.079  5/5    
+ui-sdk rename-radio  agent  6           6.9k       27 s  41.4k   $0.046  5/5    
+ui-sdk multi-select  agent  4           6.9k       19 s  33.8k   $0.040  5/5    
+
+Results and every tool call: /Users/janpotoms/Projects/bab-final/rebuild/ui-sdk/mix+rename-radio+multi-select

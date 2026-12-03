@@ -1,0 +1,260 @@
+{
+  "framework": "react",
+  "model": "sonnet",
+  "rounds": [
+    [
+      {
+        "library": "ui-sdk mix",
+        "tools": "agent",
+        "calls": 11,
+        "chars": 11360,
+        "seconds": 49.648,
+        "tokens": 92228,
+        "cost": 0.0789312,
+        "correct": true,
+        "message": "I finished the task and saved the settings, using 11 tool calls including `done`. I didn't re-read the page after the save, so I haven't confirmed it took beyond the \"Pressed Save settings\" result.\n\nBefore saving, I checked these values:\n- **Project:** the name is Atlas and the visibility is Internal.\n- **Members:** Priya Shah shows as Admin. I removed Tom Becker after confirming the popover.\n- **Email notifications:** Deploy failures is on, Weekly digest is off, and Mentions stays on.\n- **Slack notifications:** unchanged.\n\nIt took several calls to find the right controls:\n- The member menus were labeled \"Actions for <name>\".\n- The role change was a submenu.\n- The Remove confirmation was a popover, not a dialog.\n- The notification options were toggles that use `setPressed`, not `setChecked`.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk rename-radio",
+        "tools": "agent",
+        "calls": 6,
+        "chars": 6907,
+        "seconds": 18.065,
+        "tokens": 41382,
+        "cost": 0.0463539,
+        "correct": true,
+        "message": "Succeeded, using 5 tool calls plus `done`. The save step ran without error, but I didn't reopen the page to check the saved result.\n\nThe final `act` output showed:\n- The project is named Atlas.\n- Visibility is Internal.\n- Priya Shah's row reads Admin.\n- Tom Becker was removed after I confirmed the dialog.\n- Email Deploy failures is on, and Weekly digest is off.\n- The Slack switches kept their original values.\n\nThe first two calls failed because I guessed the wrong labels. The project name is behind a \"Rename project\" button that opens an input, so I had to press it first. Neither failed call changed anything.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk multi-select",
+        "tools": "agent",
+        "calls": 4,
+        "chars": 6991,
+        "seconds": 16.025,
+        "tokens": 34310,
+        "cost": 0.04173930000000001,
+        "correct": true,
+        "message": "The task succeeded, using 4 tool calls plus `done`. The save step ran without errors, but I didn't check afterward that the page showed it as saved.\n\n- **Changes made:** The project is renamed to Atlas, and visibility is Internal. Priya Shah is an admin. Tom Becker is removed. In Email notifications, Deploy failures is on and Weekly digest is off. Slack notifications are unchanged.\n- **Hard parts:**\n  - Removing Tom Becker asked me to type his name, which I did.\n  - Email notifications is a multi-select, not checkboxes, so I set its whole value list.\n  - The first call failed at the Remove step because the dialog hadn't been confirmed.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "ui-sdk mix",
+        "tools": "agent",
+        "calls": 13,
+        "chars": 13268,
+        "seconds": 51.849,
+        "tokens": 120739,
+        "cost": 0.0832914,
+        "correct": true,
+        "message": "Succeeded, with one caveat: I didn't re-check Priya Shah's role just before saving. I used 11 tool calls, including `done`.\n\nThe project is now named Atlas, with visibility set to Internal. Priya Shah's row showed Admin after I changed her role. Tom Becker is removed. Deploy failures is on and Weekly digest is off in Email. I left Slack alone. Settings are saved.\n\nTwo things were hard:\n- **Member lookups:** The members list needed a search first. The role and remove actions were nested menus, so my first guesses at their names failed.\n- **Tom's removal:** No confirmation dialog appeared. The row just disappeared.\n\nMy final check on Priya failed because the Tom search was still filtering the list, so I saved without re-verifying her role.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk rename-radio",
+        "tools": "agent",
+        "calls": 5,
+        "chars": 5094,
+        "seconds": 26.773,
+        "tokens": 38952,
+        "cost": 0.042605699999999996,
+        "correct": true,
+        "message": "The task succeeded, and I made 5 tool calls: 2 failed attempts, a rename-dialog probe, the full act, and `done`.\n\nThe final act applied every change and saved, and its output showed each value as set:\n- The project is renamed to Atlas.\n- Visibility is Internal.\n- Priya Shah is an admin.\n- Tom Becker is removed, after I confirmed the dialog.\n- Email Deploy failures is on and Weekly digest is off. Slack is unchanged.\n\nTwo things were hard. Rename is a button that opens an input rather than a plain field. I only found that out after two failed guesses. I also didn't run a separate check before saving, since the steps run in order and stop at the first failure.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk multi-select",
+        "tools": "agent",
+        "calls": 4,
+        "chars": 6863,
+        "seconds": 16.313,
+        "tokens": 33983,
+        "cost": 0.0407733,
+        "correct": true,
+        "message": "The task succeeded, using 4 tool calls plus `done`.\n\n- **Settings now:** Project name is Atlas and visibility is Internal. Priya Shah is an admin, and Tom Becker is gone from the member list. Email notifications are Deploy failures and Mentions, with Weekly digest off. Slack notifications are unchanged. I pressed Save, and it didn't report an error.\n- **What went wrong:** My first call failed because Remove stayed disabled until I typed \"Tom Becker\" in the dialog. My second call failed because Email notifications is a multi-select, so it needed a list of values instead of setChecked. I fixed both and saved.\n- **Check before saving:** I only checked the email notification values and Priya's admin role before saving.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "ui-sdk mix",
+        "tools": "agent",
+        "calls": 10,
+        "chars": 10038,
+        "seconds": 50.572,
+        "tokens": 90262,
+        "cost": 0.0689549,
+        "correct": true,
+        "message": "I finished all the changes and pressed Save settings, using 10 tool calls before `done`. The save call returned ok, but I didn't re-check the saved page afterwards.\n\n- **Checked before saving:** the project name showed Atlas, visibility showed internal, and the Email notifications showed Deploy failures and Mentions on. Weekly digest was off, and Slack was unchanged.\n- **Members:** I changed Priya Shah's role to Admin and confirmed the removal of Tom Becker. I didn't re-read either member row after saving.\n\nThe first attempts failed because I guessed the control names wrong. The member actions sit behind per-row menus, and the notification options are toggles, not checkboxes.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk rename-radio",
+        "tools": "agent",
+        "calls": 8,
+        "chars": 11626,
+        "seconds": 30.057,
+        "tokens": 67353,
+        "cost": 0.0646411,
+        "correct": true,
+        "message": "The task succeeded, and I made 8 tool calls, including `done`.\n\nAll the changes were applied and saved:\n- The project is renamed to Atlas.\n- Visibility is Internal.\n- Priya Shah is an admin.\n- Tom Becker is removed, and I confirmed the dialog.\n- Email Deploy failures is on and Weekly digest is off.\n- The Slack settings are untouched.\n\nThe first two calls failed because I guessed the labels wrong. Renaming is a button that opens a field, so it took an extra step. Before saving, I checked everything except the name through `expect` steps or the returned values. After the rename, Priya's admin role and the name showed up only in the returned values.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk multi-select",
+        "tools": "agent",
+        "calls": 4,
+        "chars": 6863,
+        "seconds": 18.827,
+        "tokens": 33792,
+        "cost": 0.0397744,
+        "correct": true,
+        "message": "Succeeded, with 4 tool calls including `done`. I didn't re-read the page after saving. Before the save, the values showed Atlas, Internal, Priya Shah as Admin, Tom Becker gone from the member list, and Email notifications as Deploy failures and Mentions. Slack notifications stayed on Deploy failures.\n\nTwo things went wrong along the way:\n- The first call failed at the Tom Becker removal, because the dialog needed his name typed in before Remove would enable.\n- The email notifications are a multi-select, so `setChecked` failed. I set the whole selection with `setValue` instead.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "ui-sdk mix",
+        "tools": "agent",
+        "calls": 13,
+        "chars": 11054,
+        "seconds": 59.816,
+        "tokens": 108576,
+        "cost": 0.0815285,
+        "correct": true,
+        "message": "The task most likely succeeded, but I didn't confirm it. I used 12 tool calls before `done`.\n\n- **Settings:** the project is renamed to Atlas and visibility is set to Internal. Priya Shah is now an admin, and Tom Becker is removed after I confirmed the dialog. Deploy failures is on and Weekly digest is off. Slack notifications are unchanged.\n- **Save:** the Save press returned ok, but I didn't read the settings back afterward. My \"expect\" check on the toggles failed because toggles don't support it, so I relied on the values the app returned.\n- **What was hard:** I had to guess the control names. Members only appeared after I searched for them. Role changes and removal sit in nested menus and popovers. Email notifications use toggles, so `setChecked` didn't work and I used `setPressed`.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk rename-radio",
+        "tools": "agent",
+        "calls": 6,
+        "chars": 6628,
+        "seconds": 20.676,
+        "tokens": 42000,
+        "cost": 0.048305100000000004,
+        "correct": true,
+        "message": "The task succeeded, using 5 tool calls plus `done`.\n\nThe project is now named Atlas, with visibility Internal. Priya Shah is an admin, and Tom Becker is removed (I confirmed the dialog). Email Deploy failures is on and Weekly digest is off. I didn't touch the Slack settings. Settings were saved, and the final values showed everything in place.\n\nThe first two attempts failed because I guessed the labels wrong. The project name is a \"Rename project\" button that opens an input. Member menus are labelled \"Actions for X\". I didn't re-read the Members list after saving, so Priya's role and Tom's removal rest on the step results.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk multi-select",
+        "tools": "agent",
+        "calls": 5,
+        "chars": 3990,
+        "seconds": 21.255,
+        "tokens": 31396,
+        "cost": 0.036919400000000005,
+        "correct": true,
+        "message": "The task succeeded, using 5 tool calls plus `done`.\n\n- **Settings changed:** The project is renamed to Atlas and visibility is Internal. Priya Shah is an admin. Tom Becker is removed, after I typed his name to confirm. Email notifications now have Deploy failures and Mentions on, and Weekly digest is off. Slack notifications are unchanged.\n- **Saved:** The save press returned ok.\n- **What went wrong:** My first call failed at the Tom Becker removal, because the dialog needed his name typed first. The second failed because Email notifications is a multi-select, so `setChecked` didn't apply. I set its whole value instead.\n- **Verification:** I didn't re-read the project name, visibility or Priya's role right before saving. The earlier call's output showed the name and visibility. It showed Priya as \"Admin\" on her row.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "ui-sdk mix",
+        "tools": "agent",
+        "calls": 12,
+        "chars": 10956,
+        "seconds": 46.461,
+        "tokens": 105620,
+        "cost": 0.0739534,
+        "correct": true,
+        "message": "The task succeeded, using 13 tool calls including `done`. I didn't re-check the page after saving. The save step ran without error, and the checks before it passed.\n\n- **Settings changed:** The project is named Atlas and its visibility is Internal. Priya Shah is an admin, and Tom Becker was removed after I confirmed. Email notifications now have Deploy failures on and Weekly digest off. Slack notifications were left as they were.\n- **What went wrong:** Several early steps failed. Member rows only appear after searching, the role menu is nested, and the remove confirmation and the toggles use different actions than I guessed.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk rename-radio",
+        "tools": "agent",
+        "calls": 6,
+        "chars": 6907,
+        "seconds": 26.742,
+        "tokens": 41344,
+        "cost": 0.0463186,
+        "correct": true,
+        "message": "Succeeded, using 5 tool calls plus `done`. All changes were applied, and the final act call pressed Save settings and returned ok.\n\n- Project name: Atlas\n- Visibility: Internal\n- Priya Shah: admin\n- Tom Becker: removed, after confirming the dialog\n- Email notifications: Deploy failures on, Weekly digest off\n- Slack notifications: unchanged\n\nTwo of my early calls failed because I guessed at the layout. The name field is behind a \"Rename project\" button that opens an input and a Rename button. After saving, I didn't reopen the page to re-read the values. My check was the values the last call returned.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk multi-select",
+        "tools": "agent",
+        "calls": 4,
+        "chars": 6863,
+        "seconds": 19.16,
+        "tokens": 33785,
+        "cost": 0.0399588,
+        "correct": true,
+        "message": "Succeeded, with 4 tool calls before `done`, so 5 including `done`.\n\nThe project is now named Atlas and its visibility is Internal. Priya Shah is an admin. Tom Becker is removed. Email notifications now have Deploy failures on and Weekly digest off, with Mentions unchanged. Slack notifications are untouched. I saved the settings.\n\nTwo things went wrong along the way:\n- The Remove button in the dialog was disabled until I typed \"Tom Becker\" to confirm.\n- The email notifications are a multi-select, not checkboxes, so `setChecked` failed. I set the list value instead.\n\nI didn't take a final snapshot after saving. The save call returned ok, and the returned values matched what I wanted.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ]
+  ],
+  "medians": [
+    {
+      "library": "ui-sdk mix",
+      "tools": "agent",
+      "calls": 12,
+      "chars": 11054,
+      "seconds": 50.572,
+      "tokens": 105620,
+      "cost": 0.0789312,
+      "correct": "5/5"
+    },
+    {
+      "library": "ui-sdk rename-radio",
+      "tools": "agent",
+      "calls": 6,
+      "chars": 6907,
+      "seconds": 26.742,
+      "tokens": 41382,
+      "cost": 0.0463539,
+      "correct": "5/5"
+    },
+    {
+      "library": "ui-sdk multi-select",
+      "tools": "agent",
+      "calls": 4,
+      "chars": 6863,
+      "seconds": 18.827,
+      "tokens": 33792,
+      "cost": 0.0399588,
+      "correct": "5/5"
+    }
+  ],
+  "commit": "0ac24234f7bb3f19fc76950ca979ee559222f4ee",
+  "dirty": false
+}

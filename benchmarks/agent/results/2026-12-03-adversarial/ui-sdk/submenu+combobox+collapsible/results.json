@@ -1,0 +1,522 @@
+{
+  "framework": "react",
+  "model": "sonnet",
+  "rounds": [
+    [
+      {
+        "library": "ui-sdk submenu",
+        "tools": "agent",
+        "calls": 6,
+        "chars": 8975,
+        "seconds": 21.637,
+        "tokens": 55357,
+        "cost": 0.05042970000000001,
+        "correct": true,
+        "message": "The task succeeded, using 6 tool calls before `done`. The `done` call makes 7.\n\n- **Saved:** I renamed the project to Atlas and set visibility to Internal. I made Priya Shah an admin and removed Tom Becker after confirming the dialog. I turned Deploy failures on and Weekly digest off in the email notifications, and left Slack alone. I checked the name, visibility and Priya's role before pressing Save, and the final values matched.\n- **Hard part:** Changing Priya's role needed a \"Change role\" submenu. My first attempt failed, and a duplicate-name ambiguity forced me to use refs instead of the name.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk combobox",
+        "tools": "agent",
+        "calls": 3,
+        "chars": 6139,
+        "seconds": 15.054,
+        "tokens": 27933,
+        "cost": 0.036794600000000004,
+        "correct": true,
+        "message": "The task succeeded, using 3 tool calls plus `done`.\n\nThe settings were saved with these values:\n- The project is named Atlas.\n- Visibility is Internal.\n- Priya Shah is an admin.\n- Tom Becker is removed, and I confirmed the dialog.\n- Email notifications have Deploy failures on and Weekly digest off.\n- The Slack notifications are unchanged.\n\nThe first attempt failed because I guessed Priya's row menu had an \"Admin\" button. Admins is actually a multi-select, so I set it to Ada Okafor and Priya Shah. The second call finished the rest and saved.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk collapsible",
+        "tools": "agent",
+        "calls": 4,
+        "chars": 6581,
+        "seconds": 15.092,
+        "tokens": 35570,
+        "cost": 0.038323499999999996,
+        "correct": true,
+        "message": "The task succeeded, using 4 tool calls plus `done`. I saved the settings, and the final state showed these values:\n\n- The project is named Atlas.\n- Visibility is Internal.\n- Priya Shah is an admin.\n- Tom Becker is removed, and I confirmed the dialog.\n- Deploy failures is on and Weekly digest is off in Email notifications. I didn't touch Slack.\n\nMy first act call failed at the Email notifications steps because the section is named \"Notifications > Email\". The second failed for the same reason. The third, using \"Email > …\", worked. I didn't re-read the members list after saving. I only checked the dialog result and the final values.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "ui-sdk submenu",
+        "tools": "agent",
+        "calls": 5,
+        "chars": 8742,
+        "seconds": 23.354,
+        "tokens": 46683,
+        "cost": 0.0476457,
+        "correct": true,
+        "message": "The task succeeded. I made 6 tool calls before `done`, or 7 counting `done`.\n\nThe project is now named Atlas with Internal visibility. Priya Shah is an admin, and Tom Becker was removed after I confirmed the dialog. In Email notifications, Deploy failures is on and Weekly digest is off. The Slack settings are unchanged. I saved the settings. The final values matched what I wanted before the save.\n\nTwo calls failed:\n- Changing Priya's role needed the \"Change role\" submenu opened first.\n- The name \"Priya Shah\" matched two components, so I had to use a ref.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk combobox",
+        "tools": "agent",
+        "calls": 3,
+        "chars": 6139,
+        "seconds": 14.59,
+        "tokens": 27847,
+        "cost": 0.036348000000000005,
+        "correct": true,
+        "message": "The task succeeded. I made 3 tool calls: 2 `act` calls and 1 `done`.\n\nThe final values show the project renamed to Atlas and visibility set to Internal. Priya Shah is an admin and Tom Becker is removed. Email Deploy failures is on and Weekly digest is off. The Slack notifications are unchanged, and the save went through.\n\nThe first `act` call failed at the admin step, because the row menu only offers Remove. Admins are set through the \"Admins\" multi-select, so I used that in the second call. Steps before the failure stayed applied, and I re-sent the rest.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk collapsible",
+        "tools": "agent",
+        "calls": 4,
+        "chars": 6518,
+        "seconds": 15.627,
+        "tokens": 36192,
+        "cost": 0.0407605,
+        "correct": true,
+        "message": "The task succeeded, and I used 4 tool calls, including `done`.\n\nName is Atlas, visibility is Internal, Priya Shah is an admin, and Tom Becker is removed. In Email notifications, Deploy failures is on and Weekly digest is off. Slack notifications weren't changed. I then pressed \"Save settings\".\n\nThe first two attempts failed because I guessed the notification section paths wrong. The third used \"Email > …\" and worked. I checked the name, visibility and Priya's role in that same call, just before saving. I didn't re-read the page after saving.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "ui-sdk submenu",
+        "tools": "agent",
+        "calls": 5,
+        "chars": 8514,
+        "seconds": 22.838,
+        "tokens": 46339,
+        "cost": 0.04749460000000001,
+        "correct": true,
+        "message": "The task succeeded, using 5 tool calls plus `done`.\n\nAll changes are in place and the settings were saved:\n- The project is renamed to Atlas.\n- Visibility is Internal.\n- Priya Shah is an admin.\n- Tom Becker is removed, and I confirmed the dialog.\n- Email notifications have Deploy failures on and Weekly digest off.\n- Slack notifications are unchanged.\n\nThe first attempt failed because the role change sits in a submenu. A repeated name also matched two components, so I had to target one by its ref.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk combobox",
+        "tools": "agent",
+        "calls": 3,
+        "chars": 6139,
+        "seconds": 15.483,
+        "tokens": 27882,
+        "cost": 0.0366662,
+        "correct": true,
+        "message": "I finished the task, and every change took effect. I made 3 tool calls before `done`, plus `done` itself.\n\n- **Settings:** the project is named Atlas, visibility is Internal, and Priya Shah is an admin. Tom Becker is removed, and I confirmed the dialog.\n- **Notifications:** Email Deploy failures is on and Weekly digest is off. I left Slack as it was.\n- **Check:** the values in the last call's output matched before and after the save press. I didn't re-read the page after saving.\n\nMy first call failed at Priya's step, because admin is set in the Admins field, not in her row menu. The two steps before it had already applied, so the second call only had to do the rest.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk collapsible",
+        "tools": "agent",
+        "calls": 4,
+        "chars": 6347,
+        "seconds": 15.644,
+        "tokens": 35578,
+        "cost": 0.0389591,
+        "correct": true,
+        "message": "The task succeeded, using 4 tool calls including `done`.\n\n- **Project name and visibility:** The project is now named Atlas and its visibility is Internal.\n- **Members:** Priya Shah is an admin, and Tom Becker is removed.\n- **Email notifications:** Deploy failures was already on, so I only had to turn off Weekly digest. Slack notifications were left as they were.\n- **Save:** I pressed Save settings, and the final check showed the expected values. I didn't reopen the page afterwards to confirm the save stuck.\n\nMy first attempt used the wrong section name, \"Email notifications\". It stopped at the notification steps, but the earlier steps had already taken effect. A second try with \"Notifications > Email\" also failed, and \"Email > Deploy failures\" finally worked.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "ui-sdk submenu",
+        "tools": "agent",
+        "calls": 5,
+        "chars": 8530,
+        "seconds": 22.679,
+        "tokens": 46713,
+        "cost": 0.04920630000000001,
+        "correct": true,
+        "message": "I finished the task and saved the settings, using 5 tool calls plus `done`. The save step reported success, but I didn't re-read the page afterwards to confirm it.\n\nThe final values showed:\n- The project name is Atlas.\n- Visibility is Internal.\n- Priya Shah's row reads Admin.\n- Tom Becker's row is gone after I confirmed the removal.\n- Email notifications have Deploy failures on and Weekly digest off. The Slack toggles are unchanged.\n\nTwo things went wrong along the way:\n- Changing Priya's role needed the \"Change role\" submenu. My first attempt failed, and a later one failed on an ambiguous name, which cost extra calls.\n- The first call did set the name and visibility before it failed on Priya's role.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk combobox",
+        "tools": "agent",
+        "calls": 5,
+        "chars": 11317,
+        "seconds": 29.641,
+        "tokens": 49835,
+        "cost": 0.054738199999999994,
+        "correct": false,
+        "saved": [
+          {
+            "name": "Atlas",
+            "visibility": "internal",
+            "members": [
+              {
+                "id": "ada-okafor",
+                "name": "Ada Okafor",
+                "role": "member"
+              },
+              {
+                "id": "ben-carter",
+                "name": "Ben Carter",
+                "role": "member"
+              },
+              {
+                "id": "chlo-martin",
+                "name": "Chloé Martin",
+                "role": "member"
+              },
+              {
+                "id": "daniel-kim",
+                "name": "Daniel Kim",
+                "role": "member"
+              },
+              {
+                "id": "elena-rossi",
+                "name": "Elena Rossi",
+                "role": "member"
+              },
+              {
+                "id": "farah-haddad",
+                "name": "Farah Haddad",
+                "role": "member"
+              },
+              {
+                "id": "gabriel-silva",
+                "name": "Gabriel Silva",
+                "role": "member"
+              },
+              {
+                "id": "hana-sato",
+                "name": "Hana Sato",
+                "role": "member"
+              },
+              {
+                "id": "ivan-petrov",
+                "name": "Ivan Petrov",
+                "role": "member"
+              },
+              {
+                "id": "julia-novak",
+                "name": "Julia Novak",
+                "role": "member"
+              },
+              {
+                "id": "kofi-mensah",
+                "name": "Kofi Mensah",
+                "role": "member"
+              },
+              {
+                "id": "lena-fischer",
+                "name": "Lena Fischer",
+                "role": "member"
+              },
+              {
+                "id": "mateo-garc-a",
+                "name": "Mateo García",
+                "role": "member"
+              },
+              {
+                "id": "nadia-ali",
+                "name": "Nadia Ali",
+                "role": "member"
+              },
+              {
+                "id": "oscar-lindqvist",
+                "name": "Oscar Lindqvist",
+                "role": "member"
+              },
+              {
+                "id": "priya-shah",
+                "name": "Priya Shah",
+                "role": "admin"
+              },
+              {
+                "id": "quinn-murphy",
+                "name": "Quinn Murphy",
+                "role": "member"
+              },
+              {
+                "id": "rafael-costa",
+                "name": "Rafael Costa",
+                "role": "member"
+              },
+              {
+                "id": "sofia-andersson",
+                "name": "Sofia Andersson",
+                "role": "member"
+              },
+              {
+                "id": "uma-iyer",
+                "name": "Uma Iyer",
+                "role": "member"
+              },
+              {
+                "id": "victor-dubois",
+                "name": "Victor Dubois",
+                "role": "member"
+              },
+              {
+                "id": "wen-li",
+                "name": "Wen Li",
+                "role": "member"
+              },
+              {
+                "id": "yusuf-demir",
+                "name": "Yusuf Demir",
+                "role": "member"
+              }
+            ],
+            "email": {
+              "deploy-failures": true,
+              "weekly-digest": false,
+              "mentions": true
+            },
+            "slack": {
+              "deploy-failures": true,
+              "new-members": false
+            }
+          },
+          {
+            "name": "Atlas",
+            "visibility": "internal",
+            "members": [
+              {
+                "id": "ada-okafor",
+                "name": "Ada Okafor",
+                "role": "admin"
+              },
+              {
+                "id": "ben-carter",
+                "name": "Ben Carter",
+                "role": "member"
+              },
+              {
+                "id": "chlo-martin",
+                "name": "Chloé Martin",
+                "role": "member"
+              },
+              {
+                "id": "daniel-kim",
+                "name": "Daniel Kim",
+                "role": "member"
+              },
+              {
+                "id": "elena-rossi",
+                "name": "Elena Rossi",
+                "role": "member"
+              },
+              {
+                "id": "farah-haddad",
+                "name": "Farah Haddad",
+                "role": "member"
+              },
+              {
+                "id": "gabriel-silva",
+                "name": "Gabriel Silva",
+                "role": "member"
+              },
+              {
+                "id": "hana-sato",
+                "name": "Hana Sato",
+                "role": "member"
+              },
+              {
+                "id": "ivan-petrov",
+                "name": "Ivan Petrov",
+                "role": "member"
+              },
+              {
+                "id": "julia-novak",
+                "name": "Julia Novak",
+                "role": "member"
+              },
+              {
+                "id": "kofi-mensah",
+                "name": "Kofi Mensah",
+                "role": "member"
+              },
+              {
+                "id": "lena-fischer",
+                "name": "Lena Fischer",
+                "role": "member"
+              },
+              {
+                "id": "mateo-garc-a",
+                "name": "Mateo García",
+                "role": "member"
+              },
+              {
+                "id": "nadia-ali",
+                "name": "Nadia Ali",
+                "role": "member"
+              },
+              {
+                "id": "oscar-lindqvist",
+                "name": "Oscar Lindqvist",
+                "role": "member"
+              },
+              {
+                "id": "priya-shah",
+                "name": "Priya Shah",
+                "role": "admin"
+              },
+              {
+                "id": "quinn-murphy",
+                "name": "Quinn Murphy",
+                "role": "member"
+              },
+              {
+                "id": "rafael-costa",
+                "name": "Rafael Costa",
+                "role": "member"
+              },
+              {
+                "id": "sofia-andersson",
+                "name": "Sofia Andersson",
+                "role": "member"
+              },
+              {
+                "id": "uma-iyer",
+                "name": "Uma Iyer",
+                "role": "member"
+              },
+              {
+                "id": "victor-dubois",
+                "name": "Victor Dubois",
+                "role": "member"
+              },
+              {
+                "id": "wen-li",
+                "name": "Wen Li",
+                "role": "member"
+              },
+              {
+                "id": "yusuf-demir",
+                "name": "Yusuf Demir",
+                "role": "member"
+              }
+            ],
+            "email": {
+              "deploy-failures": true,
+              "weekly-digest": false,
+              "mentions": true
+            },
+            "slack": {
+              "deploy-failures": true,
+              "new-members": false
+            }
+          }
+        ],
+        "message": "Succeeded, using 5 tool calls (including `done`).\n\nThe project is now named Atlas with Internal visibility. Priya Shah is an admin, and Tom Becker is removed. Email Deploy failures is on and Weekly digest is off. Slack settings are unchanged. Settings are saved.\n\nTwo things went wrong:\n- My first guess, setting Priya's role from her row menu, failed.\n- Setting the Admins field to just Priya replaced Ada Okafor, who was already an admin. I saw the change in the results, set both Ada and Priya as admins, and saved again. Both are admins now.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk collapsible",
+        "tools": "agent",
+        "calls": 4,
+        "chars": 6518,
+        "seconds": 16.993,
+        "tokens": 36027,
+        "cost": 0.0400903,
+        "correct": true,
+        "message": "The task succeeded, using 4 tool calls including `done`.\n\nThe project is renamed to Atlas and visibility is Internal. Priya Shah is an admin, and Tom Becker is removed after I confirmed the dialog. Email Deploy failures is on and Weekly digest is off. I left Slack alone. The last call's checks passed (name, visibility, Priya as admin), and the save was pressed.\n\nMy first call failed at the email toggles because I used the wrong section path. I retried with \"Email > …\", which worked after one more failed attempt.\n\nI didn't re-read the page after saving, so I haven't confirmed that the save went through.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ],
+    [
+      {
+        "library": "ui-sdk submenu",
+        "tools": "agent",
+        "calls": 5,
+        "chars": 8169,
+        "seconds": 21.165,
+        "tokens": 38034,
+        "cost": 0.04577350000000001,
+        "correct": true,
+        "message": "The task succeeded. I made 5 tool calls to the page, plus `done`.\n\nThe project is now named Atlas, and its visibility is Internal. Priya Shah is an admin, and Tom Becker is removed after I confirmed the dialog. Email Deploy failures is on and Weekly digest is off. I left the Slack settings alone, and I saved the settings.\n\nTwo things went wrong:\n- My first `act` call failed at the role step. The role is under a \"Change role\" submenu, not on a plain button.\n- My second call failed because \"Priya Shah\" matched two components, so I used refs instead.\n\nI didn't confirm the member list after Tom's removal. I did check that Priya's row showed Admin.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk combobox",
+        "tools": "agent",
+        "calls": 3,
+        "chars": 6498,
+        "seconds": 15.066,
+        "tokens": 28019,
+        "cost": 0.036446200000000005,
+        "correct": true,
+        "message": "The task succeeded, using 3 tool calls (plus `done`). Every change showed the right value in the final state, and I pressed Save.\n\n- The project is named Atlas and its visibility is Internal.\n- Priya Shah is an admin, and Tom Becker is removed after I confirmed the dialog.\n- Email Deploy failures is on and Weekly digest is off. The Slack settings are unchanged.\n\nThe first attempt failed because Priya's row menu has no \"Admin\" button. Admins are set through a multi-select \"Admins\" field, so I added her there. The steps before the failure had already applied, so nothing was lost.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      },
+      {
+        "library": "ui-sdk collapsible",
+        "tools": "agent",
+        "calls": 4,
+        "chars": 6627,
+        "seconds": 16.717,
+        "tokens": 36164,
+        "cost": 0.040338000000000006,
+        "correct": true,
+        "message": "The task succeeded, and I made 4 tool calls, counting `done`.\n\nThe project is now named Atlas with visibility set to Internal. Priya Shah is an admin and Tom Becker is removed. Email Deploy failures is on and Weekly digest is off. I left Slack alone, and the settings are saved.\n\nThe first `act` call failed partway because it named the Email section wrongly. The steps before it had already applied. A second call with the same wrong name also failed. The third used \"Email > …\" and finished the notification changes and the save. I didn't re-read the page after saving.",
+        "modelIds": [
+          "claude-sonnet-5-5"
+        ]
+      }
+    ]
+  ],
+  "medians": [
+    {
+      "library": "ui-sdk submenu",
+      "tools": "agent",
+      "calls": 5,
+      "chars": 8530,
+      "seconds": 22.679,
+      "tokens": 46683,
+      "cost": 0.0476457,
+      "correct": "5/5"
+    },
+    {
+      "library": "ui-sdk combobox",
+      "tools": "agent",
+      "calls": 3,
+      "chars": 6139,
+      "seconds": 15.066,
+      "tokens": 27933,
+      "cost": 0.0366662,
+      "correct": "4/5"
+    },
+    {
+      "library": "ui-sdk collapsible",
+      "tools": "agent",
+      "calls": 4,
+      "chars": 6518,
+      "seconds": 15.644,
+      "tokens": 36027,
+      "cost": 0.0400903,
+      "correct": "5/5"
+    }
+  ],
+  "commit": "0ac24234f7bb3f19fc76950ca979ee559222f4ee",
+  "dirty": false
+}
