@@ -18,13 +18,25 @@ const { values: flags } = parseArgs({
     headless: { type: "boolean", default: false },
     width: { type: "string", default: "480" },
     out: { type: "string" },
+    // Comma-separated `<screen>-<tools>` ids, for example react-base-ui-submenu-agent.
+    arms: { type: "string" },
   },
 })
 if (!Object.hasOwn(frameworks, flags.framework)) {
   console.error(`Frameworks: ${Object.keys(frameworks).join(", ")}.`)
   process.exit(1)
 }
-const arms = frameworks[flags.framework]
+const armId = (arm) => `${arm.screen}-${arm.tools}`
+const arms = flags.arms
+  ? flags.arms.split(",").map((id) => {
+      const arm = frameworks[flags.framework].find((candidate) => armId(candidate) === id)
+      if (!arm) {
+        console.error(`Arms: ${frameworks[flags.framework].map(armId).join(", ")}.`)
+        process.exit(1)
+      }
+      return arm
+    })
+  : frameworks[flags.framework]
 const { commit, dirty } = checkout()
 const out = flags.out ?? mkdtempSync(path.join(tmpdir(), "agent-benchmark-"))
 const width = Number(flags.width)
@@ -44,7 +56,7 @@ async function operate(arm, round, app) {
     screen: arm.screen,
     tools: arm.tools,
     bridge: arm.bridge,
-    dir: path.join(out, `${round}`, `${arm.screen}-${arm.tools}`),
+    dir: path.join(out, `${round}`, armId(arm)),
     label: `${arm.library} + ${arm.tools} tools`,
     headed: !flags.headless,
     x: arms.indexOf(arm) * width,
@@ -57,6 +69,8 @@ async function operate(arm, round, app) {
     tools: arm.tools,
     ...measureRun({ stats: screen.stats, started, result }),
     correct: screen.stats.done && isCorrect(screen.stats.saved),
+    // What an incorrect run saved, so a failure can be explained afterwards.
+    ...(!(screen.stats.done && isCorrect(screen.stats.saved)) && { saved: screen.stats.saved }),
     message: result.result ?? "",
     ...(result.modelUsage != null && { modelIds: Object.keys(result.modelUsage) }),
   }

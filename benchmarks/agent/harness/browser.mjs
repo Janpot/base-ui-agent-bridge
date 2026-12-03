@@ -3,6 +3,7 @@ import { appendFileSync, mkdirSync } from "node:fs"
 import { createServer } from "node:http"
 import path from "node:path"
 import { chromium } from "@playwright/test"
+import { ariaBatchTools } from "./aria-batch.mjs"
 
 // Shaped like the Playwright MCP server's core tools: an accessibility
 // snapshot with refs, and actions on refs that answer with the new snapshot.
@@ -101,7 +102,7 @@ async function serveTools({ available, onDone, record, recordDone = false, token
 /**
  * Opens one screen in its own browser and serves its tools on this machine
  * only, to requests that carry `token`, so an agent's tool call is one short
- * command. `tools` is "browser" or "agent".
+ * command. `tools` is "browser", "agent" or "aria-batch".
  */
 async function openScreen({
   app,
@@ -129,7 +130,7 @@ async function openScreen({
     throw error
   }
   const page = await browser
-    .newPage({ viewport: { width, height: 900 } })
+    .newPage({ viewport: { width, height: 900 }, reducedMotion: "reduce" })
     .catch(closeOnError)
   const query = new URLSearchParams({ screen, ...(label ? { label } : {}) })
   const agent = tools === "agent" ? (bridge ? `&agent=${encodeURIComponent(bridge)}` : "&agent") : ""
@@ -137,15 +138,16 @@ async function openScreen({
     .goto(`${app}/?${query}${agent}`)
     .catch(closeOnError)
   await page
-    .getByRole("textbox", { name: "Project name" })
+    .getByRole("heading", { name: "Project settings" })
     .waitFor()
     .catch(closeOnError)
 
+  const ariaBatch = tools === "aria-batch" ? ariaBatchTools(page) : null
   const described =
     tools === "agent"
       ? await page.evaluate(() => window.__agentTools).catch(closeOnError)
-      : null
-  const available = described ? agentTools(page, described) : browserTools(page)
+      : ariaBatch?.described ?? null
+  const available = ariaBatch?.available ?? (described ? agentTools(page, described) : browserTools(page))
   const stats = { calls: 0, chars: 0, done: false, saved: [] }
   const server = await serveTools({
     available,
