@@ -9,6 +9,34 @@ const frameworks = {
     { screen: "react-ui-sdk", tools: "browser", library: "ui-sdk" },
     { screen: "react-ui-sdk", tools: "agent", library: "ui-sdk" },
     { screen: "react-base-ui", tools: "agent", library: "Base UI", bridge: "base-ui" },
+    // A browser tool that reads only the accessibility tree, and runs steps in
+    // batches: harness/aria-batch.mjs.
+    { screen: "react-base-ui", tools: "aria-batch", library: "Base UI" },
+    // The same task on screens built from src/screens/adversarial/screen.tsx,
+    // each with one part changed. docs/adversarial.md has what each changes.
+    ...["roles", "continue", "submenu", "combobox", "collapsible", "toggle-group", "popover-confirm", "paginated", "mix"].flatMap((name) =>
+      ["browser", "agent", "aria-batch"].map((tools) => ({
+        screen: `react-base-ui-${name}`,
+        tools,
+        library: `Base UI ${name}`,
+        ...(tools === "agent" && { bridge: "base-ui" }),
+      }))
+    ),
+    // Five more screens, each with up to two parts changed.
+    ...["rename-radio", "multi-select", "bulk-table", "member-dialog", "sidebar-table"].flatMap((name) =>
+      ["browser", "agent", "aria-batch"].map((tools) => ({
+        screen: `react-base-ui-${name}`,
+        tools,
+        library: `Base UI ${name}`,
+        ...(tools === "agent" && { bridge: "base-ui" }),
+      }))
+    ),
+    // The same screens built with UI SDK, against UI SDK's own agent tools.
+    ...["roles", "continue", "submenu", "combobox", "collapsible", "toggle-group", "popover-confirm", "paginated", "mix", "rename-radio", "multi-select", "bulk-table", "member-dialog", "sidebar-table"].map((name) => ({
+      screen: `react-ui-sdk-${name}`,
+      tools: "agent",
+      library: `ui-sdk ${name}`,
+    })),
   ],
 }
 
