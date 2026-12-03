@@ -104,6 +104,31 @@ try {
         ] })])
         assert.match(result, /All 1 steps done/, result)
       }
+      if (arm.tools === "aria-batch" && arm.screen === "react-base-ui-sidebar-table") {
+        // A table cell is scoped by its column's header.
+        const result = await call(screen.port, "batch", [JSON.stringify({ steps: [
+          { action: "click", target: "Notifications" },
+          { action: "check", target: "Email > Deploy failures", value: true },
+        ] })])
+        assert.match(result, /All 2 steps done/, result)
+        assert.match(result, /checkbox "Deploy failures Email" \[checked\]/, result)
+      }
+      if (arm.tools === "aria-batch" && arm.screen === "react-base-ui-multi-select") {
+        const result = await call(screen.port, "batch", [JSON.stringify({ steps: [
+          { action: "click", target: "Notifications" },
+          { action: "select", target: "Email notifications", value: ["Deploy failures"] },
+        ] })])
+        assert.match(result, /All 2 steps done/, result)
+        assert.match(result, /combobox "Email notifications": Deploy failures(;|$)/m, result)
+      }
+      if (arm.tools === "aria-batch" && arm.screen === "react-base-ui-rename-radio") {
+        // A filled field whose form was not submitted is reported.
+        const result = await call(screen.port, "batch", [JSON.stringify({ steps: [
+          { action: "click", target: "Rename project" },
+          { action: "fill", target: "Project name", value: "Atlas" },
+        ] })])
+        assert.match(result, /Not applied yet: .*"Rename" button was not pressed/, result)
+      }
       if (arm.tools === "aria-batch" && arm.screen === "react-base-ui-paginated") {
         // A filtered list that loses its only row still reports it.
         const result = await call(screen.port, "batch", [JSON.stringify({ steps: [

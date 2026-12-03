@@ -8,9 +8,42 @@
 // (aria-expanded without aria-haspopup), and, for a step that names the row or
 // section a target is in, the menus there (aria-haspopup "menu" or "true"). It
 // never opens a dialog trigger, a listbox, grid or tree trigger, or a combobox
-// to look inside, and presses Escape only to close a menu it opened.
+// to look inside, and presses Escape only to close a menu or list, never a
+// dialog.
 
-const settle = (page) => page.waitForTimeout(150)
+// Waits until the page stops changing: no DOM change for 50 ms and no running
+// animation, at most a second, so a step costs only as long as its effect.
+const settle = (page) =>
+  page
+    .evaluate(
+      () =>
+        new Promise((done) => {
+          const start = performance.now()
+          let timer
+          const finish = () => {
+            observer.disconnect()
+            clearTimeout(timer)
+            done()
+          }
+          const check = () => {
+            const moving = document.getAnimations().some((animation) => animation.playState === "running")
+            if (moving && performance.now() - start < 1000) {
+              quiet()
+            } else {
+              finish()
+            }
+          }
+          const quiet = () => {
+            clearTimeout(timer)
+            timer = setTimeout(check, 50)
+          }
+          const observer = new MutationObserver(quiet)
+          observer.observe(document, { subtree: true, childList: true, attributes: true, characterData: true })
+          quiet()
+          setTimeout(finish, 1000)
+        })
+    )
+    .catch(() => page.waitForTimeout(150))
 const timeout = 3000
 
 // The tree without what a reader does not need: unnamed wrappers, aria-hidden
@@ -160,9 +193,34 @@ const distance = (locator, scope) =>
         }
         const kinds = { dialog: ["dialog", "alertdialog"] }
         const kind = kinds[wanted] ?? (labelled.includes(wanted) || byText.includes(wanted) ? [wanted] : null)
+        // A table cell's scopes are its column's and its row's headers.
+        const headersOf = (cell) => {
+          const row = cell.closest('tr, [role="row"]')
+          const table = cell.closest('table, [role="table"], [role="grid"]')
+          if (!row || !table) {
+            return []
+          }
+          const cells = [...row.children]
+          const column = cells.indexOf(cell)
+          const headerRow = [...table.querySelectorAll('tr, [role="row"]')].find((other) =>
+            [...other.children].some((child) => child.tagName === "TH" && child.getAttribute("scope") !== "row" || child.getAttribute("role") === "columnheader")
+          )
+          const headers = []
+          if (headerRow && headerRow !== row && headerRow.children[column]) {
+            headers.push(headerRow.children[column].textContent ?? "")
+          }
+          const rowHeader = cells.find((child) => (child.tagName === "TH" && child.getAttribute("scope") !== "col") || child.getAttribute("role") === "rowheader")
+          if (rowHeader && rowHeader !== cell) {
+            headers.push(rowHeader.textContent ?? "")
+          }
+          return headers
+        }
         let depth = 0
         for (let node = element.parentElement; node; node = node.parentElement, depth++) {
           const role = roleOf(node)
+          if ((node.tagName === "TD" || node.tagName === "TH" || role === "cell" || role === "gridcell") && headersOf(node).some(matches)) {
+            return depth
+          }
           if (kind?.includes(role)) {
             return depth
           }
@@ -181,8 +239,9 @@ const distance = (locator, scope) =>
         return Infinity
       }, scope, { timeout })
 
-// Waits briefly for an element that an earlier step makes appear.
-async function resolve(page, target, wait = 1000) {
+// Waits briefly for an element that an earlier step makes appear. Each step
+// ends once the page is quiet, so what it makes appear is mostly there.
+async function resolve(page, target, wait = 250) {
   const deadline = Date.now() + wait
   for (;;) {
     const found = await candidates(page, target)
@@ -239,11 +298,20 @@ const menuTriggerSelector = ['[aria-haspopup="menu"]', '[aria-haspopup="true"]']
 // like the menu on a named row.
 async function reveal(page, target) {
   const found = async () => (await candidates(page, target)).length > 0
+  // Tabs and sections named like the step's scope are tried first.
+  const scopes = [target.within ?? []].flat().map((scope) => scope.trim().toLowerCase())
+  const likely = (name) => {
+    const text = name.trim().toLowerCase()
+    return scopes.some((scope) => text.length > 0 && (text.includes(scope) || (text.length >= 3 && scope.includes(text))))
+  }
+  const byLikely = (items, nameOf) => [...items.filter((item) => likely(nameOf(item))), ...items.filter((item) => !likely(nameOf(item)))]
   const disclosures = page.locator(disclosureSelector).filter({ visible: true })
 
   async function tryDisclosures() {
     const count = await disclosures.count()
-    for (let index = 0; index < count; index++) {
+    const names = await disclosures.allTextContents()
+    const order = byLikely(Array.from({ length: count }, (_, index) => index), (index) => names[index] ?? "")
+    for (const index of order) {
       const disclosure = disclosures.nth(index)
       const name = (await describe(disclosure)) ?? "section"
       const handle = await disclosure.elementHandle()
@@ -297,7 +365,7 @@ async function reveal(page, target) {
   const names = (await tabs.allTextContents()).map((name) => name.trim())
   const selected = page.getByRole("tab", { selected: true }).filter({ visible: true }).first()
   const original = (await selected.count()) ? (await selected.textContent()).trim() : null
-  for (const name of names) {
+  for (const name of byLikely(names, (name) => name)) {
     if (name === original) {
       continue
     }
@@ -337,7 +405,7 @@ function normalize(target) {
   return parts.length ? { name, within: parts } : { name }
 }
 
-async function runStep(page, step) {
+async function runStep(page, step, previous) {
   const { action, value } = step
   const target = step.target != null ? normalize(step.target) : null
   const notes = []
@@ -392,7 +460,9 @@ async function runStep(page, step) {
     }
   }
 
-  const before = await snapshotOf(page)
+  // The previous step's tree is still the page's when this step opened and
+  // closed nothing to reach its target.
+  const before = previous && notes.length === 0 ? previous : await snapshotOf(page)
   switch (action) {
     case "click":
       needs()
@@ -410,14 +480,41 @@ async function runStep(page, step) {
         break
       }
       await locator.click({ timeout })
-      const options = await resolve(page, { role: "option", name: String(value) })
-      if (options.length !== 1) {
-        await page.keyboard.press("Escape")
-        throw new Error(
-          options.length ? `${options.length} options match "${value}".` : `No option "${value}".`
+      if (Array.isArray(value)) {
+        // Exactly these options selected, the others not.
+        await settle(page)
+        const listbox = page.getByRole("listbox").filter({ visible: true }).last()
+        const all = listbox.getByRole("option")
+        const names = await all.evaluateAll((elements) =>
+          elements.map((element) => [element.textContent.trim(), element.getAttribute("aria-selected") === "true"])
         )
+        const wanted = value.map((name) => String(name).toLowerCase())
+        const unknown = wanted.filter((name) => !names.some(([text]) => text.toLowerCase().includes(name)))
+        if (unknown.length) {
+          await page.keyboard.press("Escape")
+          throw new Error(`No option ${unknown.map((name) => `"${name}"`).join(", ")}. Options: ${names.map(([text]) => text).join(", ")}.`)
+        }
+        for (const [at, [text, on]] of names.entries()) {
+          if (wanted.some((name) => text.toLowerCase().includes(name)) !== on) {
+            await all.nth(at).click({ timeout })
+            await settle(page)
+          }
+        }
+      } else {
+        const options = await resolve(page, { role: "option", name: String(value) })
+        if (options.length !== 1) {
+          await page.keyboard.press("Escape")
+          throw new Error(
+            options.length ? `${options.length} options match "${value}".` : `No option "${value}".`
+          )
+        }
+        await options[0].click({ timeout })
       }
-      await options[0].click({ timeout })
+      await settle(page)
+      // A list that lets you pick more than one stays open after a pick.
+      if (await page.getByRole("listbox").filter({ visible: true }).count()) {
+        await page.keyboard.press("Escape")
+      }
       break
     }
     case "check": {
@@ -451,10 +548,74 @@ async function runStep(page, step) {
     : false
   const after = same ? await describe(locator) : null
   const switchedTab = /^tab /.test(after ?? "")
-  const effects = effectsOf(before, await snapshotOf(page), action, switchedTab)
-  return [after ?? (target != null ? `${targetText(target)} (gone)` : null), ...notes, ...effects]
-    .filter(Boolean)
-    .join("; ")
+  const tree = await snapshotOf(page)
+  const effects = effectsOf(before, tree, action, switchedTab)
+  return {
+    text: [after ?? (target != null ? `${targetText(target)} (gone)` : null), ...notes, ...effects].filter(Boolean).join("; "),
+    after: tree,
+    handle: same ? handle : null,
+    locator: same ? locator : null,
+  }
+}
+
+// What a batch leaves that is easy to miss: the values its steps set, read
+// again now, a filled field whose form was not submitted, and a dialog still
+// open.
+async function afterBatch(page, done) {
+  const lines = []
+  const values = []
+  for (const { step, handle, locator } of done) {
+    if (!handle || !["fill", "select", "check"].includes(step.action)) {
+      continue
+    }
+    const same = await locator
+      .evaluate((element, kept) => element === kept, handle, { timeout: 500 })
+      .catch(() => false)
+    if (same) {
+      const text = await describe(locator)
+      if (text && !values.includes(text)) {
+        values.push(text)
+      }
+    }
+  }
+  if (values.length) {
+    lines.push(`Now: ${values.join("; ")}.`)
+  }
+  const clicked = done.filter(({ step }) => step.action === "click" || step.action === "press").map(({ handle }) => handle).filter(Boolean)
+  for (const { step, handle } of done) {
+    if (step.action !== "fill" || !handle) {
+      continue
+    }
+    const unsent = await handle
+      .evaluate((element, pressed) => {
+        const form = element.isConnected ? element.form ?? element.closest("form") : null
+        const submit = form?.querySelector('button[type="submit"], button:not([type]), input[type="submit"]')
+        if (!submit || pressed.some((other) => other === submit || other === element)) {
+          return null
+        }
+        return submit.getAttribute("aria-label") ?? submit.textContent?.trim() ?? "submit"
+      }, clicked)
+      .catch(() => null)
+    if (unsent) {
+      lines.push(`Not applied yet: ${targetText(normalize(step.target))} is in a form whose "${unsent}" button was not pressed.`)
+    }
+  }
+  const dialogs = await page
+    .getByRole("dialog")
+    .filter({ visible: true })
+    .evaluateAll((elements) =>
+      elements.map((element) => {
+        const id = element.getAttribute("aria-labelledby")
+        const name = (id && document.getElementById(id)?.textContent) || element.getAttribute("aria-label") || ""
+        const buttons = [...element.querySelectorAll("button, [role=button]")].map((button) => button.getAttribute("aria-label") || button.textContent.trim())
+        return `dialog "${name.trim()}" (${buttons.filter(Boolean).join(", ")})`
+      })
+    )
+    .catch(() => [])
+  for (const dialog of dialogs) {
+    lines.push(`Still open: ${dialog}.`)
+  }
+  return lines
 }
 
 // What a step did that its element's state does not show: the popups it
@@ -649,10 +810,15 @@ async function batch(page, input) {
     return "Error: send {\"steps\": [...]}."
   }
   const lines = []
+  const done = []
+  let previous = null
   for (const [index, step] of steps.entries()) {
     const label = `${index + 1}. ${step.action} ${step.target != null ? targetText(step.target) : ""}`.trim()
     try {
-      lines.push(`${label}: ok → ${await runStep(page, step)}`)
+      const result = await runStep(page, step, previous)
+      previous = result.after
+      done.push({ step, handle: result.handle, locator: result.locator })
+      lines.push(`${label}: ok → ${result.text}`)
     } catch (error) {
       lines.push(`${label}: failed. ${String(error?.message ?? error).split("\n")[0]}`)
       const kept = index === 1 ? "Step 1 stays done. " : index > 1 ? `Steps 1 to ${index} stay done. ` : ""
@@ -668,7 +834,7 @@ async function batch(page, input) {
       return lines.join("\n")
     }
   }
-  lines.push(`All ${steps.length} steps done.`)
+  lines.push(`All ${steps.length} steps done.`, ...(await afterBatch(page, done)))
   return lines.join("\n")
 }
 
@@ -784,10 +950,10 @@ const descriptions = {
     "Does a whole task in one call, the save included.",
     "Runs steps in order and stops at the first that fails; a step fails unless it found its element and its change took. So a save as the last step only runs when every change before it is in place: that is the check before saving, and it needs no call of its own.",
     "Call survey once first, then plan every step up front from the names it lists. A step whose target is not found fails and returns what is there instead: an open menu or dialog, the row or section the step named, or the page. The steps before it stay done, so a wrong name costs one more call.",
-    'Name a target by its label or name, like "Project name" or "Save"; part of a name is enough. Put where it is in front, separated by " > ": a section, the text of its row, or "dialog", like "Billing > Auto renew", "Jane Doe > Delete" for the Delete item in the menu on Jane Doe\'s row, or "dialog > Confirm". When your task says where something is, put that first, since two sections can hold the same name.',
+    'Name a target by its label or name, like "Project name" or "Save"; part of a name is enough. Put where it is in front, separated by " > ": a section, the text of its row, the header of a table column, or "dialog", like "Billing > Auto renew", "Jane Doe > Delete" for the Delete item in the menu on Jane Doe\'s row, or "dialog > Confirm". When your task says where something is, put that first, since two sections can hold the same name.',
     "A target on another tab, in a closed section or in a closed menu on its row is opened for you, and what holds it is left open. A menu or list left open is closed before a step whose target is outside it.",
-    "Actions: click; fill (value: the text); select (value: an option's text; opens the dropdown and picks it); check (value: true or false; sets a checkbox, switch or toggle button, and does nothing if it is already set); press (value: a key like Enter or Escape; target optional).",
-    "Returns each step with its element's state after it, what it opened (the items of a menu, list or dialog) and the rows it changed or removed. That is the check that a step did what you meant: there is no need to look again with snapshot or find.",
+    "Actions: click; fill (value: the text); select (value: an option's text, or for a select that takes several, the list of every option that should end up selected; opens the dropdown, picks and closes it); check (value: true or false; sets a checkbox, switch or toggle button, and does nothing if it is already set); press (value: a key like Enter or Escape; target optional).",
+    "Returns each step with its element's state after it, what it opened (the items of a menu, list or dialog) and the rows it changed or removed. After the last step it lists the values now set, a filled field whose form's button was not pressed, and a dialog still open. That is the check that the steps did what you meant: there is no need to look again with snapshot or find.",
     'Example: {"steps": [{"action": "fill", "target": "Display name", "value": "Acme"}, {"action": "click", "target": "Jane Doe > Delete"}, {"action": "click", "target": "dialog > Delete"}, {"action": "check", "target": "Billing > Auto renew", "value": false}, {"action": "click", "target": "Save"}]}.',
   ].join(" "),
 }
@@ -810,7 +976,10 @@ const inputSchemas = {
                 'A name with where it is in front, like "Billing > Auto renew" or "dialog > Confirm", or a ref from the snapshot like "e12".',
               type: "string",
             },
-            value: { type: ["string", "boolean"] },
+            value: {
+              description: "The text, the option's text, true or false, or a key; for a select that takes several options, every option that should end up selected.",
+              anyOf: [{ type: "string" }, { type: "boolean" }, { type: "array", items: { type: "string" } }],
+            },
           },
           required: ["action"],
         },
