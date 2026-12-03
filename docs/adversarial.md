@@ -29,7 +29,7 @@ Most of the bridge's lead over browser tools comes from the baseline's shape: on
 
 ## Held-out screens
 
-`aria-batch` was developed while looking at runs on the ten screens above. To check what carries over, five more screens were written by an agent that had no access to `aria-batch`, its runs, these docs or the git history. It was asked for valid, realistic Base UI variants that an agent working through the accessibility tree might find unfamiliar, each changing at most two parts, each proven by `screens.mjs`. Nothing in either tool changed after they were written. The existing screens' accessibility trees are unchanged by them.
+`aria-batch` was developed while looking at runs on the ten screens above. To check what carries over, five more screens were written by an agent working in a copy of this branch with `aria-batch`, its runs and these docs removed, and told not to read the git history or other branches. It was asked for valid, realistic Base UI variants that an agent working through the accessibility tree might find unfamiliar, each changing at most two parts, each proven by `screens.mjs`. Nothing in either tool changed after they were written. The existing screens' accessibility trees are unchanged by them.
 
 | Screen | What changes | Browser tools | Bridge | `aria-batch` |
 | --- | --- | --- | --- | --- |
